@@ -66,6 +66,10 @@ jobs:
       fail-fast: false
       matrix:
         api: [30, 36]
+        profile: [pixel_6]
+        script: [smoke]
+        include:
+          - {api: 36, profile: pixel_fold, script: fold}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -80,11 +84,11 @@ jobs:
           api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
-          profile: pixel_6
+          profile: ${{ matrix.profile }}
           disable-animations: true
-          script: python3 android/tmp/smoke.py
+          script: python3 android/tmp/${{ matrix.script }}.py
       - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: shots-${{ matrix.api }}
+          name: shots-${{ matrix.api }}-${{ matrix.script }}
           path: shots
