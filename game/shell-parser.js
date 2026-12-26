@@ -91,7 +91,7 @@
   };
   Object.assign(MAN, { dpkg: MAN.apt, 'apt-get': MAN.apt, rpm: MAN.dnf, yum: MAN.dnf, pkill: MAN.kill, killall: MAN.kill, gpasswd: MAN.usermod, top: MAN.ps });
 
-  const HELP = 'Lab shell. Looking around takes no time: `systemctl status`, `journalctl`, `ps aux`, `df -h`, `id <user>`, `timedatectl`, `ip route`, `ss -tulnp`. `man <cmd>` explains a command.\n`hint` gives the next hint for this blade. Tab completes, Up/Down recalls history, `ssh <blade>` switches host, `tutorial`, `learn`, and `wait` passes 1 tick.';
+  const HELP = 'Lab shell. Looking around takes no time: `systemctl status`, `journalctl`, `ps aux`, `df -h`, `id <user>`, `timedatectl`, `ip route`, `ss -tulnp`. `man <cmd>` explains a command.\n`hint` gives the next hint for this blade. Tab completes, Up/Down recalls history, `ssh <blade>` switches host, `tutorial`, `learn`, and `wait` passes 1 tick if the shift has a clock.';
 
   // Real commands the lab does not simulate. Saying so matters: "not found" would tell a learner they are wrong.
   const REAL_COMMANDS = new Set(('alias apropos at atq atrm awk base64 basename bash batch bg blkid bzip2 cd chage chattr chfn chgrp chown chsh cmp comm cp cpio crontab cut '

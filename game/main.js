@@ -17,6 +17,12 @@
 
   let selectedStage = queryExam === '101' ? 'exam-101' : queryExam === '102' ? 'exam-102' : 'full';
   let selectedLevel = [1, 2, 3, 4].includes(Number(params.get('level'))) ? Number(params.get('level')) : 1;
+  // Without the clock nothing runs out or gets worse on its own. The choice is remembered on this device.
+  const CLOCK_KEY = 'rack-zero:clock';
+  let untimed = (() => {
+    if (params.has('clock')) return params.get('clock') === 'off';
+    try { return localStorage.getItem(CLOCK_KEY) === 'off'; } catch { return false; }
+  })();
   let currentSeed = pinnedSeed ?? rollRandomSeed();
   let hintsHidden = false;
   let occurrenceSeq = 0;
@@ -49,10 +55,11 @@
     return { order: PROGRESS.orderFor(data, ITEMS, plannedDay, currentSeed) };
   }
 
-  const applySessionReset = () => K.api.reset({ seed: currentSeed, split: 'showcase', difficulty: selectedLevel, scenario: selectedStage, plan: shiftPlan() });
+  const applySessionReset = () => K.api.reset({ seed: currentSeed, split: 'showcase', difficulty: selectedLevel, scenario: selectedStage, plan: shiftPlan(), untimed });
 
-  applySessionReset();
+  // The kernel must see this first reset, because Restart Shift repeats the last one it saw.
   window.__GA__ = K.api;
+  applySessionReset();
 
   const canvas = document.getElementById('stage');
   const g = canvas.getContext('2d', { alpha: false, desynchronized: true });
@@ -85,6 +92,7 @@
   const terminalPrompt = document.getElementById('terminal-prompt');
   const terminalInput = document.getElementById('terminal-input');
   const tabBtn = document.getElementById('btn-tab');
+  const clockNote = document.getElementById('clock-note');
   const levelNote = document.getElementById('level-note');
   const toggleHintsBtn = document.getElementById('toggle-hints');
   const hudEl = document.getElementById('hud');
@@ -558,7 +566,8 @@
     });
 
     // 3) The clock lives in the ticket bar.
-    addButton(legal.find((a) => a.id === 'wait'), 'Wait', 'is-idle');
+    const wait = legal.find((a) => a.id === 'wait');
+    if (wait) addButton(wait, 'Wait', 'is-idle');
 
     if (wasFocused) {
       const nextFocus = (prevAction && hotspots.querySelector(`[data-ga-action="${prevAction}"]`))
@@ -573,7 +582,7 @@
     const st = K.api.status();
     const bladeSig = S.blades.map((b) => `${b.fault || '-'}:${b.osProbed ? 1 : 0}:${b.diagProbed ? 1 : 0}`).join('|');
     const gaState = document.documentElement.dataset.gaState || '';
-    const syncKey = `${S.seed}:${S.turn}:${S.tick}:${S.selectedBlade}:${S.freeOpsLeft}:${st}:${gaState}:${tutActive ? 1 : 0}:${tutStep}:${learnMode ? 1 : 0}:${learnCollapsed ? 1 : 0}:${learnShieldOn ? 1 : 0}:${learnExplainMsg}:${hintsUsedFor(S)}:${probeConfirmed}:${selectedStage}:${selectedLevel}:${bladeSig}:${terminalStatus.textContent}`;
+    const syncKey = `${S.seed}:${S.turn}:${S.tick}:${S.selectedBlade}:${S.freeOpsLeft}:${st}:${gaState}:${tutActive ? 1 : 0}:${tutStep}:${learnMode ? 1 : 0}:${learnCollapsed ? 1 : 0}:${learnShieldOn ? 1 : 0}:${learnExplainMsg}:${hintsUsedFor(S)}:${probeConfirmed}:${selectedStage}:${selectedLevel}:${untimed}:${bladeSig}:${terminalStatus.textContent}`;
     if (syncKey === lastSyncKey && lastActionKey !== '') {
       drawWorld(lastFrameNow);
       return;
@@ -587,7 +596,8 @@
       : S.examMode === 'exam-102'
         ? '102-500'
         : 'Full Shift'}`;
-    clockBadge.textContent = `Tick ${Math.min(S.tick, S.maxTicks)}/${S.maxTicks}`;
+    clockBadge.textContent = S.untimed ? `Fixed ${S.faultsResolved}/${META.plannedFaults(S)}` : `Tick ${Math.min(S.tick, S.maxTicks)}/${S.maxTicks}`;
+    document.documentElement.dataset.clock = S.untimed ? 'off' : 'on';
     slaBadge.textContent = `SLA ${S.sla}%`;
     secBadge.textContent = `SEC ${S.security}%`;
     slaBadge.className = `badge ${S.sla <= 30 ? 'is-danger' : S.sla <= 60 ? 'is-warn' : ''}`.trim();
@@ -627,10 +637,16 @@
     levelNote.textContent = selectedLevel === 1
       ? 'Level 1 shows fix buttons beside the shortcuts to avoid, so its fixes count as practice with help.'
       : `Level ${selectedLevel}${selectedLevel === 4 ? ' (Pro)' : ''} has no fix buttons: type the repair yourself. ${{
-        2: 'You can recover from one wrong command.',
-        3: 'You can usually recover from one wrong command, but rarely from two.',
-        4: 'One wrong command ends most shifts, and so can fixing faults in the wrong order.',
+        2: untimed ? 'You can recover from two wrong commands.' : 'You can recover from one wrong command.',
+        3: untimed ? 'You can recover from two wrong commands, but a third can end the shift.' : 'You can usually recover from one wrong command, but rarely from two.',
+        4: untimed ? 'One wrong command can end the shift.' : 'One wrong command ends most shifts, and so can fixing faults in the wrong order.',
       }[selectedLevel]}`;
+    for (const btn of document.querySelectorAll('button[data-clock]')) {
+      btn.setAttribute('aria-pressed', String((btn.dataset.clock === 'off') === untimed));
+    }
+    clockNote.textContent = untimed
+      ? 'Take your time. Only harmful commands cost SLA and Security.'
+      : 'Each fix uses up time, and open tickets cost SLA and Security.';
 
     if (st === 'playing') {
       resultBanner.hidden = true;
@@ -780,6 +796,9 @@
     return blade.distroFamily === 'deb' ? 'apt / dpkg' : blade.distroFamily === 'suse' ? 'zypper / rpm' : 'dnf / rpm';
   }
 
+  // Without the clock, what a step costs in ticks means nothing.
+  const ticks = (text) => (K.S.untimed ? text.replace(/ \((?:0 ticks|1 tick)\)|^0 ticks(?: \(free hop\))?\. /, '') : text);
+
   function renderLearnPanel() {
     if (!learnPanel) return;
     const S = K.S;
@@ -804,15 +823,15 @@
     if (active.osProbed) {
       learnDistroRefEl.textContent = `${active.distroShort} · pkg: ${pkgToolFor(active)} · admin: ${active.adminGroup} · log: ${active.authLog}`;
     } else {
-      learnDistroRefEl.textContent = `Host ${active.id}: OS unknown. Probe first (0 ticks).`;
+      learnDistroRefEl.textContent = ticks(`Host ${active.id}: OS unknown. Probe first (0 ticks).`);
     }
 
     if (!active.osProbed) {
       learnTopicEl.textContent = 'Step 1 · OS Discovery';
-      learnConceptEl.textContent = `Linux commands depend on the distro. Check /etc/os-release on ${active.id} first (0 ticks).`;
+      learnConceptEl.textContent = ticks(`Linux commands depend on the distro. Check /etc/os-release on ${active.id} first (0 ticks).`);
       learnInspectCmd = 'cat /etc/os-release';
       learnInspectBtn.textContent = `Inspect: ${learnInspectCmd}`;
-      learnInspectNoteEl.textContent = '0 ticks. Shows the distro and its family.';
+      learnInspectNoteEl.textContent = ticks('0 ticks. Shows the distro and its family.');
       learnInspectGroup.hidden = false;
     } else if (active.fault) {
       const lesson = HOST.lessonOf(active);
@@ -830,7 +849,7 @@
         learnConceptEl.textContent = `${active.id} (${active.distroShort}) is healthy! Switch to ${otherFaulted.id} to inspect the next alert.`;
         learnInspectCmd = `ssh ${otherFaulted.id}`;
         learnInspectBtn.textContent = `Switch: ${learnInspectCmd}`;
-        learnInspectNoteEl.textContent = '0 ticks (free hop). Connects your terminal to the alerting blade.';
+        learnInspectNoteEl.textContent = ticks('0 ticks (free hop). Connects your terminal to the alerting blade.');
       } else {
         learnConceptEl.textContent = 'All blades are clean. More tickets are on their way: pass the time until they arrive.';
         learnInspectCmd = 'wait';
@@ -897,7 +916,7 @@
 
     if (tutStep === 0) {
       tutStepBadge.textContent = 'Step 1/4';
-      tutTitleEl.textContent = 'Discover the Blade OS (0 ticks)';
+      tutTitleEl.textContent = ticks('Discover the Blade OS (0 ticks)');
       tutBodyEl.textContent = `Check which Linux ${active.id} runs. Type cat /etc/os-release or click Probe.`;
       tutSuggestedCmd = 'cat /etc/os-release';
       tutTryBtn.textContent = `Try: ${tutSuggestedCmd}`;
@@ -905,16 +924,16 @@
     } else if (tutStep === 1) {
       const dCmd = diagCmdFor(active);
       tutStepBadge.textContent = 'Step 2/4';
-      tutTitleEl.textContent = 'Diagnose Before Fixing (0 ticks)';
+      tutTitleEl.textContent = ticks('Diagnose Before Fixing (0 ticks)');
       tutBodyEl.textContent = active.fault
-        ? `Looking around costs 0 ticks. The ticket above the terminal says: ${META.symptomOf(active)}.`
-        : 'Looking around costs 0 ticks. Run a quick host check in the shell.';
+        ? `Looking around is free. The ticket above the terminal says: ${META.symptomOf(active)}.`
+        : 'Looking around is free. Run a quick host check in the shell.';
       tutSuggestedCmd = dCmd;
       tutTryBtn.textContent = `Try: ${tutSuggestedCmd}`;
       tutTryBtn.hidden = false;
     } else if (tutStep === 2) {
       tutStepBadge.textContent = 'Step 3/4';
-      tutTitleEl.textContent = 'Fix the Cause (1 tick)';
+      tutTitleEl.textContent = ticks('Fix the Cause (1 tick)');
       if (active.fault) {
         tutBodyEl.textContent = `Type the command that fixes ${active.id}${suggestsFixes() ? ', or click a fix button' : ''}. Stuck? Type hint, and again for the next hint.`;
         tutSuggestedCmd = 'hint';
@@ -938,7 +957,7 @@
     } else {
       tutStepBadge.textContent = 'Complete';
       tutTitleEl.textContent = 'Ready for the Night Shift';
-      tutBodyEl.textContent = 'Keep SLA and Security above 0% until dawn. Type tutorial anytime to reopen.';
+      tutBodyEl.textContent = `Keep SLA and Security above 0% until ${S.untimed ? 'every ticket is fixed' : 'dawn'}. Type tutorial anytime to reopen.`;
       tutTryBtn.hidden = true;
     }
 
@@ -1166,7 +1185,7 @@
         } else if (tutStep === 1 && parsed.exitCode === 0) {
           tutStep = 2;
           tutStartResolved = K.S.faultsResolved;
-          tutFeedbackMsg = `Read-only diagnostic logged at 0 tick cost.`;
+          tutFeedbackMsg = 'Looking around is free.';
           tutFeedbackWarn = false;
         }
       }
@@ -1178,7 +1197,7 @@
           learnExplainMsg = `Detected ${active.distroShort}! Now find the cause of the ticket.`;
           learnExplainWarn = false;
         } else {
-          learnExplainMsg = 'Read-only check cost 0 ticks. Review the output, then fix the fault.';
+          learnExplainMsg = 'Looking around is free. Review the output, then fix the fault.';
           learnExplainWarn = false;
         }
       }
@@ -1187,6 +1206,12 @@
       terminalStatus.dataset.gaAudioOccurrence = occ;
       syncUI();
       AUDIO.playTick(occ);
+      return;
+    }
+    if (parsed.kind === 'action' && parsed.actionId === 'wait' && S.untimed) {
+      appendLine('This shift has no clock, so there is nothing to wait for. Fix the open tickets to get new ones.', 'is-warn');
+      terminalStatus.textContent = 'No clock in this shift.';
+      terminalStatus.dataset.gaAudioOccurrence = nextOcc('no-clock');
       return;
     }
     if (parsed.kind === 'action') {
@@ -1397,6 +1422,14 @@
   for (const btn of document.querySelectorAll('[data-level]')) {
     btn.addEventListener('click', () => {
       selectedLevel = Number(btn.dataset.level);
+      prepareShift(reviewItems, false);
+    });
+  }
+
+  for (const btn of document.querySelectorAll('button[data-clock]')) {
+    btn.addEventListener('click', () => {
+      untimed = btn.dataset.clock === 'off';
+      try { localStorage.setItem(CLOCK_KEY, btn.dataset.clock); } catch { /* The choice lasts until the page closes. */ }
       prepareShift(reviewItems, false);
     });
   }

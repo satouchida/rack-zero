@@ -519,17 +519,25 @@
 
   function computePressure(s) {
     const maxTicks = s.maxTicks || 6;
+    const active = s.blades.filter((b) => b.fault).length;
+    if (s.untimed) return Number((0.2 + active * 0.05).toFixed(3));
     let base = 0.22;
     if (s.tick >= 4) base = 0.78;
     else if (s.tick >= 2) base = 0.50;
     else base = 0.20 + (s.tick / maxTicks) * 0.12;
-    const active = s.blades.filter((b) => b.fault).length;
     return Math.min(1, Number((base + active * 0.05).toFixed(3)));
+  }
+
+  // Without the clock, new tickets come only when every open ticket is fixed.
+  function nextUntimedWave(s) {
+    if (s.queue.length || s.blades.some((b) => b.fault)) return undefined;
+    let arrived = s.faultsSpawned;
+    return s.waves.find((w) => { arrived -= w.rules.length; return arrived < 0; });
   }
 
   // Puts waiting faults on healthy blades. A fault with no free blade waits its turn, so none is ever dropped.
   function spawnWaveAtTick(s, tools) {
-    const wave = s.waves.find((w) => w.tick === s.tick);
+    const wave = s.untimed ? nextUntimedWave(s) : s.waves.find((w) => w.tick === s.tick);
     const freeIdx = wave ? shuffleWith([0, 1, 2, 3].filter((i) => !s.blades[i].fault), tools.rand) : [];
     // The second shuffle keeps the random stream, and so every seed's distros and waves, as they were.
     if (wave) shuffleWith([0, 1, 2, 3], tools.rand);
@@ -578,7 +586,7 @@
 
   function status(s) {
     if (s.sla <= 0 || s.security <= 0) return 'lost';
-    if (s.tick >= s.maxTicks || allClear(s)) return 'won';
+    if ((!s.untimed && s.tick >= s.maxTicks) || allClear(s)) return 'won';
     return 'playing';
   }
 
@@ -612,7 +620,7 @@
         out.push({ id: a.id, type: a.type, label: describeAction(active, a).label, at: active.id });
       }
     }
-    out.push({ id: 'wait', type: 'wait', label: 'Wait 1 Tick', idle: true });
+    if (!s.untimed) out.push({ id: 'wait', type: 'wait', label: 'Wait 1 Tick', idle: true });
     return out;
   }
 
@@ -667,7 +675,7 @@
     'exam-102': { 1: level(100, 0.62, 32, 0, 0), 2: level(96, 0.66, 32, 2, 1), 3: level(92, 0.74, 34, 4, 1), 4: level(48, 1.50, 48, 18, 3) },
   };
 
-  function initState(seed, tools, { examMode = 'full', difficulty = 1, envTask = false, plan: rawPlan } = {}) {
+  function initState(seed, tools, { examMode = 'full', difficulty = 1, envTask = false, plan: rawPlan, untimed = false } = {}) {
     const plan = cleanPlan(rawPlan);
     const maxTicks = plan.items.length ? plan.items.length + 3 : examMode === 'full' ? 11 : 8;
     const distros = assignDistros(tools.rand);
@@ -709,6 +717,7 @@
     const state = {
       examMode,
       difficulty,
+      untimed,
       shiftSeed,
       plan,
       queue: [],
@@ -745,7 +754,7 @@
       const b = s.blades[s.selectedBlade];
       b.osProbed = true;
       b.diagProbed = true;
-      s.freeOpsLeft = Math.max(0, s.freeOpsLeft - 1);
+      if (!s.untimed) s.freeOpsLeft = Math.max(0, s.freeOpsLeft - 1);
       s.lastEvent = { kind: 'probe', blade: b.id, outcome: 'ok', distro: b.distroShort, fault: b.fault };
       tools.log(`Probed ${b.id}: ${b.distroName} (${b.distroFamily.toUpperCase()})`, 'info');
       s.pressure = computePressure(s);
@@ -755,7 +764,7 @@
       const target = Number(action.id.slice(4));
       if (target >= 0 && target < s.blades.length) {
         s.selectedBlade = target;
-        s.freeOpsLeft = Math.max(0, s.freeOpsLeft - 1);
+        if (!s.untimed) s.freeOpsLeft = Math.max(0, s.freeOpsLeft - 1);
         s.lastEvent = { kind: 'ssh', blade: s.blades[target].id, outcome: 'ok', targetFault: Boolean(s.blades[target].fault) };
         tools.log(`SSH connected to ${s.blades[target].id}`, 'info');
       }
@@ -804,10 +813,11 @@
       tools.log(`Advanced to tick ${s.tick + 1}/${s.maxTicks}.`, 'info');
     }
 
-    if (status(s) === 'playing') {
-      applyTickDrain(s, tools);
+    // Without the clock, only the commands themselves change the meters.
+    if (!s.untimed) {
+      if (status(s) === 'playing') applyTickDrain(s, tools);
+      s.tick += 1;
     }
-    s.tick += 1;
     s.freeOpsLeft = 12;
     if (status(s) === 'playing') {
       spawnWaveAtTick(s, tools);
@@ -935,7 +945,7 @@
       task(task, random) {
         const scenario = ['full', 'exam-101', 'exam-102'].includes(task.scenario) ? task.scenario : 'full';
         const difficulty = [1, 2, 3, 4].includes(task.difficulty) ? task.difficulty : 1;
-        return { scenario, difficulty, rollBias: Math.floor(random() * 1000), ...(task.plan ? { plan: cleanPlan(task.plan) } : {}) };
+        return { scenario, difficulty, rollBias: Math.floor(random() * 1000), ...(task.plan ? { plan: cleanPlan(task.plan) } : {}), ...(task.untimed === true ? { untimed: true } : {}) };
       },
       setup(s, { spec, seed }) {
         const localSeed = ((seed >>> 0) ^ ((spec.rollBias || 0) * 2654435761)) >>> 0;
@@ -954,7 +964,7 @@
           log: (text, kind) => { s.log.push({ t: s.tick ?? 0, text, kind: kind || 'info' }); },
         };
         s._rng = rngState;
-        const fresh = initState(seed, tools, { examMode: spec.scenario, difficulty: spec.difficulty, envTask: true, plan: spec.plan });
+        const fresh = initState(seed, tools, { examMode: spec.scenario, difficulty: spec.difficulty, envTask: true, plan: spec.plan, untimed: spec.untimed });
         Object.assign(s, fresh);
       },
       verify,

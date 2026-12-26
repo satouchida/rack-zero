@@ -21,6 +21,7 @@ Manage four live server blades (`gw-01`, `app-02`, `db-03`, `vault-04`) through 
   - **Full Shift** (`K1`–`K8` all eight, in up to 11 ticks)
   - The rack is **certified** only when every ticket is fixed. Reaching the end with open tickets counts as survived, not certified.
 - **Four Difficulty Levels** (Ready screen or `?level=1|2|3|4`): Level 1 shows fix buttons. Levels 2, 3 and 4 (Pro) remove them, so you have to type the fix yourself.
+- **No Clock** (Ready screen or `?clock=off`): plays any track, level or review without time counting. Nothing runs out, open tickets cost nothing, and new tickets come only when the open ones are fixed. Harmful commands still cost SLA and Security. The choice is remembered on the device. The mock exam keeps its own 90 minutes.
 - **Hint ladder:** type `hint` or click **Hint** for the idea, then the tool, then the syntax with blanks. Only Level 1 ends with the full command. Hints cost nothing, and the debrief counts tickets fixed without them.
 - **Drills for every objective:** **Drills** on the start screen opens 176 short tasks for all 42 LPIC-1 objectives, ten at a time. They are separate from the shifts.
   - Shell tasks run in a small simulated shell, and `vi` tasks in a small simulated `vi`. Any route that gives the right result counts.
