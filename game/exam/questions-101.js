@@ -341,7 +341,7 @@ window.RACK_EXAM_TEXT = [...(window.RACK_EXAM_TEXT || []), String.raw`
 - zypper get vim
 - zypper -i vim
 - zypper -U vim
-= zypper in is the short form. zypper se searches and zypper rm removes.
+= zypper in is the short form. zypper se searches and zypper rm removes. YaST can install from the shell too: yast -i vim.
 ? yum-local | What does yum do that rpm alone does not?
 + It fetches missing dependencies from repositories
 - It installs packages in the RPM format

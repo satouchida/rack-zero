@@ -35,6 +35,15 @@ No LPI page we found says how right answers become points, how "choose several" 
 - Where running was not possible, the manual page or the built-in help was used: commands that need a running systemd, a printer, an X server, removable hardware or a Red Hat or openSUSE system, and commands that stop the machine.
 - Explanations and other facts were not checked sentence by sentence.
 
+Four options were replaced because the documentation shows that the first version could be read as right, or was not clear:
+
+| Replaced | Why | Source |
+| --- | --- | --- |
+| `yast -i zypper vim` as a wrong way to install vim | `yast -i` does install packages | [openSUSE Reference](https://doc.opensuse.org/documentation/leap/reference/html/book-reference/cha-yast-text.html) |
+| `dnf info /etc/hosts` as a wrong way to find the package of a file | `info` takes a package-file-spec, which also matches file paths | [dnf4(8)](https://man7.org/linux/man-pages/man8/dnf4.8.html) |
+| `ps -t` as a wrong way to list all processes | `-t` expects a list of terminals, and the manual does not say what an empty list does. `T` is clearly "this terminal" | [ps(1)](https://man7.org/linux/man-pages/man1/ps.1.html) |
+| `systemd-run --on-calendar` as a tool for a single run | It is a calendar timer and can repeat. `--on-active` counts once from now (the manual shows this in an example, but does not write "once") | [systemd-run(1)](https://www.freedesktop.org/software/systemd/man/258/systemd-run.html) |
+
 ## Not settled
 
 - How close the wording and the difficulty are to the real exam. Nobody with exam experience has reviewed the questions.
