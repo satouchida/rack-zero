@@ -379,11 +379,12 @@
   }
 
   const level = (startMetric, drainScale, violateHit, burstDamage, burstCount) => ({ startMetric, drainScale, violateHit, burstDamage, burstCount });
+  // Levels 2 and 3 are tuned to survive one wrong fix in at least 9 of 10 otherwise careful shifts.
   // Level 4 is Pro: even a shift without mistakes can be lost on the single-exam tracks.
   const LEVELS = {
-    full: { 1: level(100, 0.45, 27, 0, 0), 2: level(96, 0.62, 32, 4, 1), 3: level(94, 0.70, 36, 5, 1), 4: level(92, 0.86, 48, 6, 1) },
-    'exam-101': { 1: level(100, 0.62, 32, 0, 0), 2: level(70, 1.02, 40, 7, 1), 3: level(62, 1.12, 42, 9, 2), 4: level(48, 1.50, 48, 18, 3) },
-    'exam-102': { 1: level(100, 0.62, 32, 0, 0), 2: level(78, 0.92, 38, 4, 1), 3: level(74, 0.97, 39, 6, 1), 4: level(48, 1.50, 48, 18, 3) },
+    full: { 1: level(100, 0.45, 27, 0, 0), 2: level(98, 0.48, 28, 2, 1), 3: level(97, 0.56, 29, 3, 1), 4: level(92, 0.86, 48, 6, 1) },
+    'exam-101': { 1: level(100, 0.62, 32, 0, 0), 2: level(96, 0.66, 32, 2, 1), 3: level(92, 0.74, 34, 4, 1), 4: level(48, 1.50, 48, 18, 3) },
+    'exam-102': { 1: level(100, 0.62, 32, 0, 0), 2: level(96, 0.66, 32, 2, 1), 3: level(92, 0.74, 34, 4, 1), 4: level(48, 1.50, 48, 18, 3) },
   };
 
   function initState(seed, tools, { examMode = 'full', difficulty = 1, envTask = false } = {}) {

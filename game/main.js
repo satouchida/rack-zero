@@ -639,8 +639,8 @@
     levelNote.textContent = selectedLevel === 1
       ? 'Level 1 shows fix buttons beside the shortcuts to avoid.'
       : `Level ${selectedLevel}${selectedLevel === 4 ? ' (Pro)' : ''} has no fix buttons: type the repair yourself. ${{
-        2: 'Mistakes cost more.',
-        3: 'You start lower, and one wrong command can end the shift.',
+        2: 'You can recover from one wrong command.',
+        3: 'You can usually recover from one wrong command, but rarely from two.',
         4: 'One wrong command ends most shifts, and so can fixing faults in the wrong order.',
       }[selectedLevel]}`;
 

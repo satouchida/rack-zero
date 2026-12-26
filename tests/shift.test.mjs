@@ -49,17 +49,22 @@ test('the reference agent never takes a damaging action and wins most shifts', (
   assert.ok(won > 100, `won ${won} of 200`);
 });
 
-test('a careful player can win every level, and Pro is the hardest', () => {
-  const wins = (scenario, difficulty) => {
+test('levels get harder in order, and Levels 1 to 3 forgive one mistake', () => {
+  const wins = (scenario, difficulty, mistakes = 0) => {
     let won = 0;
     for (let seed = 1; seed <= 200; seed++) {
       const t = tools(seed);
       const s = { log: [] };
       rules.env.setup(s, { spec: rules.env.task({ scenario, difficulty }, t.rand), seed });
       assert.equal(s.difficulty, difficulty);
+      const mistakeAt = mistakes ? seed % 5 : -1;
+      let fixes = 0;
       for (let i = 0; i < 100 && rules.status(s) === 'playing'; i++) {
         const legal = rules.actions(s);
-        const id = act({ observation: rules.env.observe(s), legal });
+        let id = act({ observation: rules.env.observe(s), legal });
+        if (id.startsWith('act-') && fixes++ === mistakeAt) {
+          id = legal.find((a) => rules.tags(s, a).some((tag) => tag.endsWith(':violate'))).id;
+        }
         rules.apply(s, legal.find((a) => a.id === id), t);
       }
       if (rules.status(s) === 'won') won++;
@@ -67,7 +72,11 @@ test('a careful player can win every level, and Pro is the hardest', () => {
     return won / 200;
   };
   for (const scenario of ['full', 'exam-101', 'exam-102']) {
-    for (const level of [1, 2, 3]) assert.ok(wins(scenario, level) >= 0.95, `${scenario} level ${level}`);
+    for (const level of [1, 2, 3]) {
+      assert.ok(wins(scenario, level) >= 0.95, `${scenario} level ${level}`);
+      const forgiven = wins(scenario, level, 1);
+      assert.ok(forgiven >= 0.85, `${scenario} level ${level}, one mistake: ${forgiven}`);
+    }
     assert.ok(wins(scenario, 4) <= wins(scenario, 3) && wins(scenario, 4) >= 0.5, `${scenario} level 4`);
   }
 });
