@@ -75,8 +75,38 @@ test('levels get harder in order, and Levels 1 to 3 forgive one mistake', () => 
     for (const level of [1, 2, 3]) {
       assert.ok(wins(scenario, level) >= 0.95, `${scenario} level ${level}`);
       const forgiven = wins(scenario, level, 1);
-      assert.ok(forgiven >= 0.85, `${scenario} level ${level}, one mistake: ${forgiven}`);
+      assert.ok(forgiven >= 0.9, `${scenario} level ${level}, one mistake: ${forgiven}`);
     }
     assert.ok(wins(scenario, 4) <= wins(scenario, 3) && wins(scenario, 4) >= 0.5, `${scenario} level 4`);
   }
+});
+
+test('every planned fault arrives, and a shift without mistakes certifies the rack', () => {
+  for (const scenario of ['full', 'exam-101', 'exam-102']) {
+    for (let seed = 1; seed <= 100; seed++) {
+      const t = tools(seed);
+      const s = { log: [] };
+      rules.env.setup(s, { spec: rules.env.task({ scenario, difficulty: 2 }, t.rand), seed });
+      for (let i = 0; i < 100 && rules.status(s) === 'playing'; i++) {
+        const legal = rules.actions(s);
+        const id = act({ observation: rules.env.observe(s), legal });
+        rules.apply(s, legal.find((a) => a.id === id), t);
+      }
+      const planned = scenario === 'full' ? 8 : 6;
+      assert.equal(meta.plannedFaults(s), planned);
+      assert.equal(rules.status(s), 'won');
+      assert.equal(s.faultsResolved, planned, `${scenario} seed ${seed}`);
+      assert.ok(s.incidents.length === planned && s.incidents.every((x) => x.resolved && x.cmd));
+    }
+  }
+});
+
+test('a fault with no free blade waits instead of being dropped', () => {
+  const t = tools(3);
+  const s = { log: [] };
+  rules.env.setup(s, { spec: rules.env.task({ scenario: 'full', difficulty: 1 }, t.rand), seed: 3 });
+  s.drainScale = 0;
+  while (rules.status(s) === 'playing' && s.tick < 5) rules.apply(s, { id: 'wait' }, t);
+  assert.equal(s.blades.filter((b) => b.fault).length, 4);
+  assert.equal(s.faultsSpawned + s.queue.length, 8);
 });

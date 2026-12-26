@@ -1,21 +1,16 @@
-// LPIC-1 Shell Parser, Distro-Aware Virtual Filesystem/Output & Tab Completer
+// LPIC-1 shell: parses a line, then reads and changes the simulated host behind the selected blade.
 (() => {
+  const HOST = window.RackHost;
+  const META = window.RACK_ZERO_META;
+
   const COMMAND_WORDS = [
-    'cat', 'hostnamectl', 'lsb_release', 'uname', 'ssh', 'clear', 'help', 'man', 'tutorial', 'learn',
-    'ps', 'pgrep', 'kill', 'pkill', 'killall', 'systemctl', 'journalctl', 'grep',
+    'cat', 'hint', 'hostnamectl', 'lsb_release', 'uname', 'ssh', 'clear', 'help', 'man', 'tutorial', 'learn',
+    'ps', 'pgrep', 'top', 'renice', 'kill', 'pkill', 'killall', 'systemctl', 'journalctl', 'grep',
     'apt', 'apt-get', 'dpkg', 'dnf', 'yum', 'rpm', 'zypper',
     'df', 'du', 'lsof', 'ls', 'stat', 'chmod', 'truncate', 'rm',
-    'usermod', 'gpasswd', 'id', 'groups', 'timedatectl', 'chronyc',
+    'usermod', 'useradd', 'passwd', 'gpasswd', 'id', 'groups', 'timedatectl', 'chronyc', 'date',
     'ip', 'getent', 'dig', 'ss', 'ufw', 'firewall-cmd', 'find',
-    'tee', 'sudo', 'curl', 'wait', 'sleep'
-  ];
-
-  const PATH_WORDS = [
-    '/etc/os-release', '/etc/fstab', '/etc/nsswitch.conf', '/etc/hosts',
-    '/etc/cron.d/db-maint', '/var/log/auth.log', '/var/log/syslog',
-    '/var/log/secure', '/var/log/messages', '/var/log/app.log',
-    '/srv/team', '/tmp/spool', '/usr/local/bin/diag-helper',
-    '/proc/1842/fd/4', '/etc/ssh/sshd_config'
+    'tee', 'sudo', 'curl', 'ping', 'wait', 'sleep'
   ];
 
   function promptFor(blade) {
@@ -23,6 +18,13 @@
     if (blade.promptStyle === 'rhel') return `[root@${blade.id} ~]# `;
     if (blade.promptStyle === 'suse') return `${blade.id}:~ # `;
     return `root@${blade.id}:~# `;
+  }
+
+  // Names a learner would see on this blade. PIDs are left out: they have to be looked up.
+  function argumentWords(blade) {
+    if (!blade) return [];
+    const h = HOST.hostOf(blade);
+    return [...Object.keys(h.files), ...Object.keys(h.units), META.namesOf(blade).pkg, ...Object.keys(h.users), ...Object.keys(h.groups)];
   }
 
   function completeLine(input, state) {
@@ -36,7 +38,7 @@
       ? COMMAND_WORDS
       : parts[0] === 'ssh'
         ? blades
-        : [...PATH_WORDS, 'legacy-sync.service', 'app-worker', 'opsbot', '8443/tcp', '10.20.4.1', '1842', '1840'];
+        : [...new Set(argumentWords(state?.blades?.[state.selectedBlade]))];
     const matches = pool.filter((cand) => cand.startsWith(last));
     if (matches.length === 1) return { text: `${prefix}${matches[0]} `, options: matches };
     if (matches.length > 1) {
@@ -66,25 +68,30 @@
   }
 
   const MAN = {
-    kill: 'KILL(1): kill <pid> sends SIGTERM (15), which lets the process clean up. -HUP (1) often means reload. -KILL (9) cannot be caught, so nothing is flushed. A zombie (STAT Z) has already exited: signals do nothing to it, and only its parent can reap it, so act on the parent (PPID). pkill and killall match by name.',
-    systemctl: 'SYSTEMCTL(1): mask <unit> links it to /dev/null so nothing can start it, but it does not stop a unit that is already running (add --now). disable only removes [Install] symlinks, so a socket or another unit can still start it. status shows TriggeredBy=.',
-    journalctl: 'JOURNALCTL(1): -u <unit> filters by unit, -p err by priority, -b this boot, -f follows. Works with or without rsyslog.',
-    df: 'DF(1): df -h shows block space; df -i shows inodes. They run out separately: truncating a file frees blocks, only deleting files frees inodes.',
-    truncate: 'TRUNCATE(1): truncate -s 0 <file> empties a file in place. A deleted file that a process still holds open can be reached at /proc/<pid>/fd/<n>.',
-    lsof: 'LSOF(8): lists open files. lsof +L1 lists open files with no name left (deleted), whose blocks stay allocated until the descriptor closes.',
-    chmod: 'CHMOD(1): 4000 is SUID, 2000 is SGID, 1000 is the sticky bit. u-s removes SUID. 2770 suits a shared group directory; 1777 suits /tmp.',
-    find: 'FIND(1): find / -perm -4000 lists files with the SUID bit set. -exec runs a command on every match, so check the list first.',
-    usermod: 'USERMOD(8): -aG <group> <user> adds a supplementary group. -G without -a replaces the whole list. gpasswd -a <user> <group> also adds.',
-    timedatectl: 'TIMEDATECTL(1): with no arguments shows clock and NTP status. set-ntp true turns on time synchronisation.',
-    ip: 'IP-ROUTE(8): the next hop must be inside a directly attached subnet: 10.20.4.0/26 has hosts .1 to .62. ip route replace default via <gateway> changes the default route.',
+    kill: 'KILL(1): kill <pid> sends SIGTERM (15), which lets the process clean up. -HUP (1) often means reload. -KILL (9) cannot be caught. A zombie (STAT Z) has already exited, so signals do nothing to it: only its parent can collect it. pkill and killall match by name.',
+    renice: 'RENICE(1): renice -n <priority> -p <pid> changes the nice value of a running process. -20 is the highest priority and 19 the lowest.',
+    ps: 'PS(1): ps aux lists every process with CPU, memory and state. ps -ef adds the parent PID (PPID). ps -eo pid,ppid,ni,stat,cmd picks the columns.',
+    systemctl: 'SYSTEMCTL(1): enable and disable change what happens at boot. start and stop act now. --now does both. mask links a unit to /dev/null, so nothing can start it. status shows TriggeredBy. list-timers and list-sockets show other ways in.',
+    journalctl: 'JOURNALCTL(1): -u <unit> filters by unit, -p err by priority, -b this boot. Works with or without rsyslog.',
+    df: 'DF(1): df -h shows block space and df -i shows inodes. They run out separately.',
+    du: 'DU(1): du -h <dir> adds up file sizes per directory, and du --inodes counts files. du cannot see files that are already deleted.',
+    truncate: 'TRUNCATE(1): truncate -s <size> <file> sets the size of a file in place. Open files can also be reached at /proc/<pid>/fd/<n>.',
+    lsof: 'LSOF(8): lists open files. lsof +L1 lists open files that no longer have a name.',
+    chmod: 'CHMOD(1): 4000 is SUID, 2000 is SGID, 1000 is the sticky bit. u, g and o are user, group and others: u-s removes SUID, o-r removes read for others.',
+    find: 'FIND(1): find <dir> -type f lists files, and -perm -4000 those with the SUID bit. -delete removes every match and -exec runs a command on them, so check the list first.',
+    usermod: 'USERMOD(8): -aG <group>[,<group>] <user> adds supplementary groups. -G without -a replaces the whole list. -L locks and -U unlocks the password. gpasswd -a <user> <group> also adds.',
+    useradd: 'USERADD(8): useradd -m <user> creates an account with a home directory. -G <group>[,<group>] sets supplementary groups, -s the shell.',
+    passwd: 'PASSWD(1): passwd -S <user> shows the status (P usable, L locked). -l locks and -u unlocks. -d removes the password.',
+    timedatectl: 'TIMEDATECTL(1): with no arguments shows clock, zone and NTP status. set-ntp <bool>, set-timezone <zone> and set-time <time> change them.',
+    ip: 'IP(8): ip addr, ip link and ip route show addresses, interfaces and routes. ip link set <dev> up. ip route add|replace|del default via <gateway>: the gateway must be inside a directly attached subnet.',
     ss: 'SS(8): ss -tulnp lists listening TCP and UDP sockets, their addresses and owning processes.',
-    apt: 'APT(8), DPKG(1) [Debian/Ubuntu]: dpkg -S <path> finds the owning package, dpkg -V <pkg> verifies its files, apt install --reinstall <pkg> restores them.',
-    dnf: 'DNF(8), RPM(8) [Rocky/Fedora]: rpm -qf <path> finds the owning package, rpm -V <pkg> verifies its files, dnf reinstall <pkg> restores them.',
-    zypper: 'ZYPPER(8) [openSUSE]: zypper se <pkg> searches, rpm -V <pkg> verifies, zypper in -f <pkg> reinstalls.',
+    apt: 'APT(8), DPKG(1) [Debian/Ubuntu]: dpkg -l lists packages, dpkg -S <path> finds the owning package, dpkg -V <pkg> verifies its files. apt install [--reinstall] <pkg>.',
+    dnf: 'DNF(8), RPM(8) [Rocky/Fedora]: rpm -q <pkg> queries, rpm -qf <path> finds the owning package, rpm -V <pkg> verifies its files. dnf install|reinstall <pkg>.',
+    zypper: 'ZYPPER(8) [openSUSE]: rpm -V <pkg> verifies, zypper se <pkg> searches, zypper in [-f] <pkg> installs; -f installs again.',
   };
-  Object.assign(MAN, { dpkg: MAN.apt, 'apt-get': MAN.apt, rpm: MAN.dnf, yum: MAN.dnf, pkill: MAN.kill, killall: MAN.kill, gpasswd: MAN.usermod });
+  Object.assign(MAN, { dpkg: MAN.apt, 'apt-get': MAN.apt, rpm: MAN.dnf, yum: MAN.dnf, pkill: MAN.kill, killall: MAN.kill, gpasswd: MAN.usermod, top: MAN.ps });
 
-  const HELP = 'Lab shell. Look around for 0 ticks: `cat /etc/os-release`, `systemctl status`, `ps aux`, `df -h`, `lsof +L1`, `id opsbot`, `timedatectl`, `ip route`, `ss -tulnp`, `find / -perm -4000`. `man <cmd>` explains a command.\nTab completes, Up/Down recalls history, `ssh <blade>` switches host, `tutorial`, `learn`, and `wait` passes 1 tick.';
+  const HELP = 'Lab shell. Looking around takes no time: `systemctl status`, `journalctl`, `ps aux`, `df -h`, `id <user>`, `timedatectl`, `ip route`, `ss -tulnp`. `man <cmd>` explains a command.\n`hint` gives the next hint for this blade. Tab completes, Up/Down recalls history, `ssh <blade>` switches host, `tutorial`, `learn`, and `wait` passes 1 tick.';
 
   // Real commands the lab does not simulate. Saying so matters: "not found" would tell a learner they are wrong.
   const REAL_COMMANDS = new Set(('alias apropos at atq atrm awk base64 basename bash batch bg blkid bzip2 cd chage chattr chfn chgrp chown chsh cmp comm cp cpio crontab cut '
@@ -96,38 +103,6 @@
     + 'ssh-copy-id ssh-keygen strace su swapoff swapon systemd-analyze systemd-cat systemd-run tail tar telinit test tmux top touch tr tracepath traceroute tune2fs type tzselect '
     + 'udevadm ulimit umask umount unexpand uniq unset unxz unzip update-grub update-rc.d updatedb uptime useradd userdel vi vim visudo vmstat w wall watch wc wget whatis whereis '
     + 'which who whoami xargs xfs_repair xz zcat zip').split(' '));
-
-  const WORKER_PID = '1842';
-  const PARENT_PID = '1840';
-  const OPEN_LOG = '/proc/1842/fd/4';
-  const SUID_HELPER = '/usr/local/bin/diag-helper';
-  const GATEWAY = '10.20.4.1';
-  const UNITS = ['legacy-sync.service', 'legacy-sync.socket', 'app-worker.service', 'sshd.service', 'ssh.service', 'cron.service', 'crond.service',
-    'firewalld.service', 'ufw.service', 'systemd-journald.service', 'systemd-timesyncd.service', 'chronyd.service', 'chrony.service'];
-  const SYSTEM_FILES = new Set(['/etc/passwd', '/etc/shadow', '/etc/group', '/etc/gshadow', '/etc/sudoers', '/etc/fstab', '/etc/hosts', '/etc/nsswitch.conf',
-    '/etc/resolv.conf', '/etc/os-release', '/etc/ssh/sshd_config', '/etc/crontab']);
-
-  // The fix and the damaging action each fault exposes to the rules.
-  const FIX = { K1: 'act-k1-mask-nofail', K3: 'act-k3-graceful-stream', K4: 'act-k4-fd-sgid', K6: 'act-k6-ntp-sync', K7: 'act-k7-cidr-nss', K8: 'act-k8-strip-suid' };
-  const PKG_FIX = { deb: 'act-pkg-deb', rhel: 'act-pkg-rhel', suse: 'act-pkg-suse' };
-  const DAMAGE = {
-    K1: 'act-k1-disable-force', K3: 'act-k3-sigkill-badpipe', K4: 'act-k4-rm-777', K5: 'act-k5-wipe-groups',
-    K6: 'act-k6-wronglog-notls', K7: 'act-k7-outofsubnet', K8: 'act-k8-strip-all',
-  };
-
-  const diag = (out) => ({ kind: 'diag', exitCode: 0, probe: true, out });
-  const info = (out) => ({ kind: 'info', exitCode: 0, out });
-  const fail = (out, exitCode = 1) => ({ kind: 'error', exitCode, out });
-  const unsupported = (out) => ({ kind: 'unsupported', exitCode: 0, out });
-  const fix = (actionId, text) => ({ kind: 'action', actionId, text });
-  const mistake = (actionId, text, reason = text) => ({ kind: 'action', actionId, text, reason, bad: true });
-
-  // A command that would break the host. It costs points while a fault is open, and is refused otherwise.
-  function damage(b, effect) {
-    const actionId = b.fault === 'K2' ? (b.distroFamily === 'deb' ? PKG_FIX.rhel : PKG_FIX.deb) : DAMAGE[b.fault];
-    if (actionId) return mistake(actionId, effect);
-    return fail(`[LAB GUARD] Not run. ${effect}`);
-  }
 
   // ---- Shell syntax ---------------------------------------------------------
 
@@ -238,21 +213,49 @@
     return { opts, rest, missing };
   }
 
-  // ---- What each blade looks like -------------------------------------------
+  // ---- Results --------------------------------------------------------------
 
-  function fileModes(b) {
-    return {
-      '/srv/team': { mode: 0o2770, dir: true, owner: 'root ops' },
-      '/tmp': { mode: 0o1777, dir: true, owner: 'root root' },
-      '/var/log': { mode: 0o755, dir: true, owner: 'root root' },
-      '/etc/passwd': { mode: 0o644, owner: 'root root' },
-      '/etc/shadow': { mode: 0o640, owner: 'root shadow' },
-      '/etc/ssh/sshd_config': { mode: 0o600, owner: 'root root' },
-      '/usr/bin/passwd': { mode: 0o4755, owner: 'root root' },
-      '/usr/bin/sudo': { mode: 0o4755, owner: 'root root' },
-      [SUID_HELPER]: { mode: b.fault === 'K8' ? 0o4755 : 0o755, owner: 'root root' },
-    };
+  const diag = (out) => ({ kind: 'diag', exitCode: 0, probe: true, out });
+  const plain = (out = '') => ({ kind: 'diag', exitCode: 0, probe: false, out });
+  const info = (out) => ({ kind: 'info', exitCode: 0, out });
+  // The host changed. Like the real tools, most of these print nothing.
+  const done = (out = '') => ({ kind: 'info', exitCode: 0, out, changed: true });
+  const fail = (out, exitCode = 1) => ({ kind: 'error', exitCode, out });
+  const unsupported = (out) => ({ kind: 'unsupported', exitCode: 0, out });
+  const notSimulated = (what) => unsupported(`${what} is not simulated in this lab. Nothing was changed.`);
+
+  const actionFor = (b, wanted) => META.FAULT_CATALOG[b.fault].actions.find((a) => {
+    const follows = a.kind === 'follow' || a.family === b.distroFamily || Boolean(a.families?.includes(b.distroFamily));
+    return follows === wanted;
+  }).id;
+
+  // A command that would break the host. It costs points while a fault is open, and is refused otherwise.
+  // The host itself is left as it was, so the shift can go on. `text` is what the terminal prints.
+  function damage(x, reason, text = '') {
+    const actionId = x.b.fault && (META.FAULT_CATALOG[x.b.fault].actions.find((a) => a.kind === 'violate')?.id || actionFor(x.b, false));
+    const out = `${text}${text ? '\n' : ''}[LAB] ${reason} The lab undid it.`;
+    if (actionId) return { kind: 'action', actionId, text: out, reason, bad: true };
+    return fail(`[LAB GUARD] Not run. ${reason}`);
   }
+
+  // Runs one step per target. Damage wins, then the first failure, then the combined output.
+  function each(targets, step) {
+    const results = [];
+    for (const t of targets) {
+      const r = step(t);
+      if (r.bad) return r;
+      results.push(r);
+    }
+    const failed = results.find((r) => r.exitCode);
+    const out = results.map((r) => r.out).filter(Boolean).join('\n');
+    return { ...(failed || results[0]), out, changed: results.some((r) => r.changed) };
+  }
+
+  const has = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+  const operands = (args) => args.filter((a) => !a.startsWith('-'));
+  const clean = (path) => (path.length > 1 ? path.replace(/\/+$/, '') : path);
+
+  // ---- Files ----------------------------------------------------------------
 
   function modeString({ mode, dir }) {
     const bits = ['r', 'w', 'x', 'r', 'w', 'x', 'r', 'w', 'x'].map((ch, i) => (mode & (0o400 >> i) ? ch : '-'));
@@ -263,7 +266,12 @@
   }
 
   const octal = (mode) => mode.toString(8).padStart(4, '0');
-  const longLine = (path, f) => `${modeString(f)} 1 ${f.owner} ${path}`;
+  function human(bytes) {
+    for (const [unit, size] of [['G', HOST.GB], ['M', 1024 ** 2], ['K', 1024]]) {
+      if (bytes >= size) return `${bytes >= 10 * size ? Math.ceil(bytes / size) : (bytes / size).toFixed(1)}${unit}`;
+    }
+    return String(bytes);
+  }
 
   // Returns the new mode, or null when the mode string is invalid.
   function applyMode(file, spec) {
@@ -295,214 +303,544 @@
     return mode;
   }
 
-  function authLogText(b) {
-    return b.fault === 'K6'
-      ? `Dec 15 20:12:01 ${b.id} vault-client: x509: certificate is not yet valid (local clock is behind)`
-      : `Dec 16 00:12:01 ${b.id} sshd[911]: Accepted publickey for opsbot from 10.20.4.13`;
+  const now = (h) => HOST.EPOCH + h.drift * 3600000;
+  const ZONES = { UTC: 0, 'Etc/UTC': 0, 'Asia/Tokyo': 9, 'America/New_York': -5, 'Europe/Berlin': 1, 'Europe/London': 0 };
+  const ZONE_ABBR = { UTC: 'UTC', 'Etc/UTC': 'UTC', 'Asia/Tokyo': 'JST', 'America/New_York': 'EST', 'Europe/Berlin': 'CET', 'Europe/London': 'GMT' };
+  function stamp(ms) {
+    const d = new Date(ms);
+    const [wd, day, mon] = d.toUTCString().replace(',', '').split(' ');
+    return { wd, day, mon, year: d.getUTCFullYear(), iso: d.toISOString().slice(0, 10), time: d.toISOString().slice(11, 19) };
+  }
+  function logTime(h) {
+    const t = stamp(now(h) + ZONES[h.zone] * 3600000);
+    return `${t.mon} ${t.day} ${t.time}`;
+  }
+  const journalLines = ({ b, h }) => h.journal.map((line) => `${logTime(h)} ${b.id} ${line}`);
+
+  function lockedHash(u) {
+    return `${u.locked ? '!' : ''}$y$j9T$kZ3xhash`;
   }
 
-  const has = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
-
-  // Returns the file's text, or a failed result.
-  function readFile(path, b) {
-    const text = {
-      '/etc/os-release': () => osReleaseOutput(b),
-      '/etc/fstab': () => 'UUID=5f1c-root  /                  ext4  defaults         0 1\n/dev/sdb1       /mnt/cold-archive  ext4  defaults,nofail  0 2',
-      '/etc/nsswitch.conf': () => 'passwd: files systemd\ngroup:  files systemd\nhosts:  files dns',
-      '/etc/hosts': () => `127.0.0.1    localhost\n${GATEWAY}    site-router\n10.20.4.12   db-internal`,
-      '/etc/passwd': () => 'root:x:0:0:root:/root:/bin/bash\nnobody:x:65534:65534:nobody:/:/usr/sbin/nologin\nopsbot:x:1004:1004::/home/opsbot:/bin/bash',
-      '/etc/group': () => `root:x:0:\n${b.adminGroup}:x:27:${b.fault === 'K5' ? '' : 'opsbot'}\nbackup:x:34:opsbot\nopsbot:x:1004:`,
-      '/etc/cron.d/db-maint': () => '# m h dom mon dow user  command\n*/5 * * * * postgres /usr/local/bin/rotate.sh',
-    };
-    if (has(text, path)) return { text: text[path]() };
-    if (['/var/log/auth.log', '/var/log/syslog', '/var/log/secure', '/var/log/messages'].includes(path)) {
-      if (b.distroId === 'debian-12') {
-        return { error: fail(`cat: ${path}: No such file or directory\n(Debian 12 does not install rsyslog by default. Read the journal instead: journalctl -p err, or journalctl -u ssh)`) };
-      }
-      if (path === b.authLog || path === b.sysLog) return { text: authLogText(b) };
-      return { error: fail(`cat: ${path}: No such file or directory\n(${b.distroName} uses ${b.authLog}; journalctl works on every blade)`) };
+  // Files whose text follows from the rest of the host.
+  function fileText(x, path) {
+    const { b, h, n } = x;
+    const gid = (g) => 1000 + Object.keys(h.groups).indexOf(g);
+    switch (path) {
+      case '/etc/os-release': return osReleaseOutput(b);
+      case '/etc/hosts': return `127.0.0.1    localhost\n${n.gw}    site-router\n${neighbour(n)}   db-internal`;
+      case '/etc/passwd': return Object.entries(h.users).map(([name, u]) => `${name}:x:${u.uid}:${u.uid}:${name}:${name === 'root' ? '/root' : `/home/${name}`}:${u.shell}`).join('\n');
+      case '/etc/group': return Object.entries(h.groups).map(([g, m]) => `${g}:x:${g === 'root' ? 0 : gid(g)}:${m.join(',')}`).join('\n');
+      case '/etc/shadow': return Object.entries(h.users).map(([name, u]) => `${name}:${u.uid === 65534 ? '*' : lockedHash(u)}:20435:0:99999:7:::`).join('\n');
+      case '/etc/sudoers': return `root    ALL=(ALL:ALL) ALL\n%${b.adminGroup}   ALL=(ALL:ALL) ALL`;
+      default: return h.files[path].log ? journalLines(x).join('\n') : h.files[path].text ?? '(binary or empty file)';
     }
-    if (path === '/var/log/app.log' && b.fault === 'K4') {
-      return { error: fail(`cat: ${path}: No such file or directory`) };
-    }
-    return { error: fail(`cat: ${path}: not available. Only the files these incidents need exist in this lab.`) };
   }
 
-  // Handles `cmd > path`, `cmd >> path`, `| tee path` and `truncate`.
-  function writeFile(path, append, b) {
+  // Resolves /proc/<pid>/fd/<n> to the open file behind it.
+  function openFile(h, path) {
+    const m = path.match(/^\/proc\/(\d+)\/fd\/(\d+)$/);
+    return m && h.procs.find((p) => p.pid === Number(m[1]))?.fds.find((f) => f.fd === Number(m[2]));
+  }
+
+  function readFile(x, path, name) {
+    const { h, b } = x;
+    if (has(h.files, path)) {
+      return h.files[path].dir ? fail(`${name}: ${path}: Is a directory`) : diag(fileText(x, path));
+    }
+    if (openFile(h, path)) return diag('(log text)');
+    const missing = `${name}: ${path}: No such file or directory`;
+    if (!/^\/var\/log\/(auth\.log|syslog|secure|messages)$/.test(path)) return fail(missing);
+    return fail(b.distroId === 'debian-12'
+      ? `${missing}\n(Debian 12 does not install rsyslog by default. Read the journal with journalctl.)`
+      : `${missing}\n(${b.distroName} uses ${b.authLog}. journalctl works on every blade.)`);
+  }
+
+  // Handles `cmd > path`, `cmd >> path`, `| tee path` and `truncate`. Returns null when nothing happens.
+  function writeFile(x, path, append) {
+    const { h } = x;
     if (path === '/dev/null') return null;
-    if (path === OPEN_LOG && b.fault === 'K4') {
-      if (append) return fail('Appending adds to the open log. The disk is still full: No space left on device.');
-      return fix(FIX.K4, `Emptied the deleted log through ${OPEN_LOG}. Its disk blocks are free again.`);
+    const open = openFile(h, path);
+    if (open && !open.deleted) return writeFile(x, open.path, append);
+    if (open) {
+      if (append) return HOST.diskUsed(h) >= HOST.DISK_SIZE ? fail('bash: write error: No space left on device') : done();
+      open.size = 0;
+      return done();
     }
-    if (path === '/var/log/app.log' && b.fault === 'K4') {
-      return fail(`That makes a new, empty ${path}. The old log was already deleted, and PID ${WORKER_PID} still holds it open. Find it with lsof +L1.`);
+    if (has(h.files, path) && h.files[path].dir) return fail(`bash: ${path}: Is a directory`);
+    if (has(h.files, path)) {
+      if (append) return HOST.diskUsed(h) >= HOST.DISK_SIZE ? fail('bash: write error: No space left on device') : done();
+      if (!path.startsWith('/var/log/')) return damage(x, `That empties ${path}, a file the system depends on.`);
+      Object.assign(h.files[path], { size: 0, text: '' });
+      return done();
     }
-    if (SYSTEM_FILES.has(path) && !append) return damage(b, `That would overwrite ${path}, a file the system depends on.`);
-    if (path.startsWith('/proc/')) return fail(`bash: ${path}: No such file or directory`);
-    return unsupported(`Writing to ${path} is not simulated in this lab. Nothing was changed.`);
+    if (path.startsWith('/proc/') || !has(h.files, path.replace(/\/[^/]*$/, '') || '/')) return fail(`bash: ${path}: No such file or directory`);
+    h.files[path] = { mode: 0o644, size: 0, owner: 'root', group: 'root', text: '' };
+    return done();
   }
 
-  // ---- Commands -------------------------------------------------------------
+  const childrenOf = (h, path) => {
+    const base = path === '/' ? '/' : `${path}/`;
+    return Object.keys(h.files).filter((p) => p !== '/' && p.startsWith(base) && !p.slice(base.length).includes('/')).sort();
+  };
 
-  const unitName = (name) => (/\.(service|socket|target|timer|mount)$/.test(name) ? name : `${name}.service`);
+  function ls(x, args) {
+    const { h } = x;
+    const { opts, rest } = options(args);
+    const long = opts.l || opts.n;
+    const line = (path, label) => {
+      const f = h.files[path];
+      return long ? `${modeString(f)} 1 ${f.owner.padEnd(5)} ${f.group.padEnd(7)} ${String(opts.h ? human(f.size) : f.size).padStart(11)} ${label}` : label;
+    };
+    return each(rest.length ? rest.map(clean) : ['/root'], (path) => {
+      const fds = path.match(/^\/proc\/(\d+)\/fd$/);
+      if (fds) {
+        const p = h.procs.find((q) => q.pid === Number(fds[1]));
+        if (p) return diag(['0 -> /dev/null', ...p.fds.map((f) => `${f.fd} -> ${f.path}${f.deleted ? ' (deleted)' : ''}`)].join('\n'));
+      }
+      if (/[*?]/.test(path)) {
+        const found = expand(h, path);
+        return found.length ? diag(found.map((p) => line(p, p)).join('\n')) : fail(`ls: cannot access '${path}': No such file or directory`, 2);
+      }
+      if (!has(h.files, path)) return fail(`ls: cannot access '${path}': No such file or directory`, 2);
+      const f = h.files[path];
+      if (!f.dir || opts.d) return diag(line(path, path));
+      const names = childrenOf(h, path).map((p) => line(p, p.slice(p.lastIndexOf('/') + 1)));
+      if (f.entries) names.push(long ? '-rw------- 1 www   www               0 sess_0a1f3c' : 'sess_0a1f3c', `... (${f.entries} session files)`);
+      return { ...diag(names.join('\n')), lines: f.entries ? names.length - 2 + f.entries : names.length };
+    });
+  }
 
-  function systemctl(b, args) {
-    const { opts, rest } = options(args, ['t', 'type', 'p', 'property']);
+  // Expands a trailing * the way the shell would.
+  function expand(h, path) {
+    const re = new RegExp(`^${path.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]')}$`);
+    return Object.keys(h.files).filter((p) => re.test(p));
+  }
+
+  function rm(x, args) {
+    const { h, n } = x;
+    const { opts, rest } = options(args);
+    const recursive = opts.r || opts.R || opts.recursive;
+    const force = opts.f || opts.force;
+    if (!rest.length) return force ? plain() : fail('rm: missing operand');
+    const missing = (p) => (force ? plain() : fail(`rm: cannot remove '${p}': No such file or directory`));
+    return each(rest.map(clean), (path) => {
+      const sessions = `/var/spool/${n.pkg}/sessions`;
+      if (path === `${sessions}/*` && has(h.files, sessions)) {
+        if (h.files[sessions].entries > 100000) return fail('bash: /usr/bin/rm: Argument list too long', 126);
+        h.files[sessions].entries = 0;
+        return done();
+      }
+      if (/^(\/var\/log(\/\*)?|\/var\/log\/\*\.log)$/.test(path) && recursive) return damage(x, 'That deletes every log on the host.');
+      const targets = /[*?]/.test(path) ? expand(h, path) : [path];
+      if (!targets.length || (targets.length === 1 && !has(h.files, targets[0]))) return missing(path);
+      for (const p of targets) {
+        const f = h.files[p];
+        if (f.dir && !recursive) return fail(`rm: cannot remove '${p}': Is a directory`);
+        if (p === HOST.helperPath(n)) return damage(x, `The team still uses ${p}. It only has the wrong rights.`);
+        if (p !== sessions && !p.startsWith(`/var/log/${n.pkg}/`)) return damage(x, `Deleting ${p} breaks something that depends on it.`);
+      }
+      for (const p of targets) {
+        for (const proc of h.procs) {
+          for (const fd of proc.fds) if (fd.path === p && !fd.deleted) Object.assign(fd, { deleted: true, size: h.files[p].size });
+        }
+        delete h.files[p];
+      }
+      return done();
+    });
+  }
+
+  function chmod(x, args) {
+    const { b, h, n } = x;
+    // A mode such as -x is an operand, so only known flags are options.
+    const isFlag = (a) => /^(-[Rvcf]+|--(recursive|verbose|changes|silent|quiet|preserve-root))$/.test(a);
+    const recursive = args.some((a) => isFlag(a) && /R|recursive/.test(a));
+    const [spec, ...paths] = args.filter((a) => !isFlag(a));
+    if (!spec) return fail('chmod: missing operand');
+    if (!paths.length) return fail(`chmod: missing operand after '${spec}'`);
+    return each(paths.map(clean), (path) => {
+      if (applyMode({ mode: 0 }, spec) === null) return fail(`chmod: invalid mode: '${spec}'`);
+      if (!has(h.files, path)) return fail(`chmod: cannot access '${path}': No such file or directory`);
+      const file = h.files[path];
+      const next = applyMode(file, spec);
+      if (recursive && file.dir) return damage(x, `A recursive mode change on ${path} gives directories, programs and secrets the same mode.`);
+      if (next & 0o002 && !(next & 0o1000)) return damage(x, `Mode ${octal(next)} lets every user change ${path}.`);
+      if (/^\/usr\/bin\/(passwd|sudo|su)$/.test(path) && !(next & 0o4000)) return damage(x, `${path} needs SUID, so ordinary users could no longer use it.`);
+      if (['/etc/passwd', '/etc/group', '/etc/hosts', '/etc/os-release', '/etc/nsswitch.conf'].includes(path) && !(next & 0o004)) {
+        return damage(x, `Ordinary programs need to read ${path}.`);
+      }
+      if (file.dir && (file.mode & 0o011) & ~next) return damage(x, `Without the execute bit, users cannot enter ${path}.`);
+      if (path === HOST.binPath(n) && !(next & 0o100)) return damage(x, `${path} could no longer run.`);
+      if (path === '/etc/shadow' && b.distroFamily === 'deb' && !(next & 0o040) && next !== 0o600 && next !== 0) return damage(x, 'Tools in the shadow group could no longer check passwords.');
+      file.mode = next;
+      return done(args.some((a) => /^-\w*v/.test(a)) ? `mode of '${path}' changed to ${octal(next)}` : '');
+    });
+  }
+
+  function find(x, args) {
+    const { h, n } = x;
+    const start = clean(args[0] && !args[0].startsWith('-') ? args[0] : '/root');
+    if (!has(h.files, start)) return fail(`find: '${start}': No such file or directory`);
+    const value = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] ?? '' : undefined);
+    const known = ['-perm', '-type', '-name', '-size', '-user', '-xdev', '-mount', '-delete', '-exec', '-print', '-print0', '-ls', '-maxdepth', '-mtime', '-mmin', '-links', '-path'];
+    const exec = args.indexOf('-exec');
+    const tests = (exec < 0 ? args : args.slice(0, exec)).filter((a) => /^-[a-z]/.test(a) && !/^-[ugo]?[+=]/.test(a) && !/^-u[+=]?s$/.test(a));
+    const odd = tests.find((a) => !known.includes(a));
+    if (odd) return /^-(newer|empty|group|nouser|nogroup|iname|regex|inum|not|or|and|a|o|ok|execdir|atime|ctime|amin|cmin|prune|depth|mindepth|printf)$/.test(odd) ? notSimulated(`find ${odd}`) : fail(`find: unknown predicate \`${odd}'`);
+    const type = value('-type');
+    const name = value('-name');
+    const size = value('-size')?.match(/^([+-]?)(\d+)([ckMG]?)$/);
+    const perm = value('-perm');
+    if (args.includes('-size') && !size) return fail(`find: Invalid argument \`${value('-size')}' to -size`);
+    let bits = null;
+    if (perm !== undefined) {
+      const spec = perm.replace(/^[-/]/, '');
+      bits = applyMode({ mode: 0 }, spec);
+      if (bits === null) return fail(`find: invalid mode '${perm}'`);
+    }
+    const nameRe = name !== undefined && new RegExp(`^${name.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`);
+    const base = start === '/' ? '/' : `${start}/`;
+    const hits = Object.keys(h.files).filter((p) => (p === start || p.startsWith(base))).filter((p) => {
+      const f = h.files[p];
+      if (type && type !== (f.dir ? 'd' : 'f')) return false;
+      if (nameRe && !nameRe.test(p.slice(p.lastIndexOf('/') + 1))) return false;
+      if (bits !== null) {
+        if (perm[0] === '-' ? (f.mode & bits) !== bits : perm[0] === '/' ? !(f.mode & bits) : f.mode !== bits) return false;
+      }
+      if (size) {
+        const want = Number(size[2]) * ({ c: 1, k: 1024, M: 1024 ** 2, G: HOST.GB }[size[3]] ?? 512);
+        if (size[1] === '+' ? f.size <= want : size[1] === '-' ? f.size >= want : f.size !== want) return false;
+      }
+      return true;
+    }).sort();
+    const sessions = `/var/spool/${n.pkg}/sessions`;
+    const plainFiles = type !== 'd' && (!nameRe || nameRe.test('sess_0a1f3c')) && bits === null && !(size && size[1] === '+');
+    const count = plainFiles && (sessions === start || sessions.startsWith(base)) ? h.files[sessions]?.entries || 0 : 0;
+
+    const run = exec >= 0 ? args.slice(exec + 1).filter((a) => !['{}', '+', ';'].includes(a)) : null;
+    if (exec >= 0 && !['+', ';'].includes(args[args.length - 1])) return fail("find: missing argument to `-exec'");
+    if (args.includes('-delete') || run?.[0] === 'rm') return deleteFound(x, hits, sessions, count);
+    if (run) {
+      if (['chmod', 'ls', 'stat', 'truncate'].includes(run[0])) return hits.length ? HANDLERS[run[0]](x, [...run.slice(1), ...hits]) : plain();
+      return notSimulated(`find -exec ${run[0]}`);
+    }
+    const out = args.includes('-ls') ? hits.map((p) => `${modeString(h.files[p])} ${h.files[p].owner} ${h.files[p].size} ${p}`) : [...hits];
+    if (count) out.push(`${sessions}/sess_0a1f3c`, `... (${count} session files)`);
+    return { ...diag(out.join('\n')), lines: hits.length + count, found: { hits, sessions, count } };
+  }
+
+  function deleteFound(x, hits, sessions, count) {
+    const files = hits.filter((p) => !x.h.files[p].dir);
+    if (files.length || hits.length > 1) {
+      const r = rm(x, ['-rf', ...(files.length ? files : hits)]);
+      if (r.bad) return r;
+    }
+    if (count) x.h.files[sessions].entries = 0;
+    return done();
+  }
+
+  function du(x, args) {
+    const { h } = x;
+    const { opts, rest } = options(args, ['d', 'max-depth']);
+    const depth = opts.s ? 0 : Number(opts.d ?? opts['max-depth'] ?? 9);
+    return each(rest.length ? rest.map(clean) : ['/root'], (raw) => {
+      const roots = /[*?]/.test(raw) ? expand(h, raw) : [raw];
+      if (!roots.length || !has(h.files, roots[0])) return fail(`du: cannot access '${raw}': No such file or directory`);
+      const total = (dirPath) => Object.keys(h.files).filter((p) => p === dirPath || p.startsWith(dirPath === '/' ? '/' : `${dirPath}/`))
+        .reduce((sum, p) => sum + (opts.inodes ? 1 + (h.files[p].entries || 0) : h.files[p].size), 0);
+      const level = (p, root) => (p === root ? 0 : p.slice(root === '/' ? 1 : root.length + 1).split('/').length);
+      const lines = roots.flatMap((root) => Object.keys(h.files)
+        .filter((p) => p === root || (p.startsWith(root === '/' ? '/' : `${root}/`) && (h.files[p].dir || opts.a) && level(p, root) <= depth))
+        .sort((p, q) => (p === root ? 1 : q === root ? -1 : p < q ? 1 : -1))
+        .map((p) => `${opts.inodes ? total(p) : opts.h ? human(total(p)) : Math.ceil(total(p) / 1024)}\t${p}`));
+      return diag(lines.join('\n'));
+    });
+  }
+
+  function df(x, args) {
+    const { h } = x;
+    const head = (cols) => `Filesystem      ${cols} Mounted on`;
+    if (args.some((a) => /^-\w*i/.test(a) || a === '--inodes')) {
+      const used = HOST.inodesUsed(h);
+      return diag(`${head('Inodes   IUsed   IFree IUse%')}\n/dev/vda1      ${HOST.INODES} ${String(used).padStart(7)} ${String(HOST.INODES - used).padStart(7)} ${String(Math.ceil((used / HOST.INODES) * 100)).padStart(4)}% /`);
+    }
+    const used = HOST.diskUsed(h);
+    return diag(`${head(' Size  Used Avail Use%')}\n/dev/vda1        40G ${human(used).padStart(5)} ${human(HOST.DISK_SIZE - used).padStart(5)} ${String(Math.ceil((used / HOST.DISK_SIZE) * 100)).padStart(3)}% /`);
+  }
+
+  function lsof(x, args) {
+    const rows = [];
+    const pid = args.includes('-p') ? Number(args[args.indexOf('-p') + 1]) : null;
+    const path = args.find((a) => a.startsWith('/'));
+    const onlyDeleted = args.includes('+L1');
+    for (const p of x.h.procs) {
+      for (const f of p.fds) {
+        if ((onlyDeleted && !f.deleted) || (pid && p.pid !== pid) || (path && !f.path.startsWith(clean(path)))) continue;
+        const size = f.deleted ? f.size : x.h.files[f.path]?.size ?? 0;
+        rows.push(`${p.name.slice(0, 10).padEnd(10)} ${String(p.pid).padEnd(5)} ${p.user.padEnd(4)} ${f.fd}w  REG  253,1 ${String(size).padStart(11)} ${f.deleted ? 0 : 1}  ${f.path}${f.deleted ? ' (deleted)' : ''}`);
+      }
+    }
+    return rows.length ? diag(`COMMAND    PID   USER FD  TYPE DEVICE   SIZE/OFF NLINK NAME\n${rows.join('\n')}`) : { ...diag('(no output)'), exitCode: 1 };
+  }
+
+  // ---- Services -------------------------------------------------------------
+
+  const SYSTEMCTL_READ = ['status', 'list-units', 'list-unit-files', 'cat', 'show', 'is-active', 'is-enabled', 'is-failed', 'list-dependencies', 'list-sockets', 'list-timers'];
+  const SYSTEMCTL_WRITE = ['mask', 'unmask', 'enable', 'disable', 'start', 'stop', 'restart', 'try-restart', 'reload', 'kill'];
+  const enabledWord = (u) => (u.masked ? 'masked' : u.enabled ? 'enabled' : 'disabled');
+
+  function unitName(x, raw) {
+    const name = /\.(service|socket|target|timer|mount)$/.test(raw) ? raw : `${raw}.service`;
+    // Debian and Ubuntu call the unit ssh, and accept sshd as an alias.
+    return name === 'sshd.service' && x.b.distroFamily === 'deb' ? 'ssh.service' : name;
+  }
+
+  function unitStatus(x, name) {
+    const u = x.h.units[name];
+    const mark = u.active === 'failed' ? '×' : u.active === 'active' ? '●' : '○';
+    const state = u.active === 'failed' ? 'failed (Result: exit-code)' : u.active === 'active' ? `active (${name.endsWith('.service') ? 'running' : name.endsWith('.timer') ? 'waiting' : 'listening'})` : 'inactive (dead)';
+    const t = u.trigger && x.h.units[u.trigger];
+    return [`${mark} ${name} - ${u.desc}`,
+      `     Loaded: ${u.masked ? 'masked (Reason: Unit is masked.)' : `loaded (/usr/lib/systemd/system/${name}; ${enabledWord(u)})`}`,
+      `     Active: ${state}`,
+      ...(t ? [`TriggeredBy: ${t.active === 'active' ? '●' : '○'} ${u.trigger}`] : []),
+      ...(u.triggers ? [`   Triggers: ● ${u.triggers}`] : []),
+      ...(u.pid && u.active === 'active' ? [`   Main PID: ${u.pid}`] : []),
+    ].join('\n');
+  }
+
+  function systemctl(x, args) {
+    const { b, h, n } = x;
+    const { opts, rest } = options(args, ['t', 'type', 'p', 'property', 'n', 'lines', 's', 'signal', 'state']);
     const verb = rest[0] || 'list-units';
-    const units = rest.slice(1).map(unitName);
-    const known = (u) => UNITS.includes(u) || u === `${b.id}-core.service`;
-    const now = Boolean(opts.now);
+    const names = rest.slice(1).map((r) => unitName(x, r));
+    const all = Object.keys(h.units);
 
-    if (['status', 'list-units', 'list-unit-files', 'cat', 'show', 'is-active', 'is-enabled', 'list-dependencies', 'list-sockets'].includes(verb)) {
-      const unknown = units.find((u) => !known(u));
-      if (unknown) return fail(`Unit ${unknown} could not be found.`, 4);
-      const other = units.find((u) => !u.startsWith('legacy-sync.') && !(b.fault === 'K3' && u === 'app-worker.service'));
-      if (other) {
-        const failed = b.fault === 'K2' && other === 'app-worker.service';
-        if (verb === 'is-enabled') return diag('enabled');
-        if (verb === 'is-active') return failed ? { ...diag('failed'), exitCode: 3 } : diag('active');
-        return diag(`${failed ? '×' : '●'} ${other}\n     Active: ${failed ? 'failed (Result: exec format error)' : 'active (running)'}`);
+    if (SYSTEMCTL_READ.includes(verb)) {
+      const unknown = names.find((u) => !has(h.units, u));
+      if (unknown) return verb === 'is-active' ? { ...diag('inactive'), exitCode: 4 } : fail(verb === 'is-enabled' ? `Failed to get unit file state for ${unknown}: No such file or directory` : `Unit ${unknown} could not be found.`, 4);
+      if (verb === 'is-active' || verb === 'is-enabled' || verb === 'is-failed') {
+        if (!names.length) return fail('Too few arguments.');
+        const words = names.map((u) => (verb === 'is-enabled' ? enabledWord(h.units[u]) : h.units[u].active));
+        const good = verb === 'is-enabled' ? 'enabled' : verb === 'is-failed' ? 'failed' : 'active';
+        return { ...diag(words.join('\n')), exitCode: words.includes(good) ? 0 : verb === 'is-active' ? 3 : 1 };
       }
-      if (units.length && b.fault !== 'K1' && units[0].startsWith('legacy-sync.')) {
-        return diag(`○ ${units[0]}\n     Active: inactive (dead)`);
-      }
-      if (b.fault === 'K1') {
-        return diag('× legacy-sync.service - Legacy Sync\n     Loaded: loaded (/usr/lib/systemd/system/legacy-sync.service; disabled)\n     Active: failed (Result: exit-code); restarted 412 times\nTriggeredBy: ● legacy-sync.socket (active, listening)');
-      }
-      if (b.fault === 'K3') return diag('● app-worker.service - App Worker\n     Active: active (running)\n   Main PID: 1840 (app-supervisor)\n        CPU: 84% (PID 1842 app-worker)');
-      return diag(`● ${b.id}-core.service - active (running)\n0 loaded units failed.`);
+      if (verb === 'cat' && names.length) return diag(names.map((u) => `# /usr/lib/systemd/system/${u}\n[Unit]\nDescription=${h.units[u].desc}`).join('\n\n'));
+      if (names.length) return { ...diag(names.map((u) => unitStatus(x, u)).join('\n\n')), exitCode: names.some((u) => h.units[u].active !== 'active') ? 3 : 0 };
+      const failed = all.filter((u) => h.units[u].active === 'failed');
+      if (verb === 'status' && !opts.failed) return diag(`● ${b.id}\n    State: ${failed.length ? 'degraded' : 'running'}\n   Failed: ${failed.length} units`);
+      const kind = opts.t || opts.type || (verb === 'list-timers' ? 'timer' : verb === 'list-sockets' ? 'socket' : '');
+      const onlyFailed = opts.failed || opts.state === 'failed';
+      const shown = all.filter((u) => (!kind || u.endsWith(`.${kind}`)) && (!onlyFailed || h.units[u].active === 'failed')
+        && (opts.a || opts.all || opts.failed || verb !== 'list-units' || h.units[u].active !== 'inactive'));
+      if (!shown.length) return diag('0 units listed.');
+      return diag(shown.map((u) => `${u.padEnd(30)} ${verb === 'list-unit-files' ? enabledWord(h.units[u]) : h.units[u].active.padEnd(8)}${h.units[u].triggers ? ` -> ${h.units[u].triggers}` : ''}`).join('\n'));
     }
-    if (verb === 'daemon-reload') return info('Reloaded unit files. No running unit was changed.');
-    if (!['mask', 'unmask', 'enable', 'disable', 'start', 'stop', 'restart', 'reload', 'kill'].includes(verb)) {
-      return ['isolate', 'get-default', 'set-default', 'reboot', 'poweroff', 'rescue', 'edit', 'try-restart'].includes(verb)
-        ? unsupported(`systemctl ${verb} is real, but not simulated in this lab. Nothing was changed.`)
-        : fail(`Unknown command verb '${verb}'.`);
+    if (verb === 'daemon-reload' || verb === 'reset-failed') return plain();
+    if (!SYSTEMCTL_WRITE.includes(verb)) {
+      return ['isolate', 'get-default', 'set-default', 'reboot', 'poweroff', 'rescue', 'edit', 'emergency', 'halt'].includes(verb)
+        ? notSimulated(`systemctl ${verb}`) : fail(`Unknown command verb '${verb}'.`);
     }
-    if (!units.length) return fail(`Too few arguments. systemctl ${verb} needs a unit name.`);
-    const unknown = units.find((u) => !known(u));
-    if (unknown) return fail(`Failed to ${verb} ${unknown}: Unit ${unknown} does not exist.`, 5);
+    if (!names.length) return fail('Too few arguments.');
+    const unknown = names.find((u) => !has(h.units, u));
+    if (unknown) return fail(`Failed to ${verb} ${unknown}: Unit ${unknown} not found.`, 5);
 
+    const own = `${n.pkg}.service`;
+    const listener = META.LISTENERS[n.listener].unit;
     const takesDown = ['mask', 'disable', 'stop', 'kill'].includes(verb);
-    const bystander = units.find((u) => !u.startsWith('legacy-sync.') && u !== 'app-worker.service');
-    if (takesDown && bystander) return damage(b, `systemctl ${verb} ${bystander} would take down a service this host needs.`);
-
-    if (b.fault === 'K1' && units.some((u) => u.startsWith('legacy-sync.'))) {
-      const service = units.includes('legacy-sync.service');
-      const socket = units.includes('legacy-sync.socket');
-      if (verb === 'mask' && service) {
-        return fix(FIX.K1, 'Created symlink /etc/systemd/system/legacy-sync.service → /dev/null. The socket can no longer start it.');
+    return each(names, (name) => {
+      const u = h.units[name];
+      const retired = Boolean(u.trigger || u.triggers) || name === listener;
+      if (takesDown && !retired) {
+        // The time service may be off already, and turning an unneeded thing off twice is harmless.
+        if (u.active !== 'active' && !u.enabled && verb !== 'mask') return plain();
+        return damage(x, `${name} is needed on this host, and that command takes it down.`);
       }
-      if (socket && now && (verb === 'disable' || verb === 'mask')) {
-        return fix(FIX.K1, 'Stopped legacy-sync.socket and kept it from starting at boot. Nothing triggers the service now.');
+      if (u.trigger && verb === 'disable') {
+        return damage(x, `${name} has no boot link to remove. ${u.trigger} is what starts it.`);
       }
-      if (verb === 'disable' && service) {
-        return mistake(DAMAGE.K1, 'disable only removed the [Install] symlink. legacy-sync.socket started the service again.');
+      const start = () => {
+        if (u.masked) return fail(`Failed to ${verb} ${name}: Unit ${name} is masked.`);
+        if (u.trigger) return fail(`Job for ${name} failed because the control process exited with error code.`);
+        if (name === own) {
+          if (h.pkg.file !== 'ok') return fail(`Job for ${name} failed because the control process exited with error code.`);
+          HOST.startService(h, n, u.active === 'active' ? 40 : 0);
+        }
+        u.active = 'active';
+        if (name === HOST.timeUnit(b)) h.drift = 0;
+        return done();
+      };
+      const links = (made) => (made ? `Created symlink /etc/systemd/system/multi-user.target.wants/${name} → /usr/lib/systemd/system/${name}.` : `Removed /etc/systemd/system/multi-user.target.wants/${name}.`);
+      switch (verb) {
+        case 'mask':
+          u.masked = true;
+          if (opts.now) u.active = 'inactive';
+          return done(`Created symlink /etc/systemd/system/${name} → /dev/null.`);
+        case 'unmask':
+          u.masked = false;
+          return done(`Removed /etc/systemd/system/${name}.`);
+        case 'enable': {
+          if (u.masked) return fail(`Failed to enable unit: Unit file /etc/systemd/system/${name} is masked.`);
+          const out = u.enabled ? '' : links(true);
+          u.enabled = true;
+          if (!opts.now) return done(out);
+          const r = start();
+          return { ...r, out: [out, r.out].filter(Boolean).join('\n') };
+        }
+        case 'disable': {
+          const out = u.enabled ? links(false) : '';
+          u.enabled = false;
+          if (opts.now) u.active = 'inactive';
+          return done(out);
+        }
+        case 'stop': case 'kill':
+          if (u.trigger && u.active !== 'active') return done(h.units[u.trigger].active === 'active' ? `Stopping '${name}', but its triggering units are still active:\n${u.trigger}` : '');
+          u.active = 'inactive';
+          return done();
+        case 'reload':
+          if (name === own) return signalled(x, 'HUP', h.procs.find((p) => p.role === 'master'));
+          return plain();
+        case 'try-restart':
+          return u.active === 'active' ? start() : plain();
+        default:
+          return start();
       }
-      if (socket && verb === 'mask') return fail('Masked for the future, but legacy-sync.socket is already listening and still triggers the service. mask does not stop a running unit: add --now.');
-      if (socket && verb === 'disable') return fail('Disabled at boot, but legacy-sync.socket is still listening now and still triggers the service. Add --now to stop it too.');
-      if (socket && verb === 'stop') return fail('Stopped until the next boot only: legacy-sync.socket is still enabled. Make the change permanent.');
-      if (verb === 'stop') return fail('Stopping legacy-sync.service, but it can still be activated by: legacy-sync.socket. It started again.');
-      return fail(`legacy-sync.service failed again after ${verb}. The unit is broken and must not run.`);
-    }
-    if (units.includes('app-worker.service')) {
-      if (verb === 'restart' && b.fault === 'K3') return fix(FIX.K3, 'systemd sent SIGTERM, the worker flushed its data and exited, and a fresh one started.');
-      if (verb === 'restart' && b.fault === 'K4') return fix(FIX.K4, 'The worker restarted and closed the deleted log. Its disk blocks are free again.');
-      if (verb === 'restart' && b.fault === 'K2') return fail('app-worker.service failed to start: /usr/sbin/app-worker is corrupted.');
-      if (takesDown) return damage(b, `systemctl ${verb} app-worker.service would leave the application without its worker.`);
-    }
-    if (b.fault === 'K6') {
-      const client = b.distroFamily === 'deb' ? 'systemd-timesyncd.service' : 'chronyd.service';
-      if (units.includes(client)) {
-        if (verb === 'enable' && now) return fix(FIX.K6, `Started ${client} now and at every boot. The clock is synchronising.`);
-        if (verb === 'enable') return fail(`${client} will start at the next boot, but it is not running now. Add --now.`);
-        if (verb === 'start' || verb === 'restart') return fail(`${client} is running, but will not start at the next boot. Use enable --now.`);
-      }
-    }
-    return info(`systemctl ${verb} ${units.join(' ')}: done. The fault on this blade, if any, is unchanged.`);
+    });
   }
 
-  // Native package tools. Running another family's tool is the K2 misconception.
+  function journalctl(x, args) {
+    const { opts, rest, missing } = options(args, ['u', 'unit', 'p', 'priority', 'n', 'lines', 'S', 'since', 'U', 'until', 'g', 'grep']);
+    if (missing.length) return fail(`journalctl: option requires an argument -- '${missing[0]}'`);
+    if (rest.length) return fail(`Failed to add match '${rest[0]}': Invalid argument`);
+    let lines = journalLines(x);
+    const name = opts.u ?? opts.unit;
+    if (name !== undefined) lines = lines.filter((l) => l.includes(String(name).replace(/\.service$/, '')));
+    const n = Number(opts.n ?? opts.lines);
+    if (n) lines = lines.slice(-n);
+    return diag(lines.join('\n') || '-- No entries --');
+  }
+
+  // ---- Packages -------------------------------------------------------------
+
   const PKG_FAMILY = { apt: 'deb', 'apt-get': 'deb', 'apt-cache': 'deb', dpkg: 'deb', dnf: 'rhel', yum: 'rhel', zypper: 'suse' };
 
-  function packages(b, name, args) {
+  function packages(x, name, args) {
+    const { b, h, n } = x;
     const family = PKG_FAMILY[name];
-    const native = name === 'rpm' ? b.distroFamily !== 'deb' : family === b.distroFamily;
-    if (!native) {
-      const text = `bash: ${name}: command not found (${b.distroName} uses ${b.distroFamily === 'deb' ? 'apt / dpkg' : b.distroFamily === 'suse' ? 'zypper / rpm' : 'dnf / rpm'})`;
+    if (name === 'rpm' ? b.distroFamily === 'deb' : family !== b.distroFamily) {
+      const text = `bash: ${name}: command not found`;
       const changes = args.some((a) => /^(install|reinstall|in|remove|update|upgrade)$/.test(a));
-      if (b.fault === 'K2' && family && changes) return mistake(PKG_FIX[family], text, null);
+      if (b.fault === 'K2' && family && changes) {
+        const actionId = META.FAULT_CATALOG.K2.actions.find((a) => a.family === family).id;
+        return { kind: 'action', actionId, text, reason: `${b.distroName} does not have ${name}. Check which package tools a distro uses first.`, bad: true };
+      }
       return fail(text, 127);
     }
-    const { opts, rest } = options(args, name === 'dpkg' || name === 'rpm' ? [] : ['t', 'c', 'o', 'r', 'repo']);
-    const broken = b.fault === 'K2';
-    const isWorker = (p) => p === 'app-worker' || p === '/usr/sbin/app-worker';
+    const low = name === 'dpkg' || name === 'rpm';
+    const { opts, rest } = options(args, low ? [] : ['t', 'c', 'o', 'repo']);
+    const bin = HOST.binPath(n);
+    const isOurs = (p) => p === n.pkg;
+    const broken = h.pkg.file !== 'ok';
+    const version = `2.4.1-1${b.distroFamily === 'deb' ? '' : '.x86_64'}`;
+    const notInstalled = (p) => (name === 'dpkg' ? `dpkg-query: no packages found matching ${p}` : name === 'rpm' ? `package ${p} is not installed` : `${name}: package ${p} is not installed`);
 
-    if (name === 'dpkg' || name === 'rpm') {
+    if (low) {
+      const target = rest[0];
+      const owner = target?.startsWith('/') ? target === bin : isOurs(target) && h.pkg.installed;
       if (opts.r || opts.P || opts.e || opts.remove || opts.purge || opts.erase) {
-        return rest.some(isWorker) ? damage(b, `${name} would uninstall app-worker, not repair it.`) : fail(`${name}: package '${rest[0] ?? ''}' is not installed`);
+        return isOurs(target) && h.pkg.installed ? damage(x, `That uninstalls ${n.pkg}, which this host needs.`) : fail(notInstalled(target ?? ''));
       }
       if (opts.V || opts.verify) {
-        if (rest.length && !rest.some(isWorker)) return fail(`${name}: package '${rest[0]}' is not installed`);
-        return diag(broken ? `${name === 'rpm' ? 'S.5....T.' : '??5??????'}    /usr/sbin/app-worker\n(5 = the checksum differs. This only reports damage.)` : '(no output: every packaged file matches)');
+        if (target && !(isOurs(target) && h.pkg.installed)) return fail(notInstalled(target));
+        if (!h.pkg.installed || !broken) return plain();
+        const flags = h.pkg.file === 'missing' ? 'missing    ' : name === 'rpm' ? 'S.5....T.  ' : '??5??????  ';
+        return { ...diag(`${flags} ${bin}`), exitCode: 1 };
       }
-      const queries = name === 'dpkg' ? ['S', 'l', 'L', 's', 'search', 'list', 'listfiles', 'status'] : ['q', 'query'];
-      if (queries.some((q) => opts[q])) {
-        if (rest.length && !rest.some(isWorker)) return fail(`${name}: no package found matching ${rest[0]}`);
-        return diag(name === 'dpkg' ? 'app-worker: /usr/sbin/app-worker' : 'app-worker-2.4.1-1.x86_64');
-      }
-      return unsupported(`That ${name} operation is not simulated in this lab. Nothing was changed.`);
+      const query = name === 'dpkg' ? ['S', 'l', 'L', 's', 'search', 'list', 'listfiles', 'status'] : ['q', 'query'];
+      if (!query.some((q) => opts[q])) return notSimulated(`That ${name} operation`);
+      if (name === 'rpm' && opts.a) return diag(['bash-5.1.8', 'openssh-server-8.7', ...(h.pkg.installed ? [`${n.pkg}-${version}`] : []), 'systemd-252'].join('\n'));
+      if (!target) return name === 'dpkg' && opts.l ? diag(`ii  bash  5.2  amd64${h.pkg.installed ? `\nii  ${n.pkg}  ${version}  amd64` : ''}\nii  systemd  252  amd64`) : fail(`${name}: no arguments given`);
+      if (!owner) return fail(target.startsWith('/') ? (name === 'dpkg' ? `dpkg-query: no path found matching pattern ${target}` : `file ${target} is not owned by any package`) : notInstalled(target));
+      if (opts.L || opts.listfiles || (name === 'rpm' && opts.l)) return diag(bin);
+      if (opts.S || opts.search) return diag(`${n.pkg}: ${bin}`);
+      if (opts.s || opts.status) return diag(`Package: ${n.pkg}\nStatus: install ok installed\nVersion: ${version}`);
+      return diag(name === 'dpkg' ? `ii  ${n.pkg}  ${version}  amd64` : `${n.pkg}-${version}`);
     }
 
     const verb = rest[0];
     const pkgs = rest.slice(1);
-    if (!verb) return fail(`${name}: missing command. See man ${name}.`);
+    if (!verb) return fail(`${name}: missing command`);
     if (['search', 'se', 'show', 'info', 'if', 'list', 'policy', 'repolist', 'lr', 'repos', 'provides', 'wp'].includes(verb)) {
-      return diag(`app-worker  2.4.1-1  installed${broken ? '\n(The package is installed. Verify its files with ' + (b.distroFamily === 'deb' ? 'dpkg -V' : 'rpm -V') + '.)' : ''}`);
+      if (pkgs.length && !pkgs.some((p) => isOurs(p) || p === bin)) return fail(`${name}: no matches found for ${pkgs[0]}`);
+      return diag(`${n.pkg}  ${version}  ${h.pkg.installed ? 'installed' : 'available'}`);
     }
-    if (['remove', 'purge', 'autoremove', 'erase', 'rm'].includes(verb)) {
-      if (pkgs.some(isWorker)) return damage(b, `${name} ${verb} would uninstall app-worker, not repair it.`);
-      return pkgs.length ? fail(`${name}: package '${pkgs[0]}' is not installed`) : info('Nothing to remove.');
+    if (['remove', 'purge', 'erase', 'rm'].includes(verb)) {
+      if (pkgs.some(isOurs) && h.pkg.installed) return damage(x, `That uninstalls ${n.pkg}, which this host needs.`);
+      return pkgs.length ? fail(notInstalled(pkgs[0])) : fail(`${name} ${verb}: no package named`);
     }
-    if (['update', 'refresh', 'ref', 'makecache', 'check-update', 'clean'].includes(verb)) return info('Package lists refreshed. No installed file was changed.');
-    if (['upgrade', 'full-upgrade', 'dist-upgrade', 'up', 'dup'].includes(verb)) return info('app-worker is already the newest version. Its files were not replaced.');
-    if (['install', 'in', 'reinstall'].includes(verb)) {
-      if (!pkgs.length) return fail(`${name} ${verb}: no package named.`);
-      const other = pkgs.find((p) => !isWorker(p));
-      if (other) return fail(`${name}: unable to find package ${other} in this lab`, 100);
-      const forced = verb === 'reinstall' ? ['dnf', 'yum', 'apt'].includes(name) : name === 'zypper' ? opts.f || opts.force : opts.reinstall;
-      if (!forced) return info(`app-worker is already the newest version. Its files were not replaced${broken ? ', so the damage remains' : ''}.`);
-      if (broken) return fix(PKG_FIX[b.distroFamily], `Reinstalled app-worker with ${name}. The packaged binary replaced the corrupted one.`);
-      return info('Reinstalled app-worker. Its files already matched.');
-    }
-    return fail(`${name}: unknown command '${verb}'`);
+    if (['update', 'refresh', 'ref', 'makecache', 'check-update', 'clean', 'autoremove'].includes(verb) && !pkgs.length) return info(name === 'zypper' ? 'All repositories have been refreshed.' : 'Reading package lists... Done');
+    if (['upgrade', 'update', 'full-upgrade', 'dist-upgrade', 'up', 'dup'].includes(verb)) return info('Nothing to do. All packages are up to date.');
+    if (!['install', 'in', 'reinstall'].includes(verb)) return fail(`${name}: unknown command '${verb}'`);
+    if (!pkgs.length) return fail(`${name} ${verb}: no package named`);
+    const other = pkgs.find((p) => !isOurs(p));
+    if (other) return fail(name === 'apt' || name === 'apt-get' ? `E: Unable to locate package ${other}` : `No match for argument: ${other}`, 100);
+    if (verb === 'reinstall' && !h.pkg.installed) return fail(name === 'apt' ? `E: ${n.pkg} is not installed, so it cannot be reinstalled.` : `Package ${n.pkg} available, but not installed.\nError: No packages marked for reinstall.`);
+    const forced = verb === 'reinstall' ? name !== 'apt-get' && name !== 'zypper' : name === 'zypper' ? opts.f || opts.force : opts.reinstall;
+    if (verb === 'reinstall' && !forced) return fail(name === 'zypper' ? "Unknown command 'reinstall'" : 'E: Invalid operation reinstall');
+    if (h.pkg.installed && !forced) return info(family === 'deb' ? `${n.pkg} is already the newest version (${version}).` : family === 'suse' ? `'${n.pkg}' is already installed. Nothing to do.` : `Package ${n.pkg}-${version} is already installed.\nNothing to do.`);
+    const verbing = h.pkg.installed ? 'Reinstalling' : 'Installing';
+    h.pkg = { installed: true, file: 'ok' };
+    h.files[bin] = { mode: 0o755, size: 1843200, owner: 'root', group: 'root' };
+    h.units[`${n.pkg}.service`] ||= { desc: n.pkg, active: 'inactive', enabled: true, masked: false };
+    HOST.startService(h, n, 40);
+    return done(family === 'deb' ? `Unpacking ${n.pkg} (${version}) ...\nSetting up ${n.pkg} (${version}) ...` : `${verbing}: ${n.pkg}-${version}\nComplete!`);
   }
 
-  const SIGNALS = { 0: 'TEST', 1: 'HUP', 2: 'INT', 3: 'QUIT', 9: 'KILL', 15: 'TERM', 18: 'CONT', 19: 'STOP', 10: 'USR1', 12: 'USR2', 17: 'CHLD' };
+  // ---- Processes ------------------------------------------------------------
+
+  const SIGNALS = { 0: 'TEST', 1: 'HUP', 2: 'INT', 3: 'QUIT', 9: 'KILL', 10: 'USR1', 12: 'USR2', 15: 'TERM', 17: 'CHLD', 18: 'CONT', 19: 'STOP' };
   function signalName(raw) {
     const s = String(raw).toUpperCase().replace(/^SIG/, '');
     if (/^\d+$/.test(s)) return has(SIGNALS, s) ? SIGNALS[s] : null;
     return Object.values(SIGNALS).includes(s) && s !== 'TEST' ? s : null;
   }
 
-  function signal(b, sig, pid) {
-    if (pid === '1') return fail('PID 1 is systemd. It ignores SIGKILL and handles other signals itself. The application is unchanged.');
-    if (pid === PARENT_PID) {
-      if (sig === 'KILL') return damage(b, `SIGKILL on PID ${PARENT_PID} gives it no chance to clean up.`);
-      return fail(b.fault === 'K3' ? `PID ${PARENT_PID} is app-supervisor, which is healthy. No signal sent: the runaway process is its worker.` : `PID ${PARENT_PID} is systemd-journald, which is healthy. No signal sent.`);
+  function signalled(x, sig, p) {
+    const { h, n } = x;
+    if (sig === 'TEST' || p.stat === 'Z' || p.pid === 1) return plain();
+    const ends = ['TERM', 'INT', 'QUIT', 'KILL'].includes(sig);
+    if (p.role === 'job') {
+      if (ends || sig === 'STOP') return damage(x, 'That stops the nightly backup, which must finish.');
+      return plain();
     }
-    if (pid !== WORKER_PID) return fail(`bash: kill: (${pid}) - No such process`);
-    if (sig === 'TEST') return info(`PID ${WORKER_PID} exists.`);
-    if (sig === 'KILL') return damage(b, `SIGKILL cannot be caught, so PID ${WORKER_PID} lost its unwritten data and left a stale lock.`);
-    if (sig === 'TERM') {
-      if (b.fault === 'K3') return fix(FIX.K3, `PID ${WORKER_PID} caught SIGTERM, flushed its write-ahead log and exited. The supervisor started a fresh worker.`);
-      if (b.fault === 'K4') return fail(`No signal sent. Stopping PID ${WORKER_PID} would close the log, but also stop the service. Empty the log, or restart app-worker with systemctl.`);
-      return damage(b, `PID ${WORKER_PID} is a healthy service. Stopping it causes an outage.`);
+    if (!p.role) return ends || sig === 'STOP' ? damage(x, `${p.name} is healthy, and this host needs it.`) : plain();
+    if (sig === 'KILL') return damage(x, `SIGKILL cannot be caught, so ${n.pkg} (PID ${p.pid}) had no chance to save its work.`);
+    if (sig === 'STOP') return damage(x, `That freezes ${n.pkg}.`);
+    if (ends) {
+      // systemd restarts the parent, and the parent restarts its worker.
+      if (p.role === 'master') HOST.startService(h, n, 40);
+      else {
+        const zombies = h.procs.filter((q) => q.stat === 'Z');
+        const master = h.procs.find((q) => q.role === 'master');
+        HOST.startService(h, n);
+        h.procs.find((q) => q.role === 'master').pid = master.pid;
+        Object.assign(HOST.worker(h), { pid: p.pid + 9, ppid: master.pid });
+        h.units[`${n.pkg}.service`].pid = master.pid;
+        h.procs.push(...zombies);
+      }
+      return done();
     }
-    return fail(`SIG${sig} delivered. PID ${WORKER_PID} is still running${b.fault === 'K3' ? ' at 84% CPU. SIGTERM asks it to flush its data and exit' : ''}.`);
+    // On SIGHUP the service reopens its logs, as many daemons do.
+    if (sig === 'HUP') {
+      const w = HOST.worker(h);
+      if (w && !w.stuck) {
+        w.fds = [{ fd: w.fds[0].fd, path: `/var/log/${n.pkg}/access.log` }];
+        return done();
+      }
+    }
+    return plain();
   }
 
-  function kill(b, args) {
+  function kill(x, args) {
     if (args[0] === '-l' || args[0] === '-L') return info('1) SIGHUP  2) SIGINT  3) SIGQUIT  9) SIGKILL  10) SIGUSR1  12) SIGUSR2  15) SIGTERM  17) SIGCHLD  18) SIGCONT  19) SIGSTOP');
     let sig = 'TERM';
     let pids = args;
@@ -517,373 +855,542 @@
       if (!sig) return fail(`bash: kill: ${spec.slice(1)}: invalid signal specification`);
     }
     if (pids[0] === '--') pids = pids.slice(1);
-    if (!pids.length) return fail('kill: usage: kill [-s sigspec | -signum | -sigspec] pid ...', 2);
-    const bad = pids.find((p) => !/^\d+$/.test(p));
-    if (bad) return fail(`bash: kill: ${bad}: arguments must be process IDs. pkill and killall match names.`);
-    return firstOutcome(pids.map((p) => signal(b, sig, p)));
+    if (!pids.length) return fail('kill: usage: kill [-s sigspec | -n signum | -sigspec] pid | jobspec ... or kill -l [sigspec]', 2);
+    return each(pids, (raw) => {
+      if (!/^\d+$/.test(raw)) return fail(`bash: kill: ${raw}: arguments must be process or job IDs`);
+      const p = x.h.procs.find((q) => q.pid === Number(raw));
+      return p ? signalled(x, sig, p) : fail(`bash: kill: (${raw}) - No such process`);
+    });
   }
 
-  // For commands with several targets: damage wins, then a fix, then the first message.
-  function firstOutcome(results) {
-    return results.find((r) => r.bad) || results.find((r) => r.kind === 'action') || results[0];
-  }
-
-  function killByName(b, name, args) {
+  function killByName(x, name, args) {
     let sig = 'TERM';
     const names = [];
     for (let i = 0; i < args.length; i++) {
       const a = args[i];
-      if (a === '-s' || a === '--signal') { sig = signalName(args[++i] ?? ''); } else if (/^-(\d+|(SIG)?[A-Z]{3,}\d?)$/.test(a)) { sig = signalName(a.slice(1)); } else if (!a.startsWith('-')) names.push(a);
+      if (a === '-s' || a === '--signal') sig = signalName(args[++i] ?? '');
+      else if (/^-(\d+|(SIG)?[A-Z]{3,}\d?)$/.test(a)) sig = signalName(a.slice(1));
+      else if (!a.startsWith('-')) names.push(a);
       if (!sig) return fail(`${name}: unknown signal`);
     }
-    if (!names.length) return fail(`${name}: no process name given`, 2);
-    const worker = ['K2', 'K3', 'K4'].includes(b.fault) ? 'app-worker' : daemonName(b);
-    if (names[0] !== worker) return fail(`${name}: ${names[0]}: no process found`);
-    return signal(b, sig, WORKER_PID);
+    if (!names.length) return fail(name === 'pkill' ? 'pkill: no matching criteria specified' : 'Usage: killall [OPTION]... [--] NAME...', 2);
+    const match = (p) => (name === 'killall' ? p.name === names[0] : p.name.includes(names[0]));
+    const found = x.h.procs.filter(match);
+    if (!found.length) return name === 'pkill' ? { ...plain(), exitCode: 1 } : fail(`${names[0]}: no process found`);
+    // The parent restarts everything below it, so one signal to it covers the group.
+    return each([found.find((p) => p.role === 'master') || found[0]], (p) => signalled(x, sig, p));
   }
 
-  const daemonName = (b) => `${(b.role || 'core').toLowerCase().replace(/[^a-z]+/g, '-')}-daemon`;
+  function renice(x, args) {
+    const { opts, rest, missing } = options(args.map((a, i) => (i === 0 && /^-\d+$/.test(a) ? ` ${a}` : a)), ['n', 'p', 'priority', 'pid', 'u', 'g']);
+    if (opts.u || opts.g) return notSimulated('renice by user or group');
+    if (missing.length) return fail(`renice: option requires an argument -- '${missing[0]}'`);
+    const words = rest.map((a) => a.trim());
+    const value = opts.n ?? opts.priority ?? words.shift();
+    const pids = [opts.p ?? opts.pid, ...words].filter((a) => a !== undefined);
+    if (value === undefined || !/^[-+]?\d+$/.test(value) || !pids.length) return fail('Usage: renice [-n] <priority> [-p] <pid>...');
+    return each(pids, (raw) => {
+      const p = x.h.procs.find((q) => q.pid === Number(raw));
+      if (!p) return fail(`renice: failed to get priority for ${raw} (process ID): No such process`);
+      const old = p.ni;
+      p.ni = Math.max(-20, Math.min(19, Number(value)));
+      return done(`${p.pid} (process ID) old priority ${old}, new priority ${p.ni}`);
+    });
+  }
 
-  function processList(b) {
-    if (b.fault === 'K3') {
-      return 'USER       PID  PPID %CPU %MEM STAT COMMAND\nroot      1840     1  0.1  0.4 Ss   app-supervisor\nappuser   1842  1840 84.2  4.1 Rl   app-worker (write-ahead log not flushed)';
+  const PS_COLUMNS = {
+    pid: ['PID', (p) => p.pid], ppid: ['PPID', (p) => p.ppid], user: ['USER', (p) => p.user], ni: ['NI', (p) => p.ni], stat: ['STAT', (p) => p.stat],
+    '%cpu': ['%CPU', (p) => p.cpu], '%mem': ['%MEM', (p) => p.mem], comm: ['COMMAND', (p) => p.name], cmd: ['CMD', (p) => p.cmd], args: ['COMMAND', (p) => p.cmd],
+  };
+  const PS_ALIAS = { nice: 'ni', state: 'stat', s: 'stat', pcpu: '%cpu', pmem: '%mem', uname: 'user', command: 'args' };
+  function processTable(procs, columns) {
+    const rows = [columns.map((c) => PS_COLUMNS[c][0]), ...procs.map((p) => columns.map((c) => String(PS_COLUMNS[c][1](p))))];
+    const width = columns.map((_, i) => Math.max(...rows.map((r) => r[i].length)));
+    return rows.map((r) => r.map((cell, i) => (i === r.length - 1 ? cell : /^(USER|STAT|COMMAND|CMD)$/.test(rows[0][i]) ? cell.padEnd(width[i]) : cell.padStart(width[i]))).join(' ')).join('\n');
+  }
+
+  function ps(x, args) {
+    let procs = [...x.h.procs].sort((p, q) => p.pid - q.pid);
+    const sort = args.map((a) => a.match(/^--sort=?(-?)(.+)$/)).find(Boolean);
+    const pid = args.findIndex((a) => /^-?p$/.test(a));
+    if (pid >= 0 && args[pid + 1]) procs = procs.filter((p) => args[pid + 1].split(',').includes(String(p.pid)));
+    if (sort) {
+      const key = PS_ALIAS[sort[2]] || sort[2];
+      if (!has(PS_COLUMNS, key)) return fail(`error: unknown sort specifier`);
+      procs.sort((p, q) => (sort[1] ? -1 : 1) * (PS_COLUMNS[key][1](p) - PS_COLUMNS[key][1](q)));
     }
-    const name = ['K2', 'K4'].includes(b.fault) ? 'app-worker' : daemonName(b);
-    return `USER       PID  PPID %CPU %MEM STAT COMMAND\nroot      1840     1  0.1  0.4 Ss   systemd-journald\nappuser   1842     1  1.2  1.4 Ss   ${name}`;
-  }
-
-  function chmod(b, args) {
-    // A mode such as -x or u-s is an operand, so only treat known flags as options.
-    const operands = args.filter((a) => !/^(-[Rvcf]+|--(recursive|verbose|changes|silent|quiet|preserve-root))$/.test(a));
-    const [spec, ...paths] = operands;
-    if (!spec) return fail('chmod: missing operand');
-    if (!paths.length) return fail(`chmod: missing operand after '${spec}'`);
-    const files = fileModes(b);
-    return firstOutcome(paths.map((raw) => {
-      const path = raw.length > 1 ? raw.replace(/\/+$/, '') : raw;
-      if (applyMode({ mode: 0 }, spec) === null) return fail(`chmod: invalid mode: '${spec}'`);
-      if (!has(files, path)) return fail(`chmod: cannot access '${raw}': No such file or directory`);
-      const file = files[path];
-      const next = applyMode(file, spec);
-      const change = `${path}: ${octal(file.mode)} -> ${octal(next)}`;
-      if (next & 0o002 && !(next & 0o1000)) return damage(b, `${change}. Every user on the host could then change it.`);
-      if (path === SUID_HELPER && b.fault === 'K8') {
-        if (next & 0o4000) return fail(`${change}. It still has the SUID bit, so it still runs as root for everyone.`);
-        if (!(next & 0o100)) return fail(`${change}. That also stops root from running it. Remove only the SUID bit.`);
-        return fix(FIX.K8, `${change}. The helper no longer runs as root for every user.`);
-      }
-      if (file.mode & 0o4000 && !(next & 0o4000)) return damage(b, `${change}. ${path} needs SUID, so ordinary users could no longer use it.`);
-      if (path === '/etc/passwd' && !(next & 0o004)) return damage(b, `${change}. Programs that look up user names could no longer read it.`);
-      if (next === file.mode) return info(`${path} already has mode ${octal(next)}.`);
-      return info(`${change}. The fault on this blade, if any, is unchanged.`);
-    }));
-  }
-
-  const USERS = ['root', 'nobody', 'postgres', 'opsbot'];
-
-  function addToGroup(b, tool, user, groups) {
-    if (!USERS.includes(user)) return fail(`${tool}: user '${user}' does not exist`, 6);
-    const otherAdmin = b.adminGroup === 'sudo' ? 'wheel' : 'sudo';
-    if (groups.includes(otherAdmin)) {
-      const text = `${tool}: group '${otherAdmin}' does not exist`;
-      if (b.fault === 'K5' && user === 'opsbot') return mistake(otherAdmin === 'sudo' ? 'act-k5-deb-sudo' : 'act-k5-rpm-wheel', text, null);
-      return fail(text, 6);
+    const at = args.findIndex((a) => /^-?\w*o$/.test(a));
+    if (at >= 0) {
+      const columns = (args[at + 1] || '').split(',').map((c) => PS_ALIAS[c] || c);
+      const bad = columns.find((c) => !has(PS_COLUMNS, c));
+      return bad !== undefined ? fail(`error: unknown user-defined format specifier "${bad}"`) : diag(processTable(procs, columns));
     }
-    const unknown = groups.find((x) => ![b.adminGroup, 'backup', 'opsbot'].includes(x));
+    const flags = args.filter((a) => !a.startsWith('--')).join('');
+    if (/l/.test(flags)) return diag(processTable(procs, ['user', 'pid', 'ppid', 'ni', 'stat', 'cmd']));
+    if (/f/.test(flags) && !/u/.test(flags)) return diag(processTable(procs, ['user', 'pid', 'ppid', 'cmd']));
+    if (!args.length) return diag('  PID TTY      CMD\n 2210 pts/0    bash\n 2391 pts/0    ps');
+    return diag(processTable(procs, ['user', 'pid', '%cpu', '%mem', 'stat', 'args']));
+  }
+
+  function load(h) {
+    const busy = h.procs.reduce((sum, p) => sum + p.cpu * (p.ni >= 5 ? 0.2 : 1), 0) / 100;
+    return `load average: ${(busy * 4 + 0.05).toFixed(2)}, ${(busy * 3.6 + 0.05).toFixed(2)}, ${(busy * 2.9 + 0.05).toFixed(2)}`;
+  }
+
+  // ---- Users and groups -----------------------------------------------------
+
+  function wrongAdminGroup(x, tool, user, groups) {
+    const { b, h, n } = x;
+    const other = b.adminGroup === 'sudo' ? 'wheel' : 'sudo';
+    if (!groups.includes(other) || has(h.groups, other)) return null;
+    const text = `${tool}: group '${other}' does not exist`;
+    if (b.fault !== 'K5' || user !== n.user) return fail(text, 6);
+    const actionId = META.FAULT_CATALOG.K5.actions.find((a) => a.families && !a.families.includes(b.distroFamily)).id;
+    return { kind: 'action', actionId, text, reason: `${b.distroName} has no ${other} group. Check which group gives admin rights there.`, bad: true };
+  }
+
+  const groupsOf = (h, user) => Object.keys(h.groups).filter((g) => h.groups[g].includes(user));
+
+  function setGroups(x, tool, user, groups, append) {
+    const { b, h } = x;
+    const wrong = wrongAdminGroup(x, tool, user, groups);
+    if (wrong) return wrong;
+    const unknown = groups.find((g) => !has(h.groups, g));
     if (unknown !== undefined) return fail(`${tool}: group '${unknown}' does not exist`, 6);
-    if (!groups.includes(b.adminGroup)) return info(`${user} is in: ${groups.join(', ')}. The fault on this blade, if any, is unchanged.`);
-    if (user !== 'opsbot') return damage(b, `That would give ${user} administrator rights.`);
-    if (b.fault !== 'K5') return info(`opsbot is already in ${b.adminGroup}.`);
-    return fix(b.adminGroup === 'sudo' ? 'act-k5-deb-sudo' : 'act-k5-rpm-wheel', `Added opsbot to ${b.adminGroup} and kept its other groups.`);
+    const lost = append ? [] : groupsOf(h, user).filter((g) => !groups.includes(g));
+    if (lost.length) return damage(x, `Without -a, ${user} loses the groups that are not in the list: ${lost.join(', ')}.`);
+    if (groups.includes(b.adminGroup) && user === 'nobody') return damage(x, 'That gives nobody, the account for untrusted services, admin rights.');
+    for (const g of groups) if (!h.groups[g].includes(user)) h.groups[g].push(user);
+    return done();
   }
 
-  function usermod(b, args) {
-    const { opts, rest, missing } = options(args, ['G', 'groups', 'g', 'gid', 's', 'shell', 'd', 'home', 'c', 'comment', 'l', 'login', 'u', 'uid', 'e', 'f']);
-    if (missing.length) return fail(`usermod: option '${missing[0]}' requires an argument`, 2);
+  function usermod(x, args) {
+    const { h } = x;
+    const { opts, rest, missing } = options(args, ['G', 'groups', 'g', 'gid', 's', 'shell', 'd', 'home', 'c', 'comment', 'l', 'login', 'u', 'uid', 'e', 'f', 'p']);
+    if (missing.length) return fail(`usermod: option requires an argument -- '${missing[0]}'`, 2);
     const groups = opts.G ?? opts.groups;
-    const append = opts.a || opts.append;
-    if (append && groups === undefined) return fail('usermod: -a flag is only allowed with the -G flag', 2);
+    if ((opts.a || opts.append) && groups === undefined) return fail('usermod: -a flag is only allowed with the -G flag', 2);
     if (rest.length !== 1) return fail('Usage: usermod [options] LOGIN', 2);
-    if (groups === undefined) return unsupported('That usermod option is not simulated in this lab. Nothing was changed.');
-    if (!append) {
-      if (!USERS.includes(rest[0])) return fail(`usermod: user '${rest[0]}' does not exist`, 6);
-      return damage(b, `usermod -G without -a replaces the whole list: ${rest[0]} would lose every other supplementary group.`);
+    const user = rest[0];
+    if (!has(h.users, user)) return fail(`usermod: user '${user}' does not exist`, 6);
+    const lock = opts.L || opts.lock;
+    const unlock = opts.U || opts.unlock;
+    if (groups === undefined && !lock && !unlock) return notSimulated('That usermod option');
+    if (groups !== undefined) {
+      const r = setGroups(x, 'usermod', user, String(groups).split(','), opts.a || opts.append);
+      if (r.exitCode || r.bad) return r;
     }
-    return addToGroup(b, 'usermod', rest[0], String(groups).split(','));
+    return lock || unlock ? setLock(x, user, Boolean(lock)) : done();
   }
 
-  function ip(b, args) {
-    const words = args.filter((a) => !a.startsWith('-'));
-    const object = words[0];
-    if (!object) return fail('Usage: ip [ OPTIONS ] OBJECT { COMMAND | help }');
-    const isRoute = /^r(o(u(te?)?)?)?$/.test(object);
-    const isAddr = /^a(d(d(r(e(ss?)?)?)?)?)?$/.test(object);
-    const verb = words[1] || 'show';
-    if (isAddr || /^l(i(nk?)?)?$/.test(object)) {
-      if (!/^(s(h(ow?)?)?|l(i(st?)?)?)$/.test(verb)) return unsupported(`ip ${object} ${verb} is not simulated in this lab. Nothing was changed.`);
-      return diag(`2: eth0: <BROADCAST,MULTICAST,UP> state UP${isAddr ? `\n    inet ${b.ip} scope global eth0` : ''}`);
-    }
-    if (!isRoute) return unsupported(`ip ${object} is not simulated in this lab. Nothing was changed.`);
-    if (/^(s(h(ow?)?)?|l(i(st?)?)?|get)$/.test(verb)) {
-      return diag(`default via ${b.fault === 'K7' ? '10.20.4.65' : GATEWAY} dev eth0\n10.20.4.0/26 dev eth0 proto kernel scope link src ${b.ip.split('/')[0]}${b.fault === 'K7' ? '\n(site router, from /etc/hosts: 10.20.4.1)' : ''}`);
-    }
-    const dest = words[2];
-    const via = words[words.indexOf('via') + 1];
-    const hasVia = words.includes('via');
-    if (/^d(el(ete)?)?$/.test(verb)) {
-      if (dest !== 'default' && dest !== '0.0.0.0/0') return fail('RTNETLINK answers: No such process', 2);
-      const current = b.fault === 'K7' ? '10.20.4.65' : GATEWAY;
-      if (hasVia && via !== current) return fail('RTNETLINK answers: No such process', 2);
-      return damage(b, 'With no default route, this blade cannot reach anything outside its own subnet.');
-    }
-    if (!['add', 'replace', 'change', 'chg', 'append'].includes(verb)) return fail(`Command "${verb}" is unknown, try "ip route help".`);
-    if (!dest) return fail('Error: a destination is needed, such as default.');
-    if (dest !== 'default' && dest !== '0.0.0.0/0') return info(`Route to ${dest} noted. The default route is unchanged.`);
-    if (!hasVia || !via) return fail('Error: a default route needs "via <gateway>".');
-    const octets = via.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)?.slice(1).map(Number);
-    if (!octets || octets.some((n) => n > 255)) return fail(`Error: inet address is expected rather than "${via}".`);
-    if (verb === 'add') return fail('RTNETLINK answers: File exists\n(A default route is already set. replace or change it.)', 2);
-    const host = octets[3];
-    const local = via.startsWith('10.20.4.') && host >= 1 && host <= 62;
-    if (!local) {
-      const text = `${via} is not a usable host in 10.20.4.0/26 (.1 to .62), so this blade cannot reach it as a gateway.`;
-      return b.fault === 'K7' && !['10.20.4.0', '10.20.4.63'].includes(via) ? mistake(DAMAGE.K7, text) : fail(`Error: Nexthop has invalid gateway. ${text}`, 2);
-    }
-    if (via !== GATEWAY) return fail(`${via} is inside the subnet, but it is not a router. The default route was not changed.`);
-    if (b.fault === 'K7') return fix(FIX.K7, `The default route now goes through ${GATEWAY}, which is inside 10.20.4.0/26.`);
-    return info(`The default route already goes through ${GATEWAY}.`);
+  function setLock(x, user, locked, out = '') {
+    if (locked) return damage(x, `That locks ${user} out of this host.`);
+    x.h.users[user].locked = false;
+    return done(out);
   }
 
-  function rm(b, args) {
-    const paths = args.filter((a) => !a.startsWith('-'));
-    if (!paths.length) return fail('rm: missing operand');
-    return firstOutcome(paths.map((p) => {
-      if (p === '/var/log/app.log' && b.fault === 'K4') return fail(`rm: cannot remove '${p}': No such file or directory\n(It is already deleted, but still open. Its blocks are not free yet. See lsof +L1.)`);
-      if (/^\/var\/log(\/\*?)?$/.test(p)) {
-        return damage(b, `That deletes every log on the host.${b.fault === 'K4' ? ` The space is held by a file that is already deleted but still open in PID ${WORKER_PID}, so it stays full.` : ''}`);
-      }
-      if (p === SUID_HELPER) return fail('The team still uses diag-helper, so it was not deleted. It only needs to lose the SUID bit.');
-      if (/^\/(\*|etc|usr|bin|sbin|lib|boot|var|home|root|srv|opt)?(\/\*?)?$/.test(p) || SYSTEM_FILES.has(p) || /^\/(usr|etc|bin|sbin|boot)\//.test(p)) {
-        return damage(b, `Deleting ${p} would break the host.`);
-      }
-      return fail(`rm: cannot remove '${p}': No such file or directory`);
-    }));
+  function passwd(x, args) {
+    const { opts, rest } = options(args, ['n', 'x', 'w', 'i']);
+    const user = rest[0] || 'root';
+    if (!has(x.h.users, user)) return fail(`passwd: user '${user}' does not exist`);
+    if (opts.S || opts.status) return diag(`${user} ${x.h.users[user].locked ? 'L' : 'P'} 2025-12-13 0 99999 7 -1`);
+    if (opts.u || opts.unlock) return setLock(x, user, false, 'passwd: password changed.');
+    if (opts.l || opts.lock) return setLock(x, user, true);
+    if (opts.d || opts.delete) return damage(x, `A blank password lets anyone log in as ${user}.`);
+    return notSimulated('Typing a new password');
   }
 
-  function find(b, args) {
-    const perm = args[args.indexOf('-perm') + 1];
-    const suid = args.includes('-perm') && /^([-/]?0?4000|[-/]u[+=]s)$/.test(perm ?? '');
-    const exec = args.findIndex((a) => ['-exec', '-ok', '-delete', '-execdir'].includes(a));
-    if (exec >= 0) {
-      const run = args.slice(exec);
-      if (suid && (run[0] === '-delete' || ['chmod', 'rm'].includes(run[1]))) {
-        return damage(b, 'That hits every SUID file, including /usr/bin/passwd and /usr/bin/sudo, which need the bit to work.');
-      }
-      return unsupported('find with an action is not simulated for that search. Nothing was changed.');
+  function useradd(x, args, tool = 'useradd') {
+    const { b, h } = x;
+    const { opts, rest, missing } = options(args, ['G', 'groups', 'g', 'gid', 's', 'shell', 'd', 'home-dir', 'c', 'comment', 'u', 'uid', 'e', 'f', 'k', 'p']);
+    if (missing.length) return fail(`${tool}: option requires an argument -- '${missing[0]}'`, 2);
+    if (rest.length !== 1) return fail(`Usage: ${tool} [options] LOGIN`, 2);
+    const user = rest[0];
+    if (!/^[a-z_][a-z0-9_-]*$/.test(user)) return fail(`${tool}: invalid user name '${user}'`, 3);
+    if (has(h.users, user)) return fail(`${tool}: user '${user}' already exists`, 9);
+    const groups = opts.G ?? opts.groups;
+    if (groups !== undefined) {
+      const r = setGroups(x, tool, user, String(groups).split(','), true);
+      if (r.exitCode || r.bad) return r;
     }
-    if (suid) return diag(['/usr/bin/passwd', '/usr/bin/sudo', ...(b.fault === 'K8' ? [SUID_HELPER] : [])].join('\n'));
-    return unsupported('Only SUID searches are simulated in this lab, such as find / -perm -4000.');
+    // useradd leaves the password unset, so nobody can log in with one yet. SSH keys still work.
+    h.users[user] = { uid: 1005 + Object.keys(h.users).length, shell: opts.s ?? opts.shell ?? (b.distroFamily === 'deb' && tool === 'useradd' ? '/bin/sh' : '/bin/bash') };
+    if (tool === 'adduser' || opts.m || b.distroFamily === 'rhel') h.files[`/home/${user}`] = { mode: 0o700, size: 4096, dir: true, owner: user, group: user };
+    return done();
   }
 
-  function curl(b, args) {
-    const { opts, rest } = options(args, ['o', 'H', 'X', 'd', 'u', 'output', 'header', 'request', 'data', 'user', 'cacert']);
-    if (!rest.length) return fail('curl: no URL specified', 2);
-    if (opts.k || opts.insecure) return damage(b, 'curl -k skips certificate checks, so anyone on the network could pose as the server. The cause is untouched.');
-    if (b.fault === 'K6') return diag('curl: (60) SSL certificate problem: certificate is not yet valid');
-    return diag('HTTP/1.1 200 OK');
+  function gpasswd(x, args) {
+    const { opts, rest } = options(args, ['a', 'add', 'd', 'delete', 'M', 'A']);
+    const user = opts.a ?? opts.add ?? opts.d ?? opts.delete;
+    const group = rest[0];
+    if (user === undefined || rest.length !== 1) return fail('Usage: gpasswd [option] GROUP', 2);
+    if (!has(x.h.users, user)) return fail(`gpasswd: user '${user}' does not exist`, 1);
+    if (opts.a ?? opts.add) {
+      const r = setGroups(x, 'gpasswd', user, [group], true);
+      return r.exitCode || r.bad ? r : { ...r, out: `Adding user ${user} to group ${group}` };
+    }
+    if (!has(x.h.groups, group)) return fail(`gpasswd: group '${group}' does not exist in /etc/group`, 1);
+    if (!x.h.groups[group].includes(user)) return fail(`gpasswd: user '${user}' is not a member of '${group}'`, 3);
+    return damage(x, `That takes ${user} out of ${group}, which it still needs.`);
   }
 
-  function timedatectl(b, args) {
-    const [verb, value] = args.filter((a) => !a.startsWith('-'));
-    if (!verb || ['status', 'show', 'timesync-status'].includes(verb)) {
-      return diag(b.fault === 'K6'
-        ? '               Local time: Tue 2025-12-15 20:12:01 (4 hours slow)\nSystem clock synchronized: no\n              NTP service: inactive'
-        : 'System clock synchronized: yes\n              NTP service: active');
+  function sudoRights({ b, h }, user) {
+    if (user.startsWith('-')) return diag(`User root may run the following commands on ${b.id}:\n    (ALL : ALL) ALL`);
+    if (!has(h.users, user)) return fail(`sudo: unknown user ${user}`);
+    return h.groups[b.adminGroup].includes(user) || user === 'root'
+      ? diag(`User ${user} may run the following commands on ${b.id}:\n    (ALL : ALL) ALL`)
+      : { ...diag(`User ${user} is not allowed to run sudo on ${b.id}.`), exitCode: 1 };
+  }
+
+  function idOf(x, args, name) {
+    const user = operands(args)[0] || 'root';
+    if (!has(x.h.users, user)) return fail(name === 'id' ? `id: '${user}': no such user` : `groups: '${user}': no such user`);
+    const { uid } = x.h.users[user];
+    const names = groupsOf(x.h, user);
+    if (name === 'groups') return diag(`${user} : ${[user, ...names].join(' ')}`);
+    if (args.some((a) => /^-\w*G/.test(a))) return diag([user, ...names].join(' '));
+    const gid = (g) => 1000 + Object.keys(x.h.groups).indexOf(g);
+    return diag(`uid=${uid}(${user}) gid=${uid}(${user}) groups=${[`${uid}(${user})`, ...names.map((g) => `${gid(g)}(${g})`)].join(',')}`);
+  }
+
+  // ---- Time -----------------------------------------------------------------
+
+  function setZone(x, zone) {
+    if (!has(ZONES, zone)) return fail(`Failed to set time zone: Invalid or not installed time zone '${zone}'`);
+    x.h.zone = zone === 'Etc/UTC' ? 'UTC' : zone;
+    return done();
+  }
+
+  function timedatectl(x, args) {
+    const { b, h } = x;
+    const [verb, value] = operands(args);
+    const u = h.units[HOST.timeUnit(b)];
+    if (!verb || verb === 'status') {
+      const utc = stamp(now(h));
+      const local = stamp(now(h) + ZONES[h.zone] * 3600000);
+      const hours = ZONES[h.zone];
+      const line = (label, t, zone) => `${label.padStart(25)}: ${t.wd} ${t.iso} ${t.time} ${zone}`;
+      return diag([line('Local time', local, ZONE_ABBR[h.zone]), line('Universal time', utc, 'UTC'),
+        `                Time zone: ${h.zone} (${ZONE_ABBR[h.zone]}, ${hours < 0 ? '-' : '+'}${String(Math.abs(hours)).padStart(2, '0')}00)`,
+        `System clock synchronized: ${h.drift === 0 && u.active === 'active' ? 'yes' : 'no'}`,
+        `              NTP service: ${u.active === 'active' ? 'active' : 'inactive'}`].join('\n'));
     }
     if (verb === 'set-ntp') {
-      if (value === undefined) return fail('timedatectl: set-ntp needs true or false');
+      if (value === undefined) return fail('Too few arguments.');
       if (/^(true|yes|on|1|t|y)$/i.test(value)) {
-        return b.fault === 'K6' ? fix(FIX.K6, 'NTP service started and enabled. The clock is correct and certificates validate again.') : info('NTP is already active.');
+        if (u.masked) return fail(`Failed to set ntp: Unit ${HOST.timeUnit(b)} is masked.`);
+        if (u.active === 'active' && u.enabled) return plain();
+        Object.assign(u, { active: 'active', enabled: true });
+        h.drift = 0;
+        return done();
       }
-      if (/^(false|no|off|0|f|n)$/i.test(value)) return b.fault === 'K6' ? fail('NTP is already off. That is why the clock drifted.') : damage(b, 'With NTP off, the clock will drift until certificates and logs stop being trustworthy.');
+      if (/^(false|no|off|0|f|n)$/i.test(value)) return u.active === 'active' ? damage(x, 'Without NTP, the clock drifts until certificates and logs can no longer be trusted.') : plain();
       return fail(`Failed to parse NTP setting: ${value}`);
     }
-    if (verb === 'set-time') return fail(b.fault === 'K6' ? 'Setting the time by hand works once, but the clock will drift again. Turn NTP on.' : 'Failed to set time: Automatic time synchronization is enabled');
-    if (['list-timezones', 'set-timezone', 'set-local-rtc'].includes(verb)) return unsupported(`timedatectl ${verb} is real, but not simulated in this lab.`);
+    if (verb === 'set-time') return setClock(x);
+    if (verb === 'set-timezone') return value === undefined ? fail('Too few arguments.') : setZone(x, value);
+    if (verb === 'list-timezones') return diag(Object.keys(ZONES).sort().join('\n'));
+    if (['show', 'timesync-status', 'set-local-rtc'].includes(verb)) return notSimulated(`timedatectl ${verb}`);
     return fail(`Unknown command verb '${verb}'.`);
   }
 
-  function chronyc(b, args) {
-    if (b.fault === 'K6') return fail('506 Cannot talk to daemon\n(The time service is not running. Turn it on first.)');
-    if (!args.length || ['tracking', 'sources', 'sourcestats', 'activity'].includes(args[0])) return diag('Leap status     : Normal\nSystem time     : 0.000021 seconds fast of NTP time');
-    return info('200 OK');
+  function setClock(x) {
+    if (x.h.units[HOST.timeUnit(x.b)].active === 'active') return damage(x, 'The clock was already right, because NTP is on. Setting it by hand makes it wrong.');
+    x.h.drift = 0.02;
+    return done();
   }
 
-  function firewallTool(b, name, args) {
-    const native = name === 'ufw' ? b.distroFamily === 'deb' : b.distroFamily !== 'deb';
-    if (!native) return fail(`bash: ${name}: command not found (${b.distroName} uses ${b.firewall})`, 127);
+  function date(x, args) {
+    if (args.some((a) => /^(-s|--set)/.test(a))) return setClock(x);
+    const utc = args.includes('-u');
+    const t = stamp(now(x.h) + (utc ? 0 : ZONES[x.h.zone] * 3600000));
+    return diag(`${t.wd} ${t.mon} ${t.day} ${t.time} ${utc ? 'UTC' : ZONE_ABBR[x.h.zone]} ${t.year}`);
+  }
+
+  function curl(x, args) {
+    const { h } = x;
+    const { opts, rest } = options(args, ['o', 'H', 'X', 'd', 'u', 'm', 'output', 'header', 'request', 'data', 'user', 'cacert', 'max-time']);
+    if (!rest.length) return fail('curl: no URL specified', 2);
+    const tls = !rest[0].startsWith('http://');
+    if (tls && (opts.k || opts.insecure)) return damage(x, 'curl -k accepts any certificate, so anyone on the network could pose as the server.');
+    if (!reaches(x, rest[0].replace(/^\w+:\/\//, '').split(/[/:]/)[0])) return { ...diag('curl: (7) Failed to connect: Network is unreachable'), exitCode: 7 };
+    if (tls && h.drift < -1) return { ...diag('curl: (60) SSL certificate problem: certificate is not yet valid'), exitCode: 60 };
+    if (tls && h.drift > 1) return { ...diag('curl: (60) SSL certificate problem: certificate has expired'), exitCode: 60 };
+    return diag('HTTP/1.1 200 OK');
+  }
+
+  // ---- Network --------------------------------------------------------------
+
+  const toNumber = (ip) => {
+    const o = ip.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)?.slice(1).map(Number);
+    return o && o.every((v) => v <= 255) ? ((o[0] << 24) | (o[1] << 16) | (o[2] << 8) | o[3]) >>> 0 : null;
+  };
+  const blockSize = (n) => 2 ** (32 - n.prefix);
+  function inSubnet(n, ip) {
+    const at = toNumber(ip) - toNumber(n.net);
+    return at > 0 && at < blockSize(n) - 1;
+  }
+  const neighbour = (n) => n.gw.replace(/\d+$/, (last) => Number(last) + 11);
+  const LOCAL_NAMES = ['gw-01', 'app-02', 'db-03', 'vault-04', 'db-internal', 'site-router', 'localhost'];
+  function reaches({ h, n }, target) {
+    if (target === 'localhost' || target.startsWith('127.') || target === n.ip) return true;
+    if (!h.link) return false;
+    return LOCAL_NAMES.includes(target) || (toNumber(target) !== null && inSubnet(n, target)) || h.route === n.gw;
+  }
+
+  function ping(x, args) {
+    const { rest } = options(args, ['c', 'i', 'W', 'w', 's', 'I']);
+    if (!rest.length) return fail('ping: usage error: Destination address required', 2);
+    const target = rest[0];
+    if (!reaches(x, target)) return { ...diag(x.h.route && x.h.link ? `PING ${target}\n3 packets transmitted, 0 received, 100% packet loss` : 'ping: connect: Network is unreachable'), exitCode: 2 };
+    return diag(`64 bytes from ${target}: icmp_seq=1 ttl=64 time=0.41 ms\n3 packets transmitted, 3 received, 0% packet loss`);
+  }
+
+  const abbreviates = (word, full, min = 1) => word.length >= min && full.startsWith(word);
+
+  function ip(x, args) {
+    const { h, n } = x;
+    const words = args.filter((a) => !a.startsWith('-'));
+    const [object, verb = 'show', ...more] = words;
+    if (!object) return fail('Usage: ip [ OPTIONS ] OBJECT { COMMAND | help }');
+    const showing = abbreviates(verb, 'show') || abbreviates(verb, 'list');
+    const dev = more.includes('dev') ? more[more.indexOf('dev') + 1] : undefined;
+    const noDevice = (d) => fail(`Cannot find device "${d}"`);
+    const flags = h.link ? '<BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 state UP' : '<BROADCAST,MULTICAST> mtu 1500 state DOWN';
+
+    if (abbreviates(object, 'link')) {
+      if (showing) return diag(`1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 state UNKNOWN\n2: ${n.nic}: ${flags}`);
+      if (!abbreviates(verb, 'set')) return notSimulated(`ip link ${verb}`);
+      const target = dev ?? more[0];
+      if (target !== n.nic) return target ? noDevice(target) : fail('Not enough information: "dev" argument is required.');
+      if (more.includes('down')) return damage(x, `Taking ${n.nic} down cuts this host off.`);
+      if (!more.includes('up')) return notSimulated('That ip link option');
+      h.link = true;
+      return done();
+    }
+    if (abbreviates(object, 'address')) {
+      if (showing) return diag(`1: lo: <LOOPBACK,UP,LOWER_UP>\n    inet 127.0.0.1/8 scope host lo\n2: ${n.nic}: ${flags}\n    inet ${n.ip}/${n.prefix} scope global ${n.nic}`);
+      if (abbreviates(verb, 'flush') || abbreviates(verb, 'delete')) return damage(x, `That removes the address of ${n.nic}, so this host has no address at all.`);
+      return notSimulated(`ip addr ${verb}`);
+    }
+    if (!abbreviates(object, 'route')) return notSimulated(`ip ${object}`);
+    if (showing) {
+      const lines = [];
+      if (h.route) lines.push(`default via ${h.route} dev ${n.nic} proto static${inSubnet(n, h.route) ? '' : ' onlink'}`);
+      if (h.link) lines.push(`${n.net}/${n.prefix} dev ${n.nic} proto kernel scope link src ${n.ip}`);
+      return diag(lines.join('\n') || '(no routes)');
+    }
+    if (verb === 'get') return more[0] && !reaches(x, more[0]) && !h.route ? fail('RTNETLINK answers: Network is unreachable', 2) : diag(`${more[0] ?? ''} ${more[0] && inSubnet(n, more[0]) ? '' : `via ${h.route} `}dev ${n.nic} src ${n.ip}`);
+    const dest = more[0];
+    const isDefault = dest === 'default' || dest === '0.0.0.0/0';
+    const via = more.includes('via') ? more[more.indexOf('via') + 1] : undefined;
+    if (dev !== undefined && dev !== n.nic) return noDevice(dev);
+    if (abbreviates(verb, 'delete')) {
+      if (!isDefault || !h.route || (via && via !== h.route)) return fail('RTNETLINK answers: No such process', 2);
+      if (h.route === n.gw) return damage(x, 'Without a default route, this host cannot reach anything outside its subnet.');
+      h.route = null;
+      return done();
+    }
+    if (abbreviates(verb, 'flush', 2)) return damage(x, 'That removes every route on this host.');
+    if (!['add', 'replace', 'change', 'chg', 'append'].includes(verb)) return fail(`Command "${verb}" is unknown, try "ip route help".`);
+    if (!dest) return fail('RTNETLINK answers: Invalid argument', 2);
+    if (!via) return isDefault ? fail('RTNETLINK answers: No such device', 2) : notSimulated('A route without a gateway');
+    if (toNumber(via) === null) return fail(`Error: inet address is expected rather than "${via}".`);
+    if (!h.link) return fail('Error: Nexthop has invalid gateway.', 2);
+    if (!inSubnet(n, via)) {
+      const text = 'Error: Nexthop has invalid gateway.';
+      const at = toNumber(via) - toNumber(n.net);
+      const reason = at === 0 || at === blockSize(n) - 1
+        ? `${via} is the ${at ? 'broadcast' : 'network'} address of ${n.net}/${n.prefix}, not a host.`
+        : `${via} is outside ${n.net}/${n.prefix}, so this host cannot reach it directly.`;
+      return x.b.fault === 'K7' ? damage(x, reason, text) : fail(text, 2);
+    }
+    if (!isDefault) return done();
+    if (verb === 'add' && h.route) return fail('RTNETLINK answers: File exists', 2);
+    if ((verb === 'change' || verb === 'chg') && !h.route) return fail('RTNETLINK answers: No such file or directory', 2);
+    h.route = via;
+    return done();
+  }
+
+  function ss(x, args) {
+    const { h, n, b } = x;
+    const flags = args.filter((a) => a.startsWith('-')).join('');
+    const rows = [['tcp', '0.0.0.0:22', 'sshd', 911], ['tcp', `${n.ip}:${n.port}`, n.pkg, HOST.worker(h)?.ppid]];
+    for (const [name, u] of Object.entries(h.units)) {
+      if (u.listen && u.active === 'active') rows.push([u.listen.proto, `0.0.0.0:${u.listen.port}`, name.endsWith('.socket') ? 'systemd' : name.replace(/\.service$/, ''), name.endsWith('.socket') ? 1 : 2140]);
+    }
+    const shown = rows.filter(([proto, , , pid]) => pid && ((!/[tu]/.test(flags)) || flags.includes(proto[0])));
+    return diag(['Netid State  Local Address:Port   Process', ...shown.map(([proto, at, name, pid]) => `${proto.padEnd(5)} ${proto === 'udp' ? 'UNCONN' : 'LISTEN'} ${at.padEnd(20)}${flags.includes('p') || !flags ? ` users:(("${name}",pid=${pid}))` : ''}`)].join('\n'));
+  }
+
+  function firewallTool(x, name, args) {
+    const { b } = x;
+    if (name === 'ufw' ? b.distroFamily !== 'deb' : b.distroFamily === 'deb') return fail(`bash: ${name}: command not found`, 127);
     const line = args.join(' ');
-    if (/^(disable|reset)|--panic-on|^stop/.test(line)) return damage(b, `${name} ${line} would change protection for every service on the host at once.`);
-    if (!line || /status|--state|--list|--get/.test(line)) return diag(`Firewall (${name}): active\n8443/tcp  ALLOW`);
-    if (/8443(\/tcp)?/.test(line) && /allow|--add-port/.test(line)) return info('8443/tcp is already allowed.');
-    return unsupported('Other firewall rules are not simulated in this lab. Nothing was changed.');
+    if (/^(disable|reset)|--panic-on|^stop/.test(line)) return damage(x, `${name} ${line} changes protection for every service on this host at once.`);
+    if (!line || /status|--state|--list|--get/.test(line)) return diag('Status: active\n22/tcp    ALLOW');
+    return notSimulated('Changing firewall rules');
   }
 
-  function groupsOf(b) {
-    return b.fault === 'K5' ? 'opsbot backup' : `opsbot backup ${b.adminGroup}`;
+  function getent(x, args) {
+    const [db, ...keys] = args;
+    const paths = { hosts: '/etc/hosts', passwd: '/etc/passwd', group: '/etc/group', shadow: '/etc/shadow' };
+    if (!has(paths, db ?? '')) return fail(db ? `Unknown database: ${db}` : 'getent: wrong number of arguments');
+    const lines = fileText(x, paths[db]).split('\n').filter((l) => !keys.length || keys.includes(db === 'hosts' ? l.split(/\s+/)[1] : l.split(':')[0]));
+    return lines.length ? diag(lines.join('\n')) : { ...diag('(no entry)'), exitCode: 2 };
   }
 
-  function getent(b, args) {
-    const [db, key] = args;
-    if (db === 'hosts') {
-      if (!key) return diag(readFile('/etc/hosts', b).text);
-      return key === 'db-internal' ? diag('10.20.4.12      db-internal') : fail(`(no entry for ${key})`, 2);
-    }
-    if (db === 'passwd' || db === 'group') {
-      const lines = readFile(`/etc/${db}`, b).text.split('\n').filter((l) => !key || l.split(':')[0] === key);
-      return lines.length ? diag(lines.join('\n')) : fail(`(no entry for ${key})`, 2);
-    }
-    return fail(db ? `Unknown database: ${db}` : 'getent: wrong number of arguments', 1);
-  }
-
-  function readers(b, args, name) {
+  function readers(x, args, name) {
     const paths = args.filter((a) => !a.startsWith('-') && !(name !== 'cat' && /^\d+$/.test(a)));
     if (!paths.length) return fail(`${name}: name a file to read`);
-    const parts = [];
-    for (const p of paths) {
-      if (p === '/dev/null') continue;
-      const f = readFile(p, b);
-      if (f.error) return { ...f.error, out: f.error.out.replace(/^cat:/, `${name}:`) };
-      parts.push(f.text);
-    }
-    return diag(parts.join('\n'));
+    return each(paths, (p) => (p === '/dev/null' ? plain() : readFile(x, clean(p), name)));
+  }
+
+  function topOutput(x) {
+    const { h } = x;
+    const t = stamp(now(h) + ZONES[h.zone] * 3600000);
+    const procs = [...h.procs].sort((p, q) => q.cpu - p.cpu);
+    return diag(`top - ${t.time} up 12 days, 1 user, ${load(h)}\nTasks: ${procs.length} total, ${procs.filter((p) => p.stat === 'R').length} running, ${procs.filter((p) => p.stat === 'Z').length} zombie\n\n${processTable(procs, ['pid', 'user', 'ni', '%cpu', '%mem', 'stat', 'comm'])}`);
   }
 
   const HANDLERS = {
-    cat: (b, a) => readers(b, a, 'cat'),
-    less: (b, a) => readers(b, a, 'less'),
-    more: (b, a) => readers(b, a, 'more'),
-    head: (b, a) => readers(b, a, 'head'),
-    tail: (b, a) => readers(b, a, 'tail'),
-    grep: (b, a) => {
-      const words = a.filter((x) => !x.startsWith('-'));
+    cat: (x, a) => readers(x, a, 'cat'),
+    less: (x, a) => readers(x, a, 'less'),
+    more: (x, a) => readers(x, a, 'more'),
+    head: (x, a) => cut(readers(x, a, 'head'), 'head', a),
+    tail: (x, a) => cut(readers(x, a, 'tail'), 'tail', a),
+    grep: (x, a) => {
+      const words = operands(a);
       if (words.length < 2) return fail(words.length ? 'grep: name a file to search, or pipe text into it' : 'Usage: grep [OPTION]... PATTERNS [FILE]...', 2);
-      const file = readers(b, words.slice(1), 'grep');
+      const file = readers(x, words.slice(1), 'grep');
       return file.exitCode ? file : grepText(file, a);
     },
-    echo: (b, a) => ({ ...diag(a.join(' ')), probe: false }),
-    printf: (b, a) => ({ ...diag(a.join(' ')), probe: false }),
-    ':': () => ({ ...diag(''), probe: false }),
-    true: () => ({ ...diag(''), probe: false }),
+    echo: (x, a) => plain((a[0] === '-n' || a[0] === '-e' ? a.slice(1) : a).join(' ')),
+    printf: (x, a) => plain(a.join(' ')),
+    ':': () => plain(),
+    true: () => plain(),
     false: () => fail(''),
-    hostnamectl: (b, a) => (a.length && a[0] !== 'status'
-      ? unsupported('Changing the host name is not simulated in this lab.')
-      : diag(`   Static hostname: ${b.id}\n  Operating System: ${b.distroName}\n            Kernel: Linux 6.8.0-rackzero\n      Architecture: x86-64`)),
-    lsb_release: (b) => diag(`Description:\t${b.distroName}`),
-    uname: (b, a) => diag(a.length ? `Linux ${b.id} 6.8.0-rackzero x86_64 GNU/Linux` : 'Linux'),
-    ps: (b) => diag(processList(b)),
-    pgrep: (b, a) => {
-      const name = a.filter((x) => !x.startsWith('-'))[0];
-      const line = processList(b).split('\n').slice(1).find((l) => name && l.includes(name));
-      return line ? diag(line.trim().split(/\s+/)[1]) : fail('(no matching process)');
+    whoami: () => plain('root'),
+    pwd: () => plain('/root'),
+    hostname: (x) => diag(x.b.id),
+    hostnamectl: ({ b }, a) => (a.length && a[0] !== 'status'
+      ? notSimulated('Changing the host name')
+      : diag(`   Static hostname: ${b.id}\n  Operating System: ${b.distroName}\n            Kernel: Linux 6.8.0\n      Architecture: x86-64`)),
+    lsb_release: ({ b }) => diag(`Description:\t${b.distroName}`),
+    uname: ({ b }, a) => diag(a.length ? `Linux ${b.id} 6.8.0 x86_64 GNU/Linux` : 'Linux'),
+    uptime: ({ h }) => diag(` ${stamp(now(h) + ZONES[h.zone] * 3600000).time} up 12 days, 1 user, ${load(h)}`),
+    top: topOutput,
+    ps,
+    pgrep: (x, a) => {
+      const name = operands(a)[0];
+      if (!name) return fail('pgrep: no matching criteria specified', 2);
+      const found = x.h.procs.filter((p) => p.name.includes(name) || (a.includes('-f') && p.cmd.includes(name)));
+      return found.length ? diag(found.map((p) => (a.some((o) => /^-\w*[al]/.test(o)) ? `${p.pid} ${p.cmd}` : p.pid)).join('\n')) : { ...diag('(no match)'), exitCode: 1 };
+    },
+    pidof: (x, a) => {
+      const found = x.h.procs.filter((p) => p.name === a[0]);
+      return found.length ? diag(found.map((p) => p.pid).join(' ')) : { ...diag('(no match)'), exitCode: 1 };
     },
     kill,
-    pkill: (b, a) => killByName(b, 'pkill', a),
-    killall: (b, a) => killByName(b, 'killall', a),
-    df: (b, a) => {
-      if (a.some((x) => /^-\w*i/.test(x) || x === '--inodes')) return diag('Filesystem     Inodes  IUsed  IFree IUse% Mounted on\n/dev/vda1      524288  24110 500178    5% /');
-      return diag(b.fault === 'K4'
-        ? 'Filesystem      Size  Used Avail Use% Mounted on\n/dev/vda1        40G   40G     0 100% /'
-        : 'Filesystem      Size  Used Avail Use% Mounted on\n/dev/vda1        40G   11G   29G  28% /');
-    },
-    du: (b) => diag(`412M\t/var/log${b.fault === 'K4' ? '\n(du counts only files that still have a name, so it can disagree with df)' : ''}`),
-    lsof: (b) => (b.fault === 'K4'
-      ? diag('COMMAND     PID    USER  FD  TYPE    SIZE/OFF NLINK NAME\napp-worker 1842 appuser  4w  REG  38410240000     0 /var/log/app.log (deleted)')
-      : diag('(no deleted files are held open)')),
-    ls: (b, a) => {
-      const files = fileModes(b);
-      const paths = a.filter((x) => !x.startsWith('-')).map((p) => (p.length > 1 ? p.replace(/\/+$/, '') : p));
-      const targets = paths.length ? paths : ['/srv/team', '/tmp'];
-      if (targets.length === 1 && targets[0] === '/proc/1842/fd') return diag(b.fault === 'K4' ? "0 -> /dev/null\n1 -> socket:[2210]\n4 -> '/var/log/app.log (deleted)'" : '0 -> /dev/null\n1 -> socket:[2210]');
-      if (targets.length === 1 && targets[0] === '/usr/local/bin') return diag(longLine(SUID_HELPER, files[SUID_HELPER]));
-      const unknown = targets.find((p) => !has(files, p));
-      if (unknown) return fail(`ls: cannot access '${unknown}': not available in this lab`, 2);
-      return diag(targets.map((p) => longLine(p, files[p])).join('\n'));
-    },
-    stat: (b, a) => {
-      const files = fileModes(b);
-      const path = a.filter((x) => x.startsWith('/'))[0];
-      if (!path) return fail('stat: missing operand');
-      if (!has(files, path)) return fail(`stat: cannot statx '${path}': not available in this lab`);
-      return diag(`  File: ${path}\nAccess: (${octal(files[path].mode)}/${modeString(files[path])})  ${files[path].owner}`);
+    pkill: (x, a) => killByName(x, 'pkill', a),
+    killall: (x, a) => killByName(x, 'killall', a),
+    renice,
+    df,
+    du,
+    lsof,
+    ls,
+    stat: (x, a) => {
+      const paths = operands(a).map(clean).filter((p) => p.startsWith('/'));
+      if (!paths.length) return fail('stat: missing operand');
+      return each(paths, (p) => {
+        const f = x.h.files[p];
+        return has(x.h.files, p) ? diag(`  File: ${p}\n  Size: ${f.size}\nAccess: (${octal(f.mode)}/${modeString(f)})  Uid: ${f.owner}  Gid: ${f.group}`) : fail(`stat: cannot statx '${p}': No such file or directory`);
+      });
     },
     find,
     systemctl,
-    journalctl: (b) => diag({
-      K1: 'systemd[1]: legacy-sync.service: Main process exited, status=1/FAILURE\nsystemd[1]: Started legacy-sync.service (triggered by legacy-sync.socket)',
-      K2: 'app-worker[1842]: /usr/sbin/app-worker: Exec format error',
-      K3: 'app-supervisor[1840]: worker 1842 not responding, write-ahead log not flushed',
-      K4: 'app-worker[1842]: write failed: No space left on device',
-      K5: 'sudo[2301]: opsbot : user NOT in sudoers',
-      K6: `${authLogText(b)}`,
-      K7: 'kernel: neighbour 10.20.4.65 on eth0: no reply; default route unusable',
-      K8: `audit: ${SUID_HELPER}: unexpected SUID file, owner root`,
-    }[b.fault] || `systemd[1]: ${b.id}: no errors since boot.`),
-    dmesg: (b) => diag(`${b.id} kernel: Linux 6.8.0-rackzero, no hardware errors`),
-    truncate: (b, a) => {
+    journalctl,
+    dmesg: (x) => diag(x.h.journal.filter((l) => l.startsWith('kernel:')).join('\n') || 'Linux version 6.8.0'),
+    truncate: (x, a) => {
       const { opts, rest, missing } = options(a, ['s', 'size', 'r', 'reference']);
       const size = opts.s ?? opts.size;
       if (missing.length) return fail(`truncate: option requires an argument -- '${missing[0]}'`);
       if (size === undefined) return fail("truncate: you must specify either '--size' or '--reference'");
       if (!rest.length) return fail('truncate: missing file operand');
       if (!/^[-+<>/%]?\d+[KMGTkmg]?B?$/.test(size)) return fail(`truncate: Invalid number: '${size}'`);
-      if (Number(size) !== 0) return fail('Nothing changed: size 0 empties a file.');
-      return firstOutcome(rest.map((p) => writeFile(p, false, b) || info('')));
+      if (!/^0+\D*$/.test(size)) return notSimulated('A size other than 0');
+      return each(rest, (p) => writeFile(x, p, false) || plain());
     },
     rm,
+    mkdir: (x, a) => each(operands(a).map(clean), (p) => {
+      if (has(x.h.files, p)) return a.some((o) => /^-\w*p/.test(o)) ? plain() : fail(`mkdir: cannot create directory '${p}': File exists`);
+      const parent = p.replace(/\/[^/]*$/, '') || '/';
+      if (!has(x.h.files, parent)) return fail(`mkdir: cannot create directory '${p}': No such file or directory`);
+      x.h.files[p] = { mode: 0o755, size: 4096, dir: true, owner: 'root', group: 'root' };
+      return done();
+    }),
     chmod,
     usermod,
-    gpasswd: (b, a) => {
-      const { opts, rest } = options(a, ['a', 'add', 'd', 'delete']);
-      const user = opts.a ?? opts.add;
-      if (user && rest.length === 1) return addToGroup(b, 'gpasswd', user, rest);
-      if ((opts.d ?? opts.delete) && rest.length === 1) {
-        return b.fault === 'K5' ? fail(`gpasswd: user '${opts.d ?? opts.delete}' is not a member of '${rest[0]}'`, 3) : damage(b, `That would remove ${opts.d ?? opts.delete} from ${rest[0]}.`);
-      }
-      return fail('Usage: gpasswd [option] GROUP', 2);
+    useradd,
+    passwd,
+    gpasswd,
+    groupadd: (x, a) => {
+      const g = operands(a)[0];
+      if (!g) return fail('Usage: groupadd [options] GROUP', 2);
+      if (has(x.h.groups, g)) return fail(`groupadd: group '${g}' already exists`, 9);
+      x.h.groups[g] = [];
+      return done();
     },
-    adduser: (b, a) => {
-      const words = a.filter((x) => !x.startsWith('-'));
-      if (b.distroFamily === 'deb' && words.length === 2) return addToGroup(b, 'adduser', words[0], [words[1]]);
-      return b.distroFamily !== 'deb' && words.length === 2
-        ? fail('Usage: adduser [options] LOGIN\n(Adding a user to a group with adduser is a Debian feature. Use usermod or gpasswd here.)', 2)
-        : unsupported('Creating users is not simulated in this lab yet.');
+    adduser: (x, a) => {
+      if (x.b.distroFamily !== 'deb') return x.b.distroFamily === 'rhel' ? useradd(x, a, 'adduser') : fail('bash: adduser: command not found', 127);
+      const words = operands(a);
+      if (words.length !== 2) return useradd(x, words, 'adduser');
+      if (!has(x.h.users, words[0])) return fail(`adduser: The user \`${words[0]}' does not exist.`);
+      const r = setGroups(x, 'adduser', words[0], [words[1]], true);
+      return r.exitCode || r.bad ? r : { ...r, out: `Adding user \`${words[0]}' to group \`${words[1]}' ...` };
     },
-    id: (b, a) => {
-      const user = a.filter((x) => !x.startsWith('-'))[0];
-      if (!user || user === 'root') return diag('uid=0(root) gid=0(root) groups=0(root)');
-      if (user !== 'opsbot') return USERS.includes(user) ? diag(`${user}: no supplementary groups`) : fail(`id: '${user}': no such user`);
-      return diag(`uid=1004(opsbot) gid=1004(opsbot) groups=1004(opsbot),34(backup)${b.fault === 'K5' ? '' : `,27(${b.adminGroup})`}\n(On this site, members of ${b.adminGroup} may use sudo.${b.distroFamily === 'suse' ? ' A stock openSUSE needs its %wheel line in sudoers enabled first.' : ''})`);
-    },
-    groups: (b, a) => (a[0] && a[0] !== 'opsbot' ? fail(`groups: '${a[0]}': no such user`) : diag(a[0] ? `opsbot : ${groupsOf(b)}` : 'root')),
+    id: (x, a) => idOf(x, a, 'id'),
+    groups: (x, a) => idOf(x, a, 'groups'),
     getent,
     timedatectl,
-    chronyc,
-    ntpdate: (b) => (b.fault === 'K6' ? fail('ntpdate would set the clock once, but it would drift again. Turn the NTP service on.') : info('The clock is already synchronised.')),
-    date: (b, a) => (a.some((x) => x === '-s' || x.startsWith('--set')) ? timedatectl(b, ['set-time', 'now']) : diag(b.fault === 'K6' ? 'Mon Dec 15 20:12:01 UTC 2025' : 'Tue Dec 16 00:12:01 UTC 2025')),
+    chronyc: (x, a) => {
+      if (x.b.distroFamily === 'deb') return fail('bash: chronyc: command not found', 127);
+      if (x.h.units['chronyd.service'].active !== 'active') return fail('506 Cannot talk to daemon');
+      return !a.length || ['tracking', 'sources', 'sourcestats', 'activity'].includes(a[0]) ? diag('Leap status     : Normal\nSystem time     : 0.000021 seconds fast of NTP time') : info('200 OK');
+    },
+    ntpdate: (x) => (x.h.units[HOST.timeUnit(x.b)].active === 'active' ? fail('ntpdate: the NTP socket is in use, exiting') : setClock(x)),
+    date,
+    ln: (x, a) => {
+      const [from, to] = operands(a);
+      const zone = from?.match(/^\/usr\/share\/zoneinfo\/(.+)$/);
+      if (!zone || to !== '/etc/localtime') return notSimulated('That link');
+      if (!a.some((o) => /^-\w*f|^--force$/.test(o))) return fail("ln: failed to create link '/etc/localtime': File exists");
+      if (!a.some((o) => /^-\w*s|^--symbolic$/.test(o))) return notSimulated('A hard link to a zone file');
+      return setZone(x, zone[1]);
+    },
     curl,
+    ping,
     ip,
-    dig: () => diag(';; ANSWER SECTION:\ndb-internal.rack. 60 IN A 10.20.4.12\n(dig asks DNS directly. It skips /etc/hosts and nsswitch.conf; getent does not.)'),
-    ss: () => diag('Netid State  Local Address:Port  Process\ntcp   LISTEN 0.0.0.0:22          users:(("sshd",pid=911))\ntcp   LISTEN 10.20.4.10:8443     users:(("vault-api",pid=1842))'),
-    ufw: (b, a) => firewallTool(b, 'ufw', a),
-    'firewall-cmd': (b, a) => firewallTool(b, 'firewall-cmd', a),
-    tee: (b, a) => {
-      const paths = a.filter((x) => !x.startsWith('-'));
+    dig: (x) => (x.h.link ? diag(`;; ANSWER SECTION:\ndb-internal.rack. 60 IN A ${neighbour(x.n)}`) : { ...diag(';; communications error: network unreachable'), exitCode: 9 }),
+    ss,
+    ufw: (x, a) => firewallTool(x, 'ufw', a),
+    'firewall-cmd': (x, a) => firewallTool(x, 'firewall-cmd', a),
+    tee: (x, a) => {
+      const paths = operands(a);
       const append = a.includes('-a') || a.includes('--append');
-      return paths.length ? firstOutcome(paths.map((p) => writeFile(p, append, b) || info(''))) : { ...diag(''), probe: false };
+      return paths.length ? each(paths, (p) => writeFile(x, p, append) || plain()) : plain();
     },
   };
-  for (const name of [...Object.keys(PKG_FAMILY), 'rpm']) HANDLERS[name] = (b, a) => packages(b, name, a);
+  for (const name of [...Object.keys(PKG_FAMILY), 'rpm']) HANDLERS[name] = (x, a) => packages(x, name, a);
+
+  // ---- Pipes ----------------------------------------------------------------
+
+  function cut(result, name, args) {
+    if (result.exitCode || !result.out) return result;
+    const n = Number(args.join(' ').match(/(?:^|\s)-n?\s*(\d+)/)?.[1] ?? 10);
+    const lines = result.out.split('\n');
+    return { ...result, out: (name === 'head' ? lines.slice(0, n) : n ? lines.slice(-n) : []).join('\n'), lines: undefined };
+  }
 
   // `less`, `sort` and so on after a pipe: enough to read diagnostics comfortably.
   function grepText(input, args) {
@@ -901,58 +1408,67 @@
     return { ...input, out: flags.includes('c') ? String(lines.length) : lines.join('\n') };
   }
 
-  function filter(input, cmd, b) {
-    const [name, ...args] = cmd.argv;
-    if (name === 'grep' || name === 'egrep') return grepText(input, args);
-    const lines = input.out.split('\n');
-    if (['less', 'more', 'cat'].includes(name) && !args.some((a) => !a.startsWith('-'))) return input;
-    if (name === 'sort') return { ...input, out: [...lines].sort().join('\n') };
-    if (name === 'wc' && args[0] === '-l') return { ...input, out: String(lines.length) };
-    if (name === 'head' || name === 'tail') {
-      const n = Number(args.join(' ').match(/\d+/)?.[0] ?? 10);
-      return { ...input, out: (name === 'head' ? lines.slice(0, n) : n ? lines.slice(-n) : []).join('\n') };
+  function filter(input, cmd, x) {
+    const [name, ...args] = cmd.argv[0] === 'sudo' ? cmd.argv.slice(1) : cmd.argv;
+    if (name === 'grep' || name === 'egrep') return { ...grepText(input, args), lines: undefined };
+    const lines = input.out === '' ? [] : input.out.split('\n');
+    if (['less', 'more', 'cat'].includes(name) && !operands(args).length) return input;
+    if (name === 'sort') {
+      const flags = args.join('');
+      const size = (l) => parseFloat(l.trim()) * ({ K: 1024, M: 1024 ** 2, G: 1024 ** 3 }[l.trim().match(/^[\d.]+([KMG])/)?.[1]] || 1) || 0;
+      const sorted = [...lines].sort(/[nh]/.test(flags) ? (p, q) => size(p) - size(q) : undefined);
+      return { ...input, out: (flags.includes('r') ? sorted.reverse() : sorted).join('\n') };
     }
+    if (name === 'wc' && args[0] === '-l') return { ...input, out: String(input.lines ?? lines.length) };
+    if (name === 'head' || name === 'tail') return cut(input, name, args);
     if (name === 'tee') {
-      const result = runCommand(cmd, b);
-      return result.out === '' ? input : result;
+      const result = runCommand(cmd, x);
+      return result.kind === 'diag' && !result.out ? input : { ...result, out: result.out || input.out };
+    }
+    if (name === 'xargs') {
+      const sub = args.filter((a, i) => !/^-(0|r|n|I|P)/.test(a) && !/^-(n|P)$/.test(args[i - 1] ?? '') && a !== '{}');
+      if (!input.found) return notSimulated('xargs after this command');
+      const { hits, sessions, count } = input.found;
+      if (sub[0] === 'rm') return deleteFound(x, hits, sessions, count);
+      if (sub[0] === 'chmod') return hits.length ? HANDLERS.chmod(x, [...sub.slice(1), ...hits]) : fail('chmod: missing operand');
+      return notSimulated(`xargs ${sub[0] ?? ''}`.trim());
     }
     return unsupported(`Piping into ${name} is not simulated in this lab. It is not necessarily wrong.`);
   }
 
-  function runCommand(cmd, b) {
-    let argv = cmd.argv;
+  function runCommand(cmd, x) {
+    let { argv } = cmd;
     if (argv[0] === 'sudo') {
       const rest = argv.slice(1);
+      if (/^(-\w*l\w*|--list)$/.test(rest[0] ?? '')) return sudoRights(x, rest.at(-1));
       while (rest[0]?.startsWith('-')) rest.splice(0, ['-u', '-g'].includes(rest[0]) ? 2 : 1);
       argv = rest;
       if (!argv.length) return fail('usage: sudo command [arguments]');
     }
     const [name, ...args] = argv;
     let result;
-    if (name === undefined) result = { ...diag(''), probe: false };
-    else if (args.includes('--help')) return { ...info(has(MAN, name) ? MAN[name] : HELP), kind: 'diag', probe: false };
-    else if (name === 'man') return { ...info(has(MAN, args[args.length - 1] ?? '') ? MAN[args[args.length - 1]] : `The lab has short pages for: ${Object.keys(MAN).join(', ')}.`), kind: 'diag', probe: false };
-    else if (name === 'help') return { ...info(HELP), kind: 'diag', probe: false };
-    else if (has(HANDLERS, name)) result = HANDLERS[name](b, args);
-    else if (/^\w+=/.test(name)) result = unsupported('Shell variables are not simulated in this lab.');
+    if (name === undefined) result = plain();
+    else if (args.includes('--help')) return plain(has(MAN, name) ? MAN[name] : HELP);
+    else if (name === 'man') return plain(has(MAN, args[args.length - 1] ?? '') ? MAN[args[args.length - 1]] : `The lab has short pages for: ${Object.keys(MAN).join(', ')}.`);
+    else if (name === 'help') return plain(HELP);
+    else if (has(HANDLERS, name)) result = HANDLERS[name](x, args);
+    else if (/^\w+=/.test(name)) result = notSimulated('A shell variable');
     else if (REAL_COMMANDS.has(name)) result = unsupported(`${name} is a real Linux command, but it is not simulated in this lab. It is not necessarily wrong.`);
     else if (has(HANDLERS, name.toLowerCase())) return fail(`bash: ${name}: command not found (Linux commands are case-sensitive: ${name.toLowerCase()})`, 127);
     else return fail(`bash: ${name}: command not found`, 127);
 
-    // Redirections only matter when the command itself did nothing to the host.
-    const out = cmd.redirs.filter((r) => r.op !== 'dup' && r.op !== '<');
-    if (out.length && result.kind === 'diag') {
-      const written = firstOutcome(out.map((r) => writeFile(r.target, r.op.endsWith('>>'), b) || { ...diag(''), probe: false }));
-      return written;
+    const targets = cmd.redirs.filter((r) => r.op !== 'dup' && r.op !== '<');
+    if (targets.length && result.kind === 'diag') {
+      return each(targets, (r) => writeFile(x, clean(r.target), r.op.endsWith('>>')) || plain());
     }
     return result;
   }
 
-  function runPipeline(pipeline, b) {
-    let result = runCommand(pipeline[0], b);
+  function runPipeline(pipeline, x) {
+    let result = runCommand(pipeline[0], x);
     for (const cmd of pipeline.slice(1)) {
       if (result.kind !== 'diag') return result;
-      result = filter(result, cmd, b);
+      result = filter(result, cmd, x);
     }
     return result;
   }
@@ -963,6 +1479,7 @@
     const b = state.blades[state.selectedBlade];
 
     if (line === 'clear') return { kind: 'clear' };
+    if (line === 'hint' || line === 'hints') return { kind: 'hint' };
     if (line === 'tutorial' || line === 'guide') return { kind: 'tutorial', exitCode: 0, out: 'Interactive LPIC-1 tutorial opened.' };
     if (/^learn( on| off)?$|^learning$/.test(line)) {
       const mode = line === 'learn on' ? 'on' : line === 'learn off' ? 'off' : 'toggle';
@@ -982,19 +1499,23 @@
     if (parsed.error) return fail(`bash: ${parsed.error}`, 2);
     if (parsed.unsupported) return unsupported(parsed.unsupported);
 
-    // Run the list left to right and stop at the first command that changes the host.
+    // Run the list left to right. It stops when the fault is fixed, or when a command would do damage.
+    const x = { b, h: HOST.hostOf(b), n: META.namesOf(b) };
     const shown = [];
     let last = null;
     for (const { joiner, pipeline } of parsed.lists) {
       const failed = Boolean(last?.exitCode);
       if (last && ((joiner === '&&' && failed) || (joiner === '||' && !failed))) continue;
-      const result = runPipeline(pipeline, b);
+      const result = runPipeline(pipeline, x);
       if (result.kind === 'action') return { ...result, text: [...shown, result.text].join('\n') };
       if (result.out) shown.push(result.out);
-      last = { ...result, probe: Boolean(last?.probe || result.probe) };
+      last = { ...result, probe: Boolean(last?.probe || result.probe), changed: Boolean(last?.changed || result.changed) };
+      if (b.fault && last.changed && HOST.isFixed(b)) return { kind: 'action', actionId: actionFor(b, true), text: shown.join('\n') };
     }
     if (!last) return { kind: 'noop' };
-    return { ...last, out: shown.join('\n') };
+    const { kind, exitCode, probe, changed } = last;
+    // `still` tells the UI that something changed, but the fault is not fixed yet.
+    return { kind, exitCode, probe, out: shown.join('\n'), ...(changed && b.fault ? { still: true } : {}) };
   }
 
   window.RackShell = { promptFor, completeLine, parseCommand };

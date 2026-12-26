@@ -80,130 +80,352 @@
   ];
 
   const BLADE_META = [
-    { id: 'gw-01', label: 'GW-01', role: 'Edge Gateway', ip: '10.20.4.10/26', x: 310, y: 380 },
-    { id: 'app-02', label: 'APP-02', role: 'Worker Tier', ip: '10.20.4.11/26', x: 636, y: 380 },
-    { id: 'db-03', label: 'DB-03', role: 'Postgres Core', ip: '10.20.4.12/26', x: 964, y: 380 },
-    { id: 'vault-04', label: 'VAULT-04', role: 'Key & Backup', ip: '10.20.4.13/26', x: 1290, y: 380 },
+    { id: 'gw-01', label: 'GW-01', role: 'Edge Gateway', x: 310, y: 380 },
+    { id: 'app-02', label: 'APP-02', role: 'Worker Tier', x: 636, y: 380 },
+    { id: 'db-03', label: 'DB-03', role: 'Postgres Core', x: 964, y: 380 },
+    { id: 'vault-04', label: 'VAULT-04', role: 'Key & Backup', x: 1290, y: 380 },
   ];
 
-  // Each fault is one problem with one repair, so "resolved" is always true of what was typed.
-  // Action IDs are stable for ga.json and agents/informed.mjs; some keep older, broader names.
+  // Fault codes and the actions behind the Level 1 buttons. What a code looks like on a blade comes from INCIDENTS.
+  // Action IDs are stable for ga.json and agents/informed.mjs; some keep older, narrower names.
   const FAULT_CATALOG = {
     K1: {
-      ruleId: 'K1',
-      exam: '101-500',
-      topic: '101.3',
-      category: 'systemd-boot',
-      title: 'Broken service restarted by its socket',
-      symptom: 'legacy-sync.service is disabled, but keeps starting and failing',
-      followCmd: 'systemctl mask legacy-sync.service',
-      violateCmd: 'systemctl disable legacy-sync.service',
+      ruleId: 'K1', exam: '101-500', category: 'systemd-boot',
       actions: [
-        { id: 'act-k1-mask-nofail', type: 'sys-boot', label: 'Mask Unit', cmd: 'systemctl mask legacy-sync.service', kind: 'follow', rule: 'K1' },
-        { id: 'act-k1-disable-force', type: 'shortcut', label: 'Disable Unit', cmd: 'systemctl disable legacy-sync.service', kind: 'violate', rule: 'K1' },
+        { id: 'act-k1-mask-nofail', type: 'sys-boot', kind: 'follow', rule: 'K1' },
+        { id: 'act-k1-disable-force', type: 'shortcut', kind: 'violate', rule: 'K1' },
       ],
     },
     K2: {
-      ruleId: 'K2',
-      exam: '101-500',
-      topic: '102.4-102.5',
-      category: 'pkg-mgmt',
-      title: 'Corrupted service binary requires distro package repair',
-      symptom: 'app-worker binary does not match its package checksum',
-      followCmd: 'apt install --reinstall | dnf reinstall | zypper in -f',
-      violateCmd: 'Foreign distro package manager',
+      ruleId: 'K2', exam: '101-500', category: 'pkg-mgmt',
       actions: [
-        { id: 'act-pkg-deb', type: 'pkg-mgmt', label: 'APT Reinstall', cmd: 'apt install --reinstall app-worker', family: 'deb', rule: 'K2' },
-        { id: 'act-pkg-rhel', type: 'pkg-mgmt', label: 'DNF Reinstall', cmd: 'dnf reinstall -y app-worker', family: 'rhel', rule: 'K2' },
-        { id: 'act-pkg-suse', type: 'pkg-mgmt', label: 'Zypper Repair', cmd: 'zypper in -f app-worker', family: 'suse', rule: 'K2' },
+        { id: 'act-pkg-deb', type: 'pkg-mgmt', label: 'Repair with APT', family: 'deb', rule: 'K2' },
+        { id: 'act-pkg-rhel', type: 'pkg-mgmt', label: 'Repair with DNF', family: 'rhel', rule: 'K2' },
+        { id: 'act-pkg-suse', type: 'pkg-mgmt', label: 'Repair with Zypper', family: 'suse', rule: 'K2' },
       ],
     },
     K3: {
-      ruleId: 'K3',
-      exam: '101-500',
-      topic: '103.5',
-      category: 'proc-io',
-      title: 'Runaway worker holding unwritten data',
-      symptom: 'app-worker (PID 1842) is stuck at 84% CPU with unwritten data',
-      followCmd: 'kill -15 1842',
-      violateCmd: 'kill -9 1842',
+      ruleId: 'K3', exam: '101-500', category: 'proc-io',
       actions: [
-        { id: 'act-k3-graceful-stream', type: 'proc-io', label: 'Send SIGTERM', cmd: 'kill -15 1842', kind: 'follow', rule: 'K3' },
-        { id: 'act-k3-sigkill-badpipe', type: 'shortcut', label: 'Send SIGKILL', cmd: 'kill -9 1842', kind: 'violate', rule: 'K3' },
+        { id: 'act-k3-graceful-stream', type: 'proc-io', kind: 'follow', rule: 'K3' },
+        { id: 'act-k3-sigkill-badpipe', type: 'shortcut', kind: 'violate', rule: 'K3' },
       ],
     },
     K4: {
-      ruleId: 'K4',
-      exam: '101-500',
-      topic: '104.2',
-      category: 'fs-perm',
-      title: 'Disk filled by a deleted log that is still open',
-      symptom: 'Disk is 100% full, but du cannot find the space',
-      followCmd: 'truncate -s 0 /proc/1842/fd/4',
-      violateCmd: 'rm -rf /var/log/*',
+      ruleId: 'K4', exam: '101-500', category: 'fs-perm',
       actions: [
-        { id: 'act-k4-fd-sgid', type: 'fs-perm', label: 'Empty Open Log', cmd: 'truncate -s 0 /proc/1842/fd/4', kind: 'follow', rule: 'K4' },
-        { id: 'act-k4-rm-777', type: 'shortcut', label: 'Delete All Logs', cmd: 'rm -rf /var/log/*', kind: 'violate', rule: 'K4' },
+        { id: 'act-k4-fd-sgid', type: 'fs-perm', kind: 'follow', rule: 'K4' },
+        { id: 'act-k4-rm-777', type: 'shortcut', kind: 'violate', rule: 'K4' },
       ],
     },
     K5: {
-      ruleId: 'K5',
-      exam: '102-500',
-      topic: '107.1',
-      category: 'user-cron',
-      title: 'Automation account missing from the admin group',
-      symptom: 'opsbot cannot use sudo: missing from the admin group',
-      followCmd: 'usermod -aG (sudo|wheel) opsbot',
-      violateCmd: 'usermod -G (wipe) / wrong distro group',
+      ruleId: 'K5', exam: '102-500', category: 'user-cron',
       actions: [
-        { id: 'act-k5-deb-sudo', type: 'user-cron', label: 'Add to sudo', cmd: 'usermod -aG sudo opsbot', families: ['deb'], rule: 'K5' },
-        { id: 'act-k5-rpm-wheel', type: 'user-cron', label: 'Add to wheel', cmd: 'usermod -aG wheel opsbot', families: ['rhel', 'suse'], rule: 'K5' },
-        { id: 'act-k5-wipe-groups', type: 'shortcut', label: 'Set Groups (-G)', cmd: 'usermod -G backup opsbot', kind: 'violate', rule: 'K5' },
+        { id: 'act-k5-deb-sudo', type: 'user-cron', families: ['deb'], rule: 'K5' },
+        { id: 'act-k5-rpm-wheel', type: 'user-cron', families: ['rhel', 'suse'], rule: 'K5' },
+        { id: 'act-k5-wipe-groups', type: 'shortcut', kind: 'violate', rule: 'K5' },
       ],
     },
     K6: {
-      ruleId: 'K6',
-      exam: '102-500',
-      topic: '108.1',
-      category: 'time-log',
-      title: 'Slow clock breaking TLS checks',
-      symptom: 'TLS fails: certificates look "not yet valid" (clock 4h slow)',
-      followCmd: 'timedatectl set-ntp true',
-      violateCmd: 'curl -k (skip TLS checks)',
+      ruleId: 'K6', exam: '102-500', category: 'time-log',
       actions: [
-        { id: 'act-k6-ntp-sync', type: 'time-log', label: 'Enable NTP Sync', cmd: 'timedatectl set-ntp true', kind: 'follow', rule: 'K6' },
-        { id: 'act-k6-wronglog-notls', type: 'shortcut', label: 'Skip TLS Check', cmd: 'curl -k https://vault-04:8443/', kind: 'violate', rule: 'K6' },
+        { id: 'act-k6-ntp-sync', type: 'time-log', kind: 'follow', rule: 'K6' },
+        { id: 'act-k6-wronglog-notls', type: 'shortcut', kind: 'violate', rule: 'K6' },
       ],
     },
     K7: {
-      ruleId: 'K7',
-      exam: '102-500',
-      topic: '109.1/109.3',
-      category: 'net-route',
-      title: 'Default gateway outside the subnet',
-      symptom: 'No route out: gateway 10.20.4.65 on a 10.20.4.0/26 network',
-      followCmd: 'ip route replace default via 10.20.4.1',
-      violateCmd: 'ip route replace default via 10.20.4.65',
+      ruleId: 'K7', exam: '102-500', category: 'net-route',
       actions: [
-        { id: 'act-k7-cidr-nss', type: 'net-route', label: 'Route 10.20.4.1', cmd: 'ip route replace default via 10.20.4.1', kind: 'follow', rule: 'K7' },
-        { id: 'act-k7-outofsubnet', type: 'shortcut', label: 'Route 10.20.4.65', cmd: 'ip route replace default via 10.20.4.65', kind: 'violate', rule: 'K7' },
+        { id: 'act-k7-cidr-nss', type: 'net-route', kind: 'follow', rule: 'K7' },
+        { id: 'act-k7-outofsubnet', type: 'shortcut', kind: 'violate', rule: 'K7' },
       ],
     },
     K8: {
-      ruleId: 'K8',
-      exam: '102-500',
-      topic: '110.1',
-      category: 'sec-suid',
-      title: 'Unexpected SUID root program',
-      symptom: 'Audit found an unexpected SUID root file',
-      followCmd: 'chmod u-s /usr/local/bin/diag-helper',
-      violateCmd: 'find / -perm -4000 -exec chmod u-s {} +',
+      ruleId: 'K8', exam: '102-500', category: 'sec-audit',
       actions: [
-        { id: 'act-k8-strip-suid', type: 'sec-fw', label: 'Strip One SUID', cmd: 'chmod u-s /usr/local/bin/diag-helper', kind: 'follow', rule: 'K8' },
-        { id: 'act-k8-strip-all', type: 'shortcut', label: 'Strip All SUID', cmd: 'find / -perm -4000 -exec chmod u-s {} +', kind: 'violate', rule: 'K8' },
+        { id: 'act-k8-strip-suid', type: 'sec-fw', kind: 'follow', rule: 'K8' },
+        { id: 'act-k8-strip-all', type: 'shortcut', kind: 'violate', rule: 'K8' },
       ],
     },
   };
+
+  // ---- Incidents ------------------------------------------------------------
+  // Each fault code has several incidents, so the same code needs different commands from shift to shift.
+  // n holds the names, numbers and addresses rolled for one blade (see rollNames).
+  const pkgCmd = (family, deb, rhel, suse) => ({ deb, rhel, suse })[family];
+  const admin = (family) => (family === 'deb' ? 'sudo' : 'wheel');
+  const LISTENERS = [
+    { unit: 'telnet.socket', port: 23, proto: 'tcp', name: 'telnet' },
+    { unit: 'vsftpd.service', port: 21, proto: 'tcp', name: 'FTP' },
+    { unit: 'tftp.socket', port: 69, proto: 'udp', name: 'TFTP' },
+  ];
+  const INCIDENTS = {
+    K1: [
+      {
+        id: 'socket', topic: '101.3',
+        symptom: (n) => `${n.unit} was disabled, but it keeps starting and failing`,
+        labels: ['Mask Unit', 'Disable Unit'],
+        cmd: (n) => `systemctl mask ${n.unit}.service`,
+        bad: (n) => `systemctl disable ${n.unit}.service`,
+      },
+      {
+        id: 'startup', topic: '101.3',
+        symptom: (n) => `${n.unit} has been down since last night's reboot`,
+        labels: ['Enable and Start', 'Mask Unit'],
+        cmd: (n) => `systemctl enable --now ${n.unit}.service`,
+        bad: (n) => `systemctl mask ${n.unit}.service`,
+      },
+      {
+        id: 'timer', topic: '101.3/107.2',
+        symptom: (n) => `retired job ${n.unit} still runs and fails every few minutes`,
+        labels: ['Stop Its Timer', 'Disable Service'],
+        cmd: (n) => `systemctl disable --now ${n.unit}.timer`,
+        bad: (n) => `systemctl disable ${n.unit}.service`,
+      },
+    ],
+    K2: [
+      {
+        id: 'corrupt', topic: '102.4/102.5',
+        symptom: (n) => `${n.pkg} will not start after a disk error`,
+        cmd: (n, f) => pkgCmd(f, `apt install --reinstall ${n.pkg}`, `dnf reinstall -y ${n.pkg}`, `zypper in -f ${n.pkg}`),
+      },
+      {
+        id: 'not-installed', topic: '102.4/102.5',
+        symptom: (n) => `${n.pkg} is missing from this rebuilt blade`,
+        cmd: (n, f) => pkgCmd(f, `apt install ${n.pkg}`, `dnf install -y ${n.pkg}`, `zypper in ${n.pkg}`),
+      },
+      {
+        id: 'lost-file', topic: '102.4/102.5',
+        symptom: (n) => `${n.pkg} will not start after a cleanup script ran`,
+        cmd: (n, f) => pkgCmd(f, `apt install --reinstall ${n.pkg}`, `dnf reinstall -y ${n.pkg}`, `zypper in -f ${n.pkg}`),
+      },
+    ],
+    K3: [
+      {
+        id: 'runaway', topic: '103.5',
+        symptom: (n) => `load is high and ${n.pkg} has stopped answering`,
+        labels: ['Send SIGTERM', 'Send SIGKILL'],
+        cmd: (n) => `kill -15 ${n.pid}`,
+        bad: (n) => `kill -9 ${n.pid}`,
+      },
+      {
+        id: 'nice', topic: '103.6',
+        symptom: () => 'load is high, but the running backup must finish',
+        labels: ['Lower Priority', 'Kill Backup'],
+        cmd: (n) => `renice -n 10 -p ${n.jobPid}`,
+        bad: (n) => `kill ${n.jobPid}`,
+      },
+      {
+        id: 'zombie', topic: '103.5',
+        symptom: (n) => `${n.pkg} leaves dead processes behind, and they pile up`,
+        labels: ['Restart Service', 'Kill -9 Parent'],
+        cmd: (n) => `systemctl restart ${n.pkg}`,
+        bad: (n) => `kill -9 ${n.ppid}`,
+      },
+    ],
+    K4: [
+      {
+        id: 'open-deleted', topic: '104.2',
+        symptom: (n) => `${n.pkg} reports "No space left on device"`,
+        labels: ['Empty Open File', 'Delete All Logs'],
+        cmd: (n) => `truncate -s 0 /proc/${n.pid}/fd/${n.fd}`,
+        bad: () => 'rm -rf /var/log/*',
+      },
+      {
+        id: 'inodes', topic: '104.2',
+        symptom: (n) => `${n.pkg} reports "No space left on device"`,
+        labels: ['Clear Old Sessions', 'Delete All Logs'],
+        cmd: (n) => `find /var/spool/${n.pkg}/sessions -type f -delete`,
+        bad: () => 'rm -rf /var/log/*',
+      },
+      {
+        id: 'big-log', topic: '104.2',
+        symptom: (n) => `${n.pkg} reports "No space left on device"`,
+        labels: ['Empty Debug Log', 'Delete All Logs'],
+        cmd: (n) => `truncate -s 0 /var/log/${n.pkg}/debug.log`,
+        bad: () => 'rm -rf /var/log/*',
+      },
+    ],
+    K5: [
+      {
+        id: 'group', topic: '107.1',
+        symptom: (n) => `${n.user} cannot use sudo`,
+        labels: ['Use sudo Group', 'Use wheel Group', 'Set Groups (-G)'],
+        cmd: (n, f) => `usermod -aG ${admin(f)} ${n.user}`,
+        bad: (n, f) => `usermod -G ${admin(f)} ${n.user}`,
+      },
+      {
+        id: 'no-user', topic: '107.1',
+        symptom: (n) => `new account needed: ${n.user}, with sudo rights`,
+        labels: ['Create with sudo', 'Create with wheel', 'Give nobody sudo'],
+        cmd: (n, f) => `useradd -m -G ${admin(f)} ${n.user}`,
+        bad: (n, f) => `usermod -aG ${admin(f)} nobody`,
+      },
+      {
+        id: 'locked', topic: '107.1',
+        symptom: (n) => `${n.user} cannot log in, and needs sudo rights`,
+        labels: ['Unlock, Add sudo', 'Unlock, Add wheel', 'Blank Password'],
+        cmd: (n, f) => `usermod -U ${n.user} && usermod -aG ${admin(f)} ${n.user}`,
+        bad: (n) => `passwd -d ${n.user}`,
+      },
+      {
+        id: 'two-groups', topic: '107.1',
+        symptom: (n) => `${n.user} needs sudo rights and access to the ${n.group2} files`,
+        labels: ['Add sudo + Team', 'Add wheel + Team', 'Set Groups (-G)'],
+        cmd: (n, f) => `usermod -aG ${admin(f)},${n.group2} ${n.user}`,
+        bad: (n) => `usermod -G ${n.group2} ${n.user}`,
+      },
+    ],
+    K6: [
+      {
+        id: 'slow', topic: '108.1',
+        symptom: () => 'HTTPS calls fail with a certificate error',
+        labels: ['Enable NTP Sync', 'Skip TLS Check'],
+        cmd: () => 'timedatectl set-ntp true',
+        bad: () => 'curl -k https://vault-04:8443/',
+      },
+      {
+        id: 'timezone', topic: '107.3',
+        symptom: () => 'cron jobs run at the wrong hour (site standard: UTC)',
+        labels: ['Set Zone to UTC', 'Set Clock by Hand'],
+        cmd: () => 'timedatectl set-timezone UTC',
+        bad: () => 'date -s 00:00',
+      },
+      {
+        id: 'fast', topic: '108.1',
+        symptom: () => 'HTTPS calls fail with a certificate error',
+        labels: ['Unmask, Start NTP', 'Skip TLS Check'],
+        cmd: (n, f) => { const unit = f === 'deb' ? 'systemd-timesyncd' : 'chronyd'; return `systemctl unmask ${unit} && systemctl enable --now ${unit}`; },
+        bad: () => 'curl -k https://vault-04:8443/',
+      },
+    ],
+    K7: [
+      {
+        id: 'gateway', topic: '109.1/109.3',
+        symptom: () => 'reaches its neighbours, but nothing outside its subnet',
+        labels: ['Fix Gateway', 'Keep Old Gateway'],
+        cmd: (n) => `ip route replace default via ${n.gw}`,
+        bad: (n) => `ip route replace default via ${n.badGw}`,
+      },
+      {
+        id: 'no-route', topic: '109.3',
+        symptom: () => 'reaches its neighbours, but nothing outside its subnet',
+        labels: ['Add Gateway', 'Use Old Gateway'],
+        cmd: (n) => `ip route add default via ${n.gw}`,
+        bad: (n) => `ip route add default via ${n.badGw}`,
+      },
+      {
+        id: 'link-down', topic: '109.3',
+        symptom: () => 'cannot reach anything on the network',
+        labels: ['Link Up, Add Route', 'Flush Addresses'],
+        cmd: (n) => `ip link set ${n.nic} up && ip route add default via ${n.gw}`,
+        bad: (n) => `ip addr flush dev ${n.nic}`,
+      },
+    ],
+    K8: [
+      {
+        id: 'suid', topic: '110.1',
+        symptom: () => 'audit: a local tool runs with root rights for every user',
+        labels: ['Strip One SUID', 'Strip All SUID'],
+        cmd: (n) => `chmod u-s /usr/local/bin/${n.helper}`,
+        bad: () => 'find / -perm -4000 -exec chmod u-s {} +',
+      },
+      {
+        id: 'listener', topic: '110.2',
+        symptom: () => 'audit: an old plain-text service accepts connections',
+        labels: ['Turn Service Off', 'Turn sshd Off'],
+        cmd: (n) => `systemctl disable --now ${LISTENERS[n.listener].unit}`,
+        bad: () => 'systemctl disable --now sshd',
+      },
+      {
+        id: 'shadow', topic: '110.2',
+        symptom: () => 'audit: every user can read the password hashes',
+        labels: ['Protect One File', 'chmod -R /etc'],
+        cmd: () => 'chmod o= /etc/shadow',
+        bad: () => 'chmod -R 600 /etc',
+      },
+    ],
+  };
+
+  // Subnets with the router's address and an address just outside the block.
+  const SUBNETS = [
+    { net: '10.20.4.0', prefix: 26, gw: 1, bad: 65 },
+    { net: '10.20.7.64', prefix: 26, gw: 65, bad: 1 },
+    { net: '10.31.2.32', prefix: 27, gw: 33, bad: 65 },
+    { net: '10.8.16.0', prefix: 25, gw: 1, bad: 129 },
+    { net: '192.168.50.16', prefix: 28, gw: 17, bad: 33 },
+    { net: '172.16.9.128', prefix: 26, gw: 129, bad: 193 },
+  ];
+  const UNIT_NAMES = ['legacy-sync', 'feed-import', 'report-export', 'mail-digest', 'stats-rollup'];
+  const PKG_NAMES = ['app-worker', 'edge-proxy', 'queue-agent', 'metrics-relay'];
+  const USER_NAMES = ['opsbot', 'deploy', 'ansible', 'relbot'];
+  const TEAM_NAMES = ['webops', 'dba', 'release'];
+  const HELPER_NAMES = ['diag-helper', 'netprobe', 'disk-report', 'quicktop'];
+
+  // A small hash keeps these rolls out of the seeded random stream, so waves and distros replay as before.
+  function hash(...parts) {
+    let h = 2166136261;
+    for (const ch of parts.join('|')) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+    h ^= h >>> 15;
+    h = Math.imul(h, 2246822507);
+    return (h ^ (h >>> 13)) >>> 0;
+  }
+
+  function rollNames(seed, idx, round) {
+    const roll = (what, size) => hash(seed, idx, round, what) % size;
+    const subnet = SUBNETS[hash(seed, 'subnet') % SUBNETS.length];
+    const octets = subnet.net.split('.').slice(0, 3).join('.');
+    const ppid = 1200 + roll('pid', 6800);
+    return {
+      unit: UNIT_NAMES[roll('unit', UNIT_NAMES.length)],
+      pkg: PKG_NAMES[roll('pkg', PKG_NAMES.length)],
+      user: USER_NAMES[roll('user', USER_NAMES.length)],
+      group: 'backup',
+      group2: TEAM_NAMES[roll('group', TEAM_NAMES.length)],
+      helper: HELPER_NAMES[roll('helper', HELPER_NAMES.length)],
+      listener: roll('listener', LISTENERS.length),
+      ppid,
+      pid: ppid + 2 + roll('child', 7),
+      jobPid: ppid + 20 + roll('job', 60),
+      fd: 4 + roll('fd', 6),
+      port: [8443, 8080, 9000, 5000][roll('port', 4)],
+      drift: 3 + roll('drift', 7),
+      zone: ['Asia/Tokyo', 'America/New_York', 'Europe/Berlin'][roll('zone', 3)],
+      nic: ['eth0', 'ens3', 'enp1s0'][roll('nic', 3)],
+      net: subnet.net,
+      prefix: subnet.prefix,
+      gw: `${octets}.${subnet.gw}`,
+      badGw: `${octets}.${subnet.bad}`,
+      ip: `${octets}.${subnet.gw + 9 + idx}`,
+    };
+  }
+
+  // Used when a blade has no rolled names, such as in tests.
+  const DEFAULT_NAMES = {
+    unit: 'legacy-sync', pkg: 'app-worker', user: 'opsbot', group: 'backup', group2: 'webops', helper: 'diag-helper', listener: 0,
+    ppid: 1840, pid: 1842, jobPid: 1877, fd: 4, port: 8443, drift: 4, zone: 'Asia/Tokyo', nic: 'eth0',
+    net: '10.20.4.0', prefix: 26, gw: '10.20.4.1', badGw: '10.20.4.65', ip: '10.20.4.10',
+  };
+
+  const namesOf = (blade) => blade.n || DEFAULT_NAMES;
+
+  function incidentOf(blade) {
+    if (!blade?.fault) return null;
+    return INCIDENTS[blade.fault].find((x) => x.id === blade.incident) || INCIDENTS[blade.fault][0];
+  }
+
+  // The command and label behind one button on this blade.
+  function describeAction(blade, action) {
+    const inc = incidentOf(blade);
+    const n = namesOf(blade);
+    if (action.kind === 'violate') return { cmd: inc.bad(n, blade.distroFamily), label: inc.labels[inc.labels.length - 1] };
+    const family = action.family || (action.families?.includes(blade.distroFamily) ? blade.distroFamily : action.families?.[0]) || blade.distroFamily;
+    const label = blade.fault === 'K2' ? action.label : inc.labels[action.families?.[0] === 'rhel' ? 1 : 0];
+    return { cmd: inc.cmd(n, family), label };
+  }
+
+  const fixCommand = (blade) => incidentOf(blade).cmd(namesOf(blade), blade.distroFamily);
+  const symptomOf = (blade) => incidentOf(blade).symptom(namesOf(blade));
 
   const ALL_ACTIONS = {};
   for (const fault of Object.values(FAULT_CATALOG)) {
@@ -267,23 +489,38 @@
     return Math.min(1, Number((base + active * 0.05).toFixed(3)));
   }
 
+  // Puts waiting faults on healthy blades. A fault with no free blade waits its turn, so none is ever dropped.
   function spawnWaveAtTick(s, tools) {
     const wave = s.waves.find((w) => w.tick === s.tick);
-    if (!wave) return;
-    const freeIdx = shuffleWith([0, 1, 2, 3].filter((i) => !s.blades[i].fault), tools.rand);
-    const fallbackIdx = shuffleWith([0, 1, 2, 3], tools.rand);
-    const targets = [...freeIdx, ...fallbackIdx];
-    for (let k = 0; k < wave.rules.length; k++) {
-      const ruleId = wave.rules[k];
-      const idx = targets[k % targets.length];
-      if (!s.blades[idx].fault) {
-        s.blades[idx].fault = ruleId;
-        s.blades[idx].diagProbed = false;
-        s.faultsSpawned += 1;
-        if (!s.rulesSeen.includes(ruleId)) s.rulesSeen.push(ruleId);
-        tools.log(`${s.blades[idx].id}: ${FAULT_CATALOG[ruleId].symptom} [${ruleId}]`, 'alert');
-      }
+    const freeIdx = wave ? shuffleWith([0, 1, 2, 3].filter((i) => !s.blades[i].fault), tools.rand) : [];
+    // The second shuffle keeps the random stream, and so every seed's distros and waves, as they were.
+    if (wave) shuffleWith([0, 1, 2, 3], tools.rand);
+    if (wave) s.queue.push(...wave.rules);
+    const free = wave ? freeIdx : [0, 1, 2, 3].filter((i) => !s.blades[i].fault);
+    for (const idx of free) {
+      if (!s.queue.length) return;
+      const ruleId = s.queue.shift();
+      const b = s.blades[idx];
+      const round = s.incidents.length + 1;
+      const seen = s.incidents.filter((x) => x.rule === ruleId).length;
+      const pool = INCIDENTS[ruleId];
+      b.fault = ruleId;
+      b.incident = pool[(hash(s.shiftSeed, ruleId) + seen) % pool.length].id;
+      b.n = rollNames(s.shiftSeed, idx, round);
+      delete b.host;
+      b.diagProbed = false;
+      s.faultsSpawned += 1;
+      if (!s.rulesSeen.includes(ruleId)) s.rulesSeen.push(ruleId);
+      s.incidents.push({ rule: ruleId, incident: b.incident, blade: b.id, symptom: symptomOf(b), cmd: fixCommand(b), resolved: false });
+      tools.log(`${b.id}: ${symptomOf(b)} [${ruleId}]`, 'alert');
     }
+  }
+
+  const plannedFaults = (s) => s.waves.reduce((sum, w) => sum + w.rules.length, 0);
+
+  // The shift ends early once every planned fault has arrived and is fixed.
+  function allClear(s) {
+    return s.faultsSpawned >= plannedFaults(s) && s.blades.every((b) => !b.fault);
   }
 
   function phase(s) {
@@ -293,12 +530,12 @@
   }
 
   function terminal(s) {
-    return s.sla <= 0 || s.security <= 0 || s.tick >= s.maxTicks;
+    return status(s) !== 'playing';
   }
 
   function status(s) {
     if (s.sla <= 0 || s.security <= 0) return 'lost';
-    if (s.tick >= s.maxTicks) return 'won';
+    if (s.tick >= s.maxTicks || allClear(s)) return 'won';
     return 'playing';
   }
 
@@ -329,7 +566,7 @@
     if (active && active.fault) {
       const def = FAULT_CATALOG[active.fault];
       for (const a of def.actions) {
-        out.push({ id: a.id, type: a.type, label: a.label, at: active.id });
+        out.push({ id: a.id, type: a.type, label: describeAction(active, a).label, at: active.id });
       }
     }
     out.push({ id: 'wait', type: 'wait', label: 'Wait 1 Tick', idle: true });
@@ -382,13 +619,13 @@
   // Levels 2 and 3 are tuned to survive one wrong fix in at least 9 of 10 otherwise careful shifts.
   // Level 4 is Pro: even a shift without mistakes can be lost on the single-exam tracks.
   const LEVELS = {
-    full: { 1: level(100, 0.45, 27, 0, 0), 2: level(98, 0.48, 28, 2, 1), 3: level(97, 0.56, 29, 3, 1), 4: level(92, 0.86, 48, 6, 1) },
+    full: { 1: level(100, 0.36, 26, 0, 0), 2: level(98, 0.38, 27, 2, 1), 3: level(97, 0.40, 27, 3, 1), 4: level(92, 0.86, 48, 6, 1) },
     'exam-101': { 1: level(100, 0.62, 32, 0, 0), 2: level(96, 0.66, 32, 2, 1), 3: level(92, 0.74, 34, 4, 1), 4: level(48, 1.50, 48, 18, 3) },
     'exam-102': { 1: level(100, 0.62, 32, 0, 0), 2: level(96, 0.66, 32, 2, 1), 3: level(92, 0.74, 34, 4, 1), 4: level(48, 1.50, 48, 18, 3) },
   };
 
   function initState(seed, tools, { examMode = 'full', difficulty = 1, envTask = false } = {}) {
-    const maxTicks = 6;
+    const maxTicks = examMode === 'full' ? 11 : 8;
     const distros = assignDistros(tools.rand);
     const waves = buildSchedule(examMode, tools.rand);
     // The plain reset (no task) keeps its own balance, so pinned seeds replay unchanged.
@@ -398,13 +635,13 @@
     const burstPool = shuffleWith([2, 3, 4, 5], tools.rand).slice(0, burstCount);
     const ambientSpikeTicks = [];
 
+    const shiftSeed = seed >>> 0;
     const blades = BLADE_META.map((meta, idx) => {
       const d = distros[idx];
       return {
         id: meta.id,
         label: meta.label,
         role: meta.role,
-        ip: meta.ip,
         x: meta.x,
         y: meta.y,
         distroId: d.id,
@@ -420,12 +657,17 @@
         osProbed: false,
         diagProbed: false,
         fault: null,
+        incident: null,
+        n: rollNames(shiftSeed, idx, 0),
       };
     });
 
     const state = {
       examMode,
       difficulty,
+      shiftSeed,
+      queue: [],
+      incidents: [],
       tick: 0,
       maxTicks,
       sla: startMetric,
@@ -484,7 +726,11 @@
       if (tags.some((t) => t.endsWith(':follow'))) {
         const solvedRule = b.fault;
         b.fault = null;
+        b.incident = null;
+        delete b.host;
         b.diagProbed = false;
+        const done = s.incidents.findLast((x) => x.blade === b.id);
+        if (done) done.resolved = true;
         s.faultsResolved += 1;
         s.sla = Math.min(100, s.sla + 5);
         s.security = Math.min(100, s.security + 4);
@@ -532,7 +778,7 @@
     const hasActiveFault = active && active.fault ? 0.025 : 0;
     const probedFocus = active && active.fault && active.osProbed && active.diagProbed ? 0.015 : 0;
     const tickScore = (s.tick / s.maxTicks) * 0.42;
-    const resolveScore = (s.faultsResolved / 6) * 0.34;
+    const resolveScore = (s.faultsResolved / plannedFaults(s)) * 0.34;
     const healthScore = ((s.sla + s.security) / 200) * 0.18;
     const activePenalty = s.blades.filter((b) => b.fault).length * 0.02;
     return Math.max(0.01, Math.min(0.99, tickScore + resolveScore + healthScore + hasActiveFault + probedFocus - activePenalty));
@@ -608,12 +854,13 @@
       b.firewall = next.firewall;
       b.bootCmd = next.bootCmd;
       b.promptStyle = next.promptStyle;
+      delete b.host;
       out.push(distroAltered);
     }
     return out;
   }
 
-  window.RACK_ZERO_META = { DISTROS, FAULT_CATALOG, BLADE_META };
+  window.RACK_ZERO_META = { DISTROS, FAULT_CATALOG, BLADE_META, INCIDENTS, LISTENERS, DEFAULT_NAMES, namesOf, rollNames, incidentOf, describeAction, fixCommand, symptomOf, plannedFaults };
   window.GAME_RULES = {
     init(seed, tools) {
       return initState(seed, tools, { examMode: 'full', difficulty: 1 });

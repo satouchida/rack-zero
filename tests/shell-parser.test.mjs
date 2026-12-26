@@ -8,13 +8,15 @@ import vm from 'node:vm';
 
 const window = {};
 const context = vm.createContext({ window });
-for (const file of ['rules.js', 'shell-parser.js']) {
+for (const file of ['rules.js', 'host.js', 'shell-parser.js']) {
   vm.runInContext(fs.readFileSync(new URL(`../game/${file}`, import.meta.url), 'utf8'), context);
 }
-const { GAME_RULES: RULES, RackShell: SHELL, RACK_ZERO_META: META } = window;
+const { GAME_RULES: RULES, RackShell: SHELL, RackHost: HOST, RACK_ZERO_META: META } = window;
 const FAMILIES = ['deb', 'rhel', 'suse'];
 
-function stateFor(fault, distro) {
+// `fault` is a code such as K3, or a code and an incident such as K3/zombie.
+function stateFor(what, distro, n) {
+  const [fault, incident] = what?.split('/') ?? [null];
   const d = META.DISTROS.find((x) => x.id === distro || x.family === distro);
   return {
     selectedBlade: 0,
@@ -22,13 +24,14 @@ function stateFor(fault, distro) {
       ...META.BLADE_META[0],
       distroId: d.id, distroName: d.name, distroShort: d.shortName, distroFamily: d.family,
       adminGroup: d.adminGroup, authLog: d.authLog, sysLog: d.sysLog, firewall: d.firewall,
-      promptStyle: d.promptStyle, fault,
+      promptStyle: d.promptStyle, fault, incident, n,
     }],
   };
 }
 
-function run(fault, distro, cmd) {
-  const state = stateFor(fault, distro);
+const run = (fault, distro, cmd) => runOn(stateFor(fault, distro), cmd);
+
+function runOn(state, cmd) {
   const result = SHELL.parseCommand(cmd, state);
   const tags = result.kind === 'action' ? RULES.tags(state, { id: result.actionId }) : [];
   const verdict = tags.some((t) => t.endsWith(':follow')) ? 'fix'
@@ -150,7 +153,7 @@ table('damaging command costs points', (r) => r.verdict === 'penalty' && r.reaso
   ['K2', 'suse', 'zypper rm app-worker'],
   ['K4', 'deb', 'truncate -s 0 /etc/passwd'],
   ['K5', 'deb', 'usermod -aG sudo nobody'],
-  ['K7', 'deb', 'ip route del default'],
+  ['K8', 'deb', 'ip route del default'],
   ['K8', 'rhel', 'chmod u-s /usr/bin/passwd'],
   ['K8', 'deb', 'chmod 777 /usr/local/bin/diag-helper'],
   ['K8', 'rhel', 'firewall-cmd --panic-on'],
@@ -195,14 +198,22 @@ test('real commands the lab lacks are not called wrong', () => {
   assert.match(run(null, 'deb', 'frobnicate').out, /command not found/);
 });
 
-test('every catalog command does what its button says, on every distro', () => {
-  for (const [ruleId, fault] of Object.entries(META.FAULT_CATALOG)) {
+const everyIncident = Object.entries(META.INCIDENTS).flatMap(([rule, list]) => list.map((inc) => ({ rule, inc, what: `${rule}/${inc.id}` })));
+
+test('every button command does what its button says, for every incident, distro and set of names', () => {
+  for (const { rule, what } of everyIncident) {
     for (const distro of META.DISTROS) {
-      for (const action of fault.actions) {
-        const state = stateFor(ruleId, distro.id);
-        const typed = run(ruleId, distro.id, action.cmd);
-        const button = RULES.tags(state, { id: action.id })[0].split(':')[1];
-        assert.equal(typed.verdict, button === 'follow' ? 'fix' : 'penalty', `${distro.id}: ${action.cmd}`);
+      for (const seed of [0, 1, 2, 3, 4, 5]) {
+        const names = seed ? META.rollNames(seed, seed % 4, seed) : undefined;
+        for (const action of META.FAULT_CATALOG[rule].actions) {
+          const state = stateFor(what, distro.id, names);
+          assert.equal(HOST.isFixed(state.blades[0]), false, `${what} starts broken`);
+          const { cmd, label } = META.describeAction(state.blades[0], action);
+          assert.ok(label && !/undefined/.test(cmd), `${what}: ${cmd}`);
+          const button = RULES.tags(state, { id: action.id })[0].split(':')[1];
+          const typed = runOn(state, cmd);
+          assert.equal(typed.verdict, button === 'follow' ? 'fix' : 'penalty', `${what} on ${distro.id}: ${cmd}\n${typed.text ?? typed.out}`);
+        }
       }
     }
   }
@@ -235,12 +246,12 @@ test('log files match the distro', () => {
 });
 
 test('a slow clock makes certificates not yet valid', () => {
-  assert.match(run('K6', 'deb', 'timedatectl').out, /slow|behind/);
+  assert.match(run('K6', 'deb', 'timedatectl').out, /synchronized: no\n.*NTP service: inactive/);
   assert.match(run('K6', 'deb', 'curl https://vault-04:8443/').out, /not yet valid/);
 });
 
 test('command lists and pipes', () => {
-  assert.equal(run('K1', 'deb', 'systemctl status legacy-sync && systemctl mask legacy-sync.service').verdict, 'fix');
+  assert.equal(run('K1', 'deb', 'systemctl status ssh && systemctl mask legacy-sync.service').verdict, 'fix');
   assert.notEqual(run('K8', 'deb', 'frobnicate && chmod u-s /usr/local/bin/diag-helper').verdict, 'fix');
   assert.equal(run('K8', 'deb', 'frobnicate; chmod u-s /usr/local/bin/diag-helper').verdict, 'fix');
   assert.equal(run('K8', 'deb', 'frobnicate || chmod u-s /usr/local/bin/diag-helper').verdict, 'fix');
@@ -265,5 +276,98 @@ test('odd input never throws and never fixes anything', () => {
         if (r.kind !== 'action' && r.kind !== 'noop') assert.equal(typeof r.out, 'string', cmd);
       }
     }
+  }
+});
+
+// Types the lines in order on one blade and returns the verdict of each.
+function session(what, distro, lines) {
+  const state = stateFor(what, distro);
+  return lines.map((cmd) => runOn(state, cmd));
+}
+
+test('a fault can be fixed in steps, and only the last step counts', () => {
+  const steps = [
+    ['K1/socket', 'deb', ['systemctl disable legacy-sync.socket', 'systemctl stop legacy-sync.socket']],
+    ['K1/socket', 'deb', ['systemctl mask legacy-sync.socket', 'systemctl stop legacy-sync.socket']],
+    ['K1/startup', 'rhel', ['systemctl start legacy-sync', 'systemctl enable legacy-sync']],
+    ['K1/timer', 'suse', ['systemctl stop legacy-sync.timer', 'systemctl disable legacy-sync.timer']],
+    ['K4/big-log', 'deb', ['rm /var/log/app-worker/debug.log', 'systemctl restart app-worker']],
+    ['K4/inodes', 'deb', ['rm -rf /var/spool/app-worker/sessions', 'mkdir /var/spool/app-worker/sessions']],
+    ['K5/no-user', 'rhel', ['useradd -m opsbot', 'usermod -aG wheel opsbot']],
+    ['K5/locked', 'suse', ['passwd -u opsbot', 'gpasswd -a opsbot wheel']],
+    ['K5/two-groups', 'deb', ['usermod -aG webops opsbot', 'usermod -aG sudo opsbot']],
+    ['K6/slow', 'rhel', ['systemctl start chronyd', 'systemctl enable chronyd']],
+    ['K7/gateway', 'deb', ['ip route del default', 'ip route add default via 10.20.4.1']],
+    ['K7/link-down', 'deb', ['ip link set eth0 up', 'ip route add default via 10.20.4.1']],
+    ['K8/listener', 'deb', ['systemctl stop telnet.socket', 'systemctl disable telnet.socket']],
+  ];
+  for (const [what, distro, lines] of steps) {
+    const [first, second] = session(what, distro, lines);
+    assert.ok(first.kind === 'info' && first.still, `${what}: ${lines[0]} gave ${first.verdict}`);
+    assert.equal(second.verdict, 'fix', `${what}: ${lines[1]}`);
+  }
+});
+
+test('other valid routes fix a fault too', () => {
+  for (const [what, distro, cmd] of [
+    ['K3/zombie', 'deb', 'kill 1840'], ['K3/nice', 'deb', 'renice 15 1877'], ['K3/nice', 'deb', 'renice -n 19 -p 1877'],
+    ['K4/open-deleted', 'deb', 'kill -HUP 1840'], ['K4/inodes', 'deb', 'find /var/spool/app-worker/sessions -type f | xargs rm'],
+    ['K4/inodes', 'deb', 'find /var/spool/app-worker/sessions -type f -exec rm {} +'], ['K4/big-log', 'deb', ': > /var/log/app-worker/debug.log'],
+    ['K5/two-groups', 'deb', 'usermod -G backup,sudo,webops opsbot'], ['K6/timezone', 'suse', 'ln -sf /usr/share/zoneinfo/UTC /etc/localtime'],
+    ['K8/shadow', 'deb', 'chmod 640 /etc/shadow'], ['K8/shadow', 'rhel', 'chmod 0 /etc/shadow'], ['K8/suid', 'deb', 'find /usr/local -perm -4000 -exec chmod u-s {} +'],
+  ]) assert.equal(run(what, distro, cmd).verdict, 'fix', `${what}: ${cmd}`);
+});
+
+test('commands that do not reach the cause leave the fault open', () => {
+  for (const [what, distro, cmd] of [
+    ['K2/lost-file', 'deb', 'systemctl restart app-worker'], ['K2/lost-file', 'rhel', 'dnf install app-worker'], ['K2/not-installed', 'rhel', 'dnf reinstall app-worker'],
+    ['K3/zombie', 'deb', 'kill -9 1853'], ['K3/zombie', 'deb', 'kill 1842'], ['K4/inodes', 'deb', 'rm /var/spool/app-worker/sessions/*'],
+    ['K4/inodes', 'deb', 'truncate -s 0 /var/log/app-worker/access.log'], ['K4/big-log', 'deb', 'rm /var/log/app-worker/debug.log'],
+    ['K6/slow', 'deb', 'date -s "2025-12-16 00:12"'], ['K6/timezone', 'deb', 'timedatectl set-ntp true'], ['K6/fast', 'rhel', 'timedatectl set-ntp true'], ['K7/gateway', 'deb', 'ip route add default via 10.20.4.1'],
+    ['K7/link-down', 'deb', 'ip route add default via 10.20.4.1'], ['K8/listener', 'deb', 'systemctl disable telnet.socket'],
+  ]) assert.ok(['info', 'error', 'diag'].includes(run(what, distro, cmd).verdict), `${what}: ${cmd}`);
+});
+
+test('diagnostics show the cause, and the change after a repair step', () => {
+  assert.match(run('K3/zombie', 'deb', 'ps -ef').out, /1840 \[app-worker\] <defunct>/);
+  assert.match(run('K4/inodes', 'deb', 'df -i').out, /100%/);
+  assert.doesNotMatch(run('K4/inodes', 'deb', 'df -h').out, /100%/);
+  assert.match(run('K5/locked', 'deb', 'passwd -S opsbot').out, /^opsbot L/);
+  assert.match(run('K6/fast', 'deb', 'curl https://vault-04:8443/').out, /expired/);
+  assert.match(run('K8/listener', 'deb', 'ss -tulnp').out, /0\.0\.0\.0:23 /);
+  const [, , after] = session('K4/big-log', 'deb', ['df -h', 'rm /var/log/app-worker/debug.log', 'lsof +L1']);
+  assert.match(after.out, /debug\.log \(deleted\)/);
+});
+
+test('looking around never prints the fix', () => {
+  const look = ['systemctl status', 'journalctl', 'ps aux', 'ps -ef', 'df -h', 'df -i', 'lsof +L1', 'id opsbot', 'timedatectl', 'ip route', 'ip addr', 'ss -tulnp', 'find / -perm -4000', 'ls -l /etc/shadow', 'help'];
+  for (const { what } of everyIncident) {
+    const state = stateFor(what, 'deb');
+    const answer = META.fixCommand(state.blades[0]);
+    for (const cmd of look) assert.ok(!runOn(state, cmd).out.includes(answer), `${what}: ${cmd}`);
+  }
+});
+
+test('hints lead up to the command without giving it away', () => {
+  for (const { what } of everyIncident) {
+    for (const distro of META.DISTROS) {
+      const lesson = HOST.lessonOf(stateFor(what, distro.id).blades[0]);
+      assert.equal(lesson.hints.length, 3, what);
+      for (const h of lesson.hints) assert.ok(!h.includes(lesson.answer) && !/undefined/.test(h), `${what}: ${h}`);
+      assert.match(lesson.hints[2], /__/, `${what} has blanks`);
+      assert.equal(run(what, distro.id, lesson.answer).verdict, 'fix', what);
+      assert.ok(lesson.title && lesson.why && lesson.harm);
+    }
+  }
+});
+
+test('the same fault needs a different command from shift to shift', () => {
+  for (const rule of Object.keys(META.INCIDENTS)) {
+    const cmds = new Set();
+    for (let seed = 1; seed <= 40; seed++) {
+      const state = stateFor(`${rule}/${META.INCIDENTS[rule][seed % META.INCIDENTS[rule].length].id}`, 'deb', META.rollNames(seed, seed % 4, 1));
+      cmds.add(META.fixCommand(state.blades[0]));
+    }
+    assert.ok(cmds.size >= 3, `${rule}: ${cmds.size} commands`);
   }
 });

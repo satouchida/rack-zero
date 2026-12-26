@@ -121,6 +121,14 @@ p, li {
   white-space: nowrap;
 }
 
+.hotspot.is-compact {
+  gap: 4px;
+  padding: 4px;
+  font-size: 14px;
+}
+
+.hotspot.is-compact svg { display: none; }
+
 .hotspot svg { flex: 0 0 auto; }
 
 #hud {
@@ -172,7 +180,7 @@ p, li {
   gap: 6px;
 }
 
-.badge, .term-pill {
+.badge {
   display: inline-flex;
   align-items: center;
   padding: 2px 8px;
@@ -228,18 +236,49 @@ button[aria-pressed="true"] {
   border-color: #e0f2fe;
 }
 
-#terminal-dock {
+#console {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 158px;
+  inset: auto 0 0;
   z-index: 45;
   display: flex;
   flex-direction: column;
-  background: rgba(11, 18, 32, 0.92);
+  gap: 6px;
+  padding: 6px max(12px, env(safe-area-inset-right, 0px)) max(6px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+  background: #0b1220;
   border-top: 2px solid var(--accent);
-  padding: 5px max(12px, env(safe-area-inset-right, 0px)) max(5px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+}
+
+#ticket-bar, #ticket-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#ticket-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 10px;
+  border-left: 4px solid #22c55e;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+#ticket-text.is-open {
+  border-color: #f59e0b;
+}
+
+#btn-hint, #toggle-hints, #ticket-actions .hotspot {
+  position: static;
+  flex: none;
+  white-space: nowrap;
+}
+
+#terminal-dock {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   gap: 4px;
 }
 
@@ -273,7 +312,8 @@ button[aria-pressed="true"] {
 }
 
 #terminal-output {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   background: rgba(5, 9, 17, 0.9);
@@ -343,11 +383,9 @@ button[aria-pressed="true"] {
 
 #result-banner {
   position: fixed;
-  top: 90px;
   left: 50%;
   transform: translateX(-50%);
-  width: min(720px, 94vw);
-  max-height: calc(100dvh - 260px);
+  width: min(860px, 94vw);
   overflow-y: auto;
   z-index: 60;
   background: rgba(15, 23, 42, 0.94);
@@ -388,6 +426,15 @@ button[aria-pressed="true"] {
   line-height: 1.25;
 }
 
+#debrief-list li { margin-bottom: 6px; }
+#debrief-list li.is-fixed strong { color: #86efac; }
+#debrief-list li.is-open strong { color: #fca5a5; }
+
+#debrief-list code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: #7dd3fc;
+}
+
 .result-actions, .toggles, .menu-actions, .ready-actions {
   display: flex;
   flex-wrap: wrap;
@@ -402,12 +449,9 @@ button[aria-pressed="true"] {
 }
 
 #tutorial-coach {
-  position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: 164px;
-  width: min(920px, calc(100vw - 16px));
-  z-index: 50;
+  flex: none;
+  max-height: 45%;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -416,7 +460,6 @@ button[aria-pressed="true"] {
   border: 2px solid var(--accent);
   border-radius: 10px;
   color: #f8fafc;
-  box-shadow: 0 8px 24px rgba(2, 6, 23, 0.55);
 }
 
 #tutorial-coach.is-done {
@@ -481,14 +524,9 @@ button[aria-pressed="true"] {
 }
 
 #learn-panel {
-  position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: 164px;
-  width: min(1220px, calc(100vw - 16px));
-  max-height: 184px;
+  flex: none;
+  max-height: 45%;
   overflow-y: auto;
-  z-index: 52;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -497,7 +535,6 @@ button[aria-pressed="true"] {
   border: 2px solid #4ade80;
   border-radius: 10px;
   color: #f8fafc;
-  box-shadow: 0 8px 24px rgba(2, 6, 23, 0.55);
 }
 
 .learn-head {
@@ -533,7 +570,11 @@ button[aria-pressed="true"] {
   gap: 4px;
 }
 
-#learn-concept, .learn-pitfall, #learn-explain {
+#learn-concept {
+  white-space: pre-line;
+}
+
+#learn-concept, #learn-explain {
   margin: 0;
   font-size: 15px;
   line-height: 1.28;
@@ -557,23 +598,6 @@ button[aria-pressed="true"] {
 .learn-note {
   font-size: 15px;
   color: #cbd5e1;
-}
-
-.learn-fix-chip {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  border-color: #38bdf8;
-  background: #0c4a6e;
-  color: #e0f2fe;
-}
-
-.learn-fix-chip:hover, .learn-fix-chip:focus-visible {
-  background: #0369a1;
-  border-color: #7dd3fc;
-}
-
-.learn-pitfall {
-  color: #fde047;
-  font-size: 15px;
 }
 
 #learn-explain {
@@ -822,24 +846,15 @@ dialog[open]::backdrop {
 }
 
 @media (min-width: 1400px) {
-  html, body, #subtitle, #goal, .badge, .term-pill, .hotspot, button,
+  html, body, #subtitle, #goal, .badge, .hotspot, button,
   #terminal-status, #terminal-output, .term-line, #terminal-input, #terminal-prompt,
   #result-banner, #debrief-list, [data-ga-run-ready], #menu, #tutorial-guide,
   #session-seed-note, #loss-cause, #tut-body, #tut-feedback, .guide-note,
-  #learn-concept, .learn-pitfall, #learn-explain, .learn-note, .learn-distro-ref {
+  #ticket-text, #learn-concept, #learn-explain, .learn-note, .learn-distro-ref {
     font-size: 18px;
   }
   .hud-brand h1, #result-banner h2, #tutorial-guide h2 {
     font-size: 22px;
-  }
-  #terminal-dock {
-    height: 188px;
-  }
-  #tutorial-coach, #learn-panel {
-    bottom: 194px;
-  }
-  #learn-panel {
-    max-height: 280px;
   }
 }
 
@@ -869,16 +884,20 @@ dialog[open]::backdrop {
   #hud button {
     padding: 3px 6px;
   }
-  #terminal-dock {
-    /* The rack's status strip ends at 74% of the height, so the dock gets the last quarter. */
-    height: min(calc(25dvh - 4px), 240px);
+  #console {
     padding: 4px max(6px, env(safe-area-inset-right, 0px)) max(4px, env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px));
-    gap: 3px;
+    gap: 4px;
+  }
+  #ticket-bar {
+    flex-wrap: wrap;
+    gap: 4px 6px;
+  }
+  #ticket-text {
+    flex-basis: 100%;
+    padding: 2px 8px;
   }
   #tutorial-coach, #learn-panel {
-    bottom: min(calc(25dvh + 2px), 246px);
-    max-height: 38dvh;
-    overflow-y: auto;
+    max-height: 38%;
     padding: 6px 8px;
   }
   .learn-actions-row {
@@ -895,7 +914,7 @@ dialog[open]::backdrop {
   #terminal-form button {
     padding: 4px 7px;
   }
-  .term-pill, .term-tools {
+  #toggle-hints {
     display: none;
   }
   #terminal-header {
@@ -938,9 +957,6 @@ dialog[open]::backdrop {
   #subtitle {
     display: none;
   }
-  #terminal-dock {
-    padding: 3px max(6px, env(safe-area-inset-right, 0px)) max(3px, env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px));
-  }
 }
 
 @media (max-width: 360px) {
@@ -963,7 +979,7 @@ dialog[open]::backdrop {
 
 @media (forced-colors: active) {
   #hud,
-  #terminal-dock,
+  #console,
   #terminal-output,
   #terminal-input,
   #learn-panel,
@@ -972,8 +988,7 @@ dialog[open]::backdrop {
   [data-ga-run-ready],
   #menu,
   #tutorial-guide,
-  .badge,
-  .term-pill {
+  .badge {
     border: 2px solid CanvasText;
   }
   button,
