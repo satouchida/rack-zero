@@ -299,7 +299,7 @@
     const motion = !reducedMotion.matches;
     const playClipBottom = box.bottom + 4;
 
-    g.fillStyle = '#070d18';
+    g.fillStyle = '#000000';
     g.fillRect(0, 0, W, H);
 
     // Rack strip: fans, packets, alerts and reaction flashes stay above the console.
@@ -322,7 +322,7 @@
       g.fillRect(0, 0, W, playClipBottom);
     }
 
-    g.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+    g.strokeStyle = 'rgba(51, 201, 255, 0.08)';
     g.lineWidth = 1;
     for (let gx = 0; gx < W; gx += 48) {
       g.beginPath(); g.moveTo(gx, box.top); g.lineTo(gx, playClipBottom); g.stroke();
@@ -338,7 +338,7 @@
       const bx = b.x + b.w / 2;
       const by = b.y + b.h / 2;
       const faulted = Boolean(S.blades[i].fault || S.blades[j].fault);
-      g.strokeStyle = st === 'lost' ? '#ef4444' : faulted ? '#f59e0b' : '#22c55e';
+      g.strokeStyle = st === 'lost' ? '#ff5252' : faulted ? '#ffa81a' : '#2eff8b';
       g.lineWidth = 3;
       g.beginPath();
       g.moveTo(ax, ay);
@@ -348,7 +348,7 @@
       const t = motion ? ((now / (faulted ? 900 : 1400) + idx * 0.27) % 1) : 0.5;
       const px = ax + (bx - ax) * t;
       const py = ay + (by - ay) * t;
-      g.fillStyle = st === 'lost' ? '#fecaca' : faulted ? '#fde047' : '#86efac';
+      g.fillStyle = st === 'lost' ? '#ffc9c9' : faulted ? '#ffe62e' : '#5cffa5';
       g.beginPath();
       g.arc(px, py, 4.5, 0, Math.PI * 2);
       g.fill();
@@ -360,36 +360,36 @@
       const selected = idx === S.selectedBlade;
       const faulted = Boolean(blade.fault);
 
-      g.fillStyle = selected ? '#162c54' : '#0f172a';
-      g.strokeStyle = st === 'lost' ? '#ef4444' : selected ? '#7dd3fc' : faulted ? '#f59e0b' : '#334155';
+      g.fillStyle = selected ? '#0b3575' : '#0a1222';
+      g.strokeStyle = st === 'lost' ? '#ff5252' : selected ? '#66e0ff' : faulted ? '#ffa81a' : '#8499bb';
       g.lineWidth = selected ? 4 : 2;
       g.fillRect(r.x, r.y, r.w, r.h);
       g.strokeRect(r.x, r.y, r.w, r.h);
 
       if (selected) {
-        g.fillStyle = '#38bdf8';
+        g.fillStyle = '#33c9ff';
         g.fillRect(r.x + 2, r.y + 2, r.w - 4, 4);
       }
 
-      const pulse = motion ? 0.55 + 0.45 * Math.sin(now / (faulted ? 180 : 620) + idx) : 0.9;
+      const pulse = motion ? 0.8 + 0.2 * Math.sin(now / (faulted ? 180 : 620) + idx) : 0.9;
       g.fillStyle = st === 'lost'
-        ? `rgba(239, 68, 68, ${pulse})`
+        ? `rgba(255, 82, 82, ${pulse})`
         : faulted
-          ? `rgba(245, 158, 11, ${pulse})`
-          : `rgba(74, 222, 128, ${pulse})`;
+          ? `rgba(255, 168, 26, ${pulse})`
+          : `rgba(46, 255, 139, ${pulse})`;
       g.fillRect(r.x + 8, r.y + 8, r.w - 16, 4);
 
       // Text on the left, fan and activity bars in the middle, and room for the SSH button on the right.
       const textX = r.x + 10;
-      g.fillStyle = '#f8fafc';
-      g.font = `700 ${phone ? 13 : 16}px ui-monospace, monospace`;
+      g.fillStyle = '#ffffff';
+      g.font = `700 ${phone ? 15 : 17}px ui-monospace, monospace`;
       g.fillText(blade.label, textX, r.y + (phone ? 27 : 32));
-      g.font = `600 ${phone ? 12 : 14}px ui-monospace, monospace`;
+      g.font = `600 ${phone ? 14 : 15}px ui-monospace, monospace`;
       if (!phone) {
-        g.fillStyle = blade.osProbed ? '#7dd3fc' : '#94a3b8';
+        g.fillStyle = blade.osProbed ? '#66e0ff' : '#bccade';
         g.fillText(blade.osProbed ? blade.distroShort : 'OS UNKNOWN', textX, r.y + 52);
       }
-      g.fillStyle = faulted ? '#fde047' : '#86efac';
+      g.fillStyle = faulted ? '#ffe62e' : '#5cffa5';
       g.fillText(faulted ? (blade.diagProbed ? `TICKET ${blade.fault}` : 'TICKET') : 'OK', textX, r.y + (phone ? 43 : 72));
 
       const midX = textX + (phone ? 78 : 124);
@@ -398,7 +398,7 @@
         const fanCx = midX + barAreaW / 2;
         const fanCy = r.y + 30;
         const fanR = 9;
-        g.strokeStyle = faulted ? '#fbbf24' : '#38bdf8';
+        g.strokeStyle = faulted ? '#ffc21a' : '#33c9ff';
         g.lineWidth = 2;
         g.beginPath();
         g.arc(fanCx, fanCy, fanR, 0, Math.PI * 2);
@@ -422,11 +422,11 @@
           const barH = Math.max(3, Math.round(barMaxH * wave));
           const barX = midX + bi * barStep;
           const barW = Math.max(3, barStep - 3);
-          g.fillStyle = '#09101d';
+          g.fillStyle = '#000000';
           g.fillRect(barX, barBaseY - barMaxH, barW, barMaxH);
           g.fillStyle = wave > 0.52
-            ? (st === 'lost' ? '#f87171' : faulted ? '#fde047' : '#38bdf8')
-            : '#132038';
+            ? (st === 'lost' ? '#ff6b6b' : faulted ? '#ffe62e' : '#33c9ff')
+            : '#10203f';
           g.fillRect(barX, barBaseY - barH, barW, barH);
         }
       }
@@ -437,11 +437,11 @@
         const age = motion ? elapsed / 900 : 0;
         if (age < 1) {
           g.save();
-          g.strokeStyle = reactionFlash.ok ? '#4ade80' : '#f87171';
+          g.strokeStyle = reactionFlash.ok ? '#2eff8b' : '#ff6b6b';
           g.lineWidth = 5;
           const pad = 4 + 14 * age;
           g.strokeRect(r.x - pad, r.y - pad, r.w + pad * 2, r.h + pad * 2);
-          g.fillStyle = reactionFlash.ok ? 'rgba(74, 222, 128, 0.25)' : 'rgba(248, 113, 113, 0.25)';
+          g.fillStyle = reactionFlash.ok ? 'rgba(46, 255, 139, 0.12)' : 'rgba(255, 107, 107, 0.12)';
           g.fillRect(r.x + 4, r.y + 4, r.w - 8, r.h - 8);
           g.restore();
         }

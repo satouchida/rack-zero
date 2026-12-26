@@ -4,7 +4,7 @@
     <string name="saved">Progress saved</string>
     <string name="not_saved">Progress was not saved. Please try again.</string>
     <string name="old_web_view">The game needs a newer web view. Update Android System WebView in the Play Store, then open the game again.</string>
-    <color name="background">#070D18</color>
+    <color name="background">#000000</color>
     <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
         <item name="android:statusBarColor">@color/background</item>
