@@ -393,3 +393,54 @@ test('accounts, sudo and cron follow each distro', () => {
     assert.match(out(`systemctl status ${want.cron}`), /active/, distro);
   }
 });
+
+// Each row was compared with the real tool, or with the text inside its program. See design/distro-facts.md.
+test('messages and exit codes match the real tools', () => {
+  for (const [what, distro, cmd, exit, text] of [
+    [null, 'ubuntu-24.04', 'systemctl enable nope', 1, /^Failed to enable unit: Unit file nope\.service does not exist\.$/],
+    [null, 'ubuntu-24.04', 'systemctl stop nope', 5, /^Failed to stop nope\.service: Unit nope\.service not loaded\.$/],
+    [null, 'ubuntu-24.04', 'systemctl is-enabled nope', 4, /^not-found$/],
+    [null, 'rocky-9', 'systemctl is-enabled nope', 1, /^Failed to get unit file state for nope\.service/],
+    [null, 'ubuntu-24.04', 'systemctl is-failed nope', 4, /^inactive$/],
+    ['K1/socket', 'ubuntu-24.04', 'systemctl disable legacy-sync.socket', 0, /^Removed "\/etc\/systemd\/system\/sockets\.target\.wants\/legacy-sync\.socket"\.$/],
+    ['K1/timer', 'fedora-41', 'systemctl disable legacy-sync.timer', 0, /^Removed '\/etc\/systemd\/system\/timers\.target\.wants\/legacy-sync\.timer'\.$/],
+    ['K1/socket', 'ubuntu-24.04', 'systemctl stop legacy-sync', 0, /^Stopping 'legacy-sync\.service', but its triggering units are still active:/],
+    ['K1/socket', 'debian-12', 'systemctl stop legacy-sync', 0, /^Warning: Stopping legacy-sync\.service, but it can still be activated by:/],
+    ['K6/fast', 'ubuntu-24.04', 'systemctl status systemd-timesyncd', 3, /Loaded: masked \(Reason: Unit systemd-timesyncd\.service is masked\.\)/],
+    ['K6/fast', 'ubuntu-24.04', 'timedatectl', 0, /NTP service: n\/a/],
+    ['K6/fast', 'ubuntu-24.04', 'timedatectl set-ntp true', 1, /^Failed to set ntp: NTP not supported$/],
+    ['K6/timezone', 'ubuntu-24.04', 'timedatectl set-time 00:00', 1, /^Failed to set time: Automatic time synchronization is enabled$/],
+    [null, 'ubuntu-24.04', 'timedatectl set-ntp maybe', 1, /^Failed to parse NTP setting 'maybe': Invalid argument$/],
+    ['K2/corrupt', 'rocky-9', 'rpm -V app-worker', 1, /^S\.5\.\.\.\.T\. {4}\/usr\/sbin\/app-worker$/],
+    ['K2/corrupt', 'ubuntu-24.04', 'dpkg -V app-worker', 1, /^\?\?5\?{6} {3}\/usr\/sbin\/app-worker$/],
+    [null, 'ubuntu-24.04', 'apt frobnicate', 100, /^E: Invalid operation frobnicate$/],
+    [null, 'rocky-9', 'rpm -q', 1, /^rpm: no arguments given for query$/],
+    [null, 'ubuntu-24.04', 'gpasswd -a zork sudo', 3, /user 'zork' does not exist/],
+    [null, 'ubuntu-24.04', 'gpasswd -a opsbot zork', 3, /^gpasswd: group 'zork' does not exist in \/etc\/group$/],
+    ['K5/locked', 'rocky-9', 'passwd -u opsbot', 0, /^Unlocking password for user opsbot\.\npasswd: Success$/],
+    ['K5/group', 'ubuntu-24.04', 'sudo -l -U opsbot', 0, /not allowed to run sudo/],
+    ['K7/gateway', 'ubuntu-24.04', 'ip route foo', 255, /is unknown/],
+    ['K7/gateway', 'ubuntu-24.04', 'ip route replace default via foo', 1, /^Error: any valid address is expected rather than "foo"\.$/],
+    ['K3', 'ubuntu-24.04', 'renice abc -p 1842', 1, /^renice: invalid priority 'abc'$/],
+    [null, 'ubuntu-24.04', 'ls -l /etc/ssh/sshd_config', 0, /^-rw-r--r--/],
+    [null, 'rocky-9', 'ls -l /etc/ssh/sshd_config', 0, /^-rw-------/],
+    [null, 'rocky-9', 'ls -l /usr/bin/sudo', 0, /^---s--x--x/],
+    [null, 'ubuntu-24.04', 'ufw status', 0, /^Status: active\n\nTo {25}Action {6}From$/m],
+    [null, 'rocky-9', 'firewall-cmd --state', 0, /^running$/],
+  ]) {
+    const r = run(what, distro, cmd);
+    assert.equal(r.exitCode, exit, `${distro}: ${cmd}: ${r.out}`);
+    assert.match(r.out, text, `${distro}: ${cmd}`);
+  }
+});
+
+test('apt reinstall installs a missing package, and dnf reinstall refuses', () => {
+  assert.equal(run('K2/not-installed', 'deb', 'apt reinstall app-worker').verdict, 'fix');
+  assert.equal(run('K2/not-installed', 'rhel', 'dnf reinstall app-worker').exitCode, 1);
+});
+
+test('the network address costs points as a gateway, but the kernel gives no error', () => {
+  const r = run('K7/gateway', 'deb', 'ip route replace default via 10.20.4.0');
+  assert.equal(r.verdict, 'penalty');
+  assert.doesNotMatch(r.text, /Nexthop/);
+});

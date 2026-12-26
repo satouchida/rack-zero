@@ -62,7 +62,7 @@
       return `NAME="Rocky Linux"\nVERSION="9.4 (Blue Onyx)"\nID="rocky"\nID_LIKE="rhel centos fedora"`;
     }
     if (b.distroId === 'fedora-41') {
-      return `NAME="Fedora Linux"\nVERSION="41 (Server Edition)"\nID=fedora`;
+      return `NAME="Fedora Linux"\nVERSION="41"\nID=fedora`;
     }
     return `NAME="openSUSE Leap"\nVERSION="15.6"\nID="opensuse-leap"\nID_LIKE="suse opensuse"`;
   }
@@ -494,7 +494,7 @@
     const name = value('-name');
     const size = value('-size')?.match(/^([+-]?)(\d+)([ckMG]?)$/);
     const perm = value('-perm');
-    if (args.includes('-size') && !size) return fail(`find: Invalid argument \`${value('-size')}' to -size`);
+    if (args.includes('-size') && !size) return fail(`find: invalid -size type \`${value('-size')}'`);
     let bits = null;
     if (perm !== undefined) {
       const spec = perm.replace(/^[-/]/, '');
@@ -590,6 +590,14 @@
 
   const SYSTEMCTL_READ = ['status', 'list-units', 'list-unit-files', 'cat', 'show', 'is-active', 'is-enabled', 'is-failed', 'list-dependencies', 'list-sockets', 'list-timers'];
   const SYSTEMCTL_WRITE = ['mask', 'unmask', 'enable', 'disable', 'start', 'stop', 'restart', 'try-restart', 'reload', 'kill'];
+  // Rocky 9 and Debian 12 ship systemd 252, Ubuntu 24.04 has 255 and Fedora 41 has 256. Their wording differs a little.
+  const linkMade = (b, link, target) => (b.distroId === 'fedora-41' ? `Created symlink '${link}' → '${target}'.` : `Created symlink ${link} → ${target}.`);
+  const linkGone = (b, link) => (b.distroId === 'fedora-41' ? `Removed '${link}'.` : `Removed "${link}".`);
+  const wantsDir = (name) => `/etc/systemd/system/${name.endsWith('.socket') ? 'sockets' : name.endsWith('.timer') ? 'timers' : 'multi-user'}.target.wants`;
+  const stillTriggered = (b, name, trigger) => (['ubuntu-24.04', 'fedora-41'].includes(b.distroId)
+    ? `Stopping '${name}', but its triggering units are still active:\n${trigger}`
+    : `Warning: Stopping ${name}, but it can still be activated by:\n  ${trigger}`);
+
   const enabledWord = (u) => (u.masked ? 'masked' : u.enabled ? 'enabled' : 'disabled');
 
   function unitName(x, raw) {
@@ -603,8 +611,8 @@
     const mark = u.active === 'failed' ? '×' : u.active === 'active' ? '●' : '○';
     const state = u.active === 'failed' ? 'failed (Result: exit-code)' : u.active === 'active' ? `active (${name.endsWith('.service') ? 'running' : name.endsWith('.timer') ? 'waiting' : 'listening'})` : 'inactive (dead)';
     const t = u.trigger && x.h.units[u.trigger];
-    return [`${mark} ${name} - ${u.desc}`,
-      `     Loaded: ${u.masked ? 'masked (Reason: Unit is masked.)' : `loaded (/usr/lib/systemd/system/${name}; ${enabledWord(u)})`}`,
+    return [u.masked ? `${mark} ${name}` : `${mark} ${name} - ${u.desc}`,
+      `     Loaded: ${u.masked ? `masked (Reason: Unit ${name} is masked.)` : `loaded (/usr/lib/systemd/system/${name}; ${enabledWord(u)})`}`,
       `     Active: ${state}`,
       ...(t ? [`TriggeredBy: ${t.active === 'active' ? '●' : '○'} ${u.trigger}`] : []),
       ...(u.triggers ? [`   Triggers: ● ${u.triggers}`] : []),
@@ -621,7 +629,9 @@
 
     if (SYSTEMCTL_READ.includes(verb)) {
       const unknown = names.find((u) => !has(h.units, u));
-      if (unknown) return verb === 'is-active' ? { ...diag('inactive'), exitCode: 4 } : fail(verb === 'is-enabled' ? `Failed to get unit file state for ${unknown}: No such file or directory` : `Unit ${unknown} could not be found.`, 4);
+      if (unknown && (verb === 'is-active' || verb === 'is-failed')) return { ...diag('inactive'), exitCode: 4 };
+      if (unknown && verb === 'is-enabled' && ['ubuntu-24.04', 'fedora-41'].includes(b.distroId)) return { ...diag('not-found'), exitCode: 4 };
+      if (unknown) return fail(verb === 'is-enabled' ? `Failed to get unit file state for ${unknown}: No such file or directory` : `Unit ${unknown} could not be found.`, verb === 'is-enabled' ? 1 : 4);
       if (verb === 'is-active' || verb === 'is-enabled' || verb === 'is-failed') {
         if (!names.length) return fail('Too few arguments.');
         const words = names.map((u) => (verb === 'is-enabled' ? enabledWord(h.units[u]) : h.units[u].active));
@@ -646,7 +656,9 @@
     }
     if (!names.length) return fail('Too few arguments.');
     const unknown = names.find((u) => !has(h.units, u));
-    if (unknown) return fail(`Failed to ${verb} ${unknown}: Unit ${unknown} not found.`, 5);
+    if (unknown && verb === 'mask') return fail(`Unit ${unknown} does not exist, proceeding anyway.\n[LAB] The real command makes the link all the same. Check the name: no such unit is on this host.`);
+    if (unknown && ['enable', 'disable', 'unmask'].includes(verb)) return fail(`Failed to ${verb} unit: Unit file ${unknown} does not exist.`);
+    if (unknown) return fail(`Failed to ${verb} ${unknown}: Unit ${unknown} not ${verb === 'stop' || verb === 'kill' ? 'loaded' : 'found'}.`, 5);
 
     const own = `${n.pkg}.service`;
     const listener = META.LISTENERS[n.listener].unit;
@@ -673,15 +685,16 @@
         if (name === HOST.timeUnit(b)) h.drift = 0;
         return done();
       };
-      const links = (made) => (made ? `Created symlink /etc/systemd/system/multi-user.target.wants/${name} → /usr/lib/systemd/system/${name}.` : `Removed /etc/systemd/system/multi-user.target.wants/${name}.`);
+      const wants = `${wantsDir(name)}/${name}`;
+      const links = (made) => (made ? linkMade(b, wants, `/usr/lib/systemd/system/${name}`) : linkGone(b, wants));
       switch (verb) {
         case 'mask':
           u.masked = true;
           if (opts.now) u.active = 'inactive';
-          return done(`Created symlink /etc/systemd/system/${name} → /dev/null.`);
+          return done(linkMade(b, `/etc/systemd/system/${name}`, '/dev/null'));
         case 'unmask':
           u.masked = false;
-          return done(`Removed /etc/systemd/system/${name}.`);
+          return done(linkGone(b, `/etc/systemd/system/${name}`));
         case 'enable': {
           if (u.masked) return fail(`Failed to enable unit: Unit file /etc/systemd/system/${name} is masked.`);
           const out = u.enabled ? '' : links(true);
@@ -697,7 +710,7 @@
           return done(out);
         }
         case 'stop': case 'kill':
-          if (u.trigger && u.active !== 'active') return done(h.units[u.trigger].active === 'active' ? `Stopping '${name}', but its triggering units are still active:\n${u.trigger}` : '');
+          if (u.trigger && u.active !== 'active') return done(h.units[u.trigger].active === 'active' ? stillTriggered(b, name, u.trigger) : '');
           u.active = 'inactive';
           return done();
         case 'reload':
@@ -745,7 +758,8 @@
     const isOurs = (p) => p === n.pkg;
     const broken = h.pkg.file !== 'ok';
     const version = `2.4.1-1${b.distroFamily === 'deb' ? '' : '.x86_64'}`;
-    const notInstalled = (p) => (name === 'dpkg' ? `dpkg-query: no packages found matching ${p}` : name === 'rpm' ? `package ${p} is not installed` : `${name}: package ${p} is not installed`);
+    const dpkgCheck = opts.V || opts.verify;
+    const notInstalled = (p) => (name === 'dpkg' ? (dpkgCheck ? `dpkg: package '${p}' is not installed` : `dpkg-query: no packages found matching ${p}`) : name === 'rpm' ? `package ${p} is not installed` : family === 'suse' ? `No provider of '${p}' found.` : family === 'rhel' ? `No match for argument: ${p}\nError: No packages marked for removal.` : `E: Unable to locate package ${p}`);
 
     if (low) {
       const target = rest[0];
@@ -756,14 +770,14 @@
       if (opts.V || opts.verify) {
         if (target && !(isOurs(target) && h.pkg.installed)) return fail(notInstalled(target));
         if (!h.pkg.installed || !broken) return plain();
-        const flags = h.pkg.file === 'missing' ? 'missing    ' : name === 'rpm' ? 'S.5....T.  ' : '??5??????  ';
+        const flags = h.pkg.file === 'missing' ? 'missing    ' : name === 'rpm' ? 'S.5....T.   ' : '??5??????  ';
         return { ...diag(`${flags} ${bin}`), exitCode: 1 };
       }
       const query = name === 'dpkg' ? ['S', 'l', 'L', 's', 'search', 'list', 'listfiles', 'status'] : ['q', 'query'];
       if (!query.some((q) => opts[q])) return notSimulated(`That ${name} operation`);
       if (name === 'rpm' && opts.a) return diag(['bash-5.1.8', 'openssh-server-8.7', ...(h.pkg.installed ? [`${n.pkg}-${version}`] : []), 'systemd-252'].join('\n'));
-      if (!target) return name === 'dpkg' && opts.l ? diag(`ii  bash  5.2  amd64${h.pkg.installed ? `\nii  ${n.pkg}  ${version}  amd64` : ''}\nii  systemd  252  amd64`) : fail(`${name}: no arguments given`);
-      if (!owner) return fail(target.startsWith('/') ? (name === 'dpkg' ? `dpkg-query: no path found matching pattern ${target}` : `file ${target} is not owned by any package`) : notInstalled(target));
+      if (!target) return name === 'dpkg' && opts.l ? diag(`ii  bash  5.2  amd64${h.pkg.installed ? `\nii  ${n.pkg}  ${version}  amd64` : ''}\nii  systemd  252  amd64`) : fail(name === 'dpkg' ? 'dpkg-query: error: this command needs an argument' : 'rpm: no arguments given for query');
+      if (!owner) return fail(target.startsWith('/') ? (name === 'dpkg' ? `dpkg-query: no path found matching pattern ${target}` : (has(h.files, target) ? `file ${target} is not owned by any package` : `error: file ${target}: No such file or directory`)) : notInstalled(target));
       if (opts.L || opts.listfiles || (name === 'rpm' && opts.l)) return diag(bin);
       if (opts.S || opts.search) return diag(`${n.pkg}: ${bin}`);
       if (opts.s || opts.status) return diag(`Package: ${n.pkg}\nStatus: install ok installed\nVersion: ${version}`);
@@ -779,18 +793,20 @@
     }
     if (['remove', 'purge', 'erase', 'rm'].includes(verb)) {
       if (pkgs.some(isOurs) && h.pkg.installed) return damage(x, `That uninstalls ${n.pkg}, which this host needs.`);
+      if (family === 'deb' && pkgs.some(isOurs)) return info(`Package '${n.pkg}' is not installed, so not removed`);
       return pkgs.length ? fail(notInstalled(pkgs[0])) : fail(`${name} ${verb}: no package named`);
     }
     if (['update', 'refresh', 'ref', 'makecache', 'check-update', 'clean', 'autoremove'].includes(verb) && !pkgs.length) return info(name === 'zypper' ? 'All repositories have been refreshed.' : 'Reading package lists... Done');
     if (['upgrade', 'update', 'full-upgrade', 'dist-upgrade', 'up', 'dup'].includes(verb)) return info('Nothing to do. All packages are up to date.');
-    if (!['install', 'in', 'reinstall'].includes(verb)) return fail(`${name}: unknown command '${verb}'`);
+    if (!['install', 'in', 'reinstall'].includes(verb)) return fail(family === 'deb' ? `E: Invalid operation ${verb}` : family === 'suse' ? `Unknown command '${verb}'` : `No such command: ${verb}. Please use /usr/bin/${name} --help`, family === 'deb' ? 100 : 1);
     if (!pkgs.length) return fail(`${name} ${verb}: no package named`);
     const other = pkgs.find((p) => !isOurs(p));
-    if (other) return fail(name === 'apt' || name === 'apt-get' ? `E: Unable to locate package ${other}` : `No match for argument: ${other}`, 100);
-    if (verb === 'reinstall' && !h.pkg.installed) return fail(name === 'apt' ? `E: ${n.pkg} is not installed, so it cannot be reinstalled.` : `Package ${n.pkg} available, but not installed.\nError: No packages marked for reinstall.`);
-    const forced = verb === 'reinstall' ? name !== 'apt-get' && name !== 'zypper' : name === 'zypper' ? opts.f || opts.force : opts.reinstall;
-    if (verb === 'reinstall' && !forced) return fail(name === 'zypper' ? "Unknown command 'reinstall'" : 'E: Invalid operation reinstall');
-    if (h.pkg.installed && !forced) return info(family === 'deb' ? `${n.pkg} is already the newest version (${version}).` : family === 'suse' ? `'${n.pkg}' is already installed. Nothing to do.` : `Package ${n.pkg}-${version} is already installed.\nNothing to do.`);
+    if (other) return fail(name === 'apt' || name === 'apt-get' ? `E: Unable to locate package ${other}` : family === 'suse' ? `'${other}' not found in package names. Trying capabilities.\nNo provider of '${other}' found.` : `No match for argument: ${other}\nError: Unable to find a match: ${other}`, family === 'deb' ? 100 : family === 'suse' ? 104 : 1);
+    // apt installs a missing package here. dnf refuses.
+    if (verb === 'reinstall' && !h.pkg.installed && family === 'rhel') return fail(`Package ${n.pkg} available, but not installed.\nError: No packages marked for reinstall.`);
+    const forced = verb === 'reinstall' ? name !== 'zypper' : name === 'zypper' ? opts.f || opts.force : opts.reinstall;
+    if (verb === 'reinstall' && !forced) return fail("Unknown command 'reinstall'");
+    if (h.pkg.installed && !forced) return info(family === 'deb' ? `${n.pkg} is already the newest version (${version}).` : family === 'suse' ? `'${n.pkg}' is already installed.\nNothing to do.` : `Package ${n.pkg}-${version} is already installed.\nNothing to do.`);
     const verbing = h.pkg.installed ? 'Reinstalling' : 'Installing';
     h.pkg = { installed: true, file: 'ok' };
     h.files[bin] = { mode: 0o755, size: 1843200, owner: 'root', group: 'root' };
@@ -892,7 +908,8 @@
     const words = rest.map((a) => a.trim());
     const value = opts.n ?? opts.priority ?? words.shift();
     const pids = [opts.p ?? opts.pid, ...words].filter((a) => a !== undefined);
-    if (value === undefined || !/^[-+]?\d+$/.test(value) || !pids.length) return fail('Usage: renice [-n] <priority> [-p] <pid>...');
+    if (value === undefined || !pids.length) return fail('renice: not enough arguments');
+    if (!/^[-+]?\d+$/.test(value)) return fail(`renice: invalid priority '${value}'`);
     return each(pids, (raw) => {
       const p = x.h.procs.find((q) => q.pid === Number(raw));
       if (!p) return fail(`renice: failed to get priority for ${raw} (process ID): No such process`);
@@ -1004,7 +1021,7 @@
         ? `${user} ${locked ? 'LK' : 'PS'} 2025-12-13 0 99999 7 -1 (${locked ? 'Password locked.' : 'Password set, SHA512 crypt.'})`
         : `${user} ${locked ? 'L' : 'P'} 2025-12-13 0 99999 7 -1`);
     }
-    if (opts.u || opts.unlock) return setLock(x, user, false, 'passwd: password changed.');
+    if (opts.u || opts.unlock) return setLock(x, user, false, x.b.distroId === 'rocky-9' ? `Unlocking password for user ${user}.\npasswd: Success` : 'passwd: password changed.');
     if (opts.l || opts.lock) return setLock(x, user, true);
     if (opts.d || opts.delete) return damage(x, `A blank password lets anyone log in as ${user}.`);
     return notSimulated('Typing a new password');
@@ -1037,12 +1054,16 @@
     const user = opts.a ?? opts.add ?? opts.d ?? opts.delete;
     const group = rest[0];
     if (user === undefined || rest.length !== 1) return fail('Usage: gpasswd [option] GROUP', 2);
-    if (!has(x.h.users, user)) return fail(`gpasswd: user '${user}' does not exist`, 1);
+    if (!has(x.h.users, user)) return fail(`gpasswd: user '${user}' does not exist`, 3);
+    if (!has(x.h.groups, group)) {
+      const wrong = wrongAdminGroup(x, 'gpasswd', user, [group]);
+      const text = `gpasswd: group '${group}' does not exist in /etc/group`;
+      return wrong?.bad ? { ...wrong, text } : fail(text, 3);
+    }
     if (opts.a ?? opts.add) {
       const r = setGroups(x, 'gpasswd', user, [group], true);
       return r.exitCode || r.bad ? r : { ...r, out: `Adding user ${user} to group ${group}` };
     }
-    if (!has(x.h.groups, group)) return fail(`gpasswd: group '${group}' does not exist in /etc/group`, 1);
     if (!x.h.groups[group].includes(user)) return fail(`gpasswd: user '${user}' is not a member of '${group}'`, 3);
     return damage(x, `That takes ${user} out of ${group}, which it still needs.`);
   }
@@ -1052,7 +1073,7 @@
     if (!has(h.users, user)) return fail(`sudo: unknown user ${user}`);
     return h.groups[b.adminGroup].includes(user) || user === 'root'
       ? diag(`User ${user} may run the following commands on ${b.id}:\n    (ALL : ALL) ALL`)
-      : { ...diag(`User ${user} is not allowed to run sudo on ${b.id}.`), exitCode: 1 };
+      : diag(`User ${user} is not allowed to run sudo on ${b.id}.`);
   }
 
   function idOf(x, args, name) {
@@ -1078,29 +1099,33 @@
     const { b, h } = x;
     const [verb, value] = operands(args);
     const u = h.units[HOST.timeUnit(b)];
+    // timedated skips a masked time service, so to it this host has no NTP at all.
+    const canNtp = !u.masked;
     if (!verb || verb === 'status') {
       const utc = stamp(now(h));
       const local = stamp(now(h) + ZONES[h.zone] * 3600000);
       const hours = ZONES[h.zone];
       const line = (label, t, zone) => `${label.padStart(25)}: ${t.wd} ${t.iso} ${t.time} ${zone}`;
       return diag([line('Local time', local, ZONE_ABBR[h.zone]), line('Universal time', utc, 'UTC'),
+        `                 RTC time: ${utc.wd} ${utc.iso} ${utc.time}`,
         `                Time zone: ${h.zone} (${ZONE_ABBR[h.zone]}, ${hours < 0 ? '-' : '+'}${String(Math.abs(hours)).padStart(2, '0')}00)`,
         `System clock synchronized: ${h.drift === 0 && u.active === 'active' ? 'yes' : 'no'}`,
-        `              NTP service: ${u.active === 'active' ? 'active' : 'inactive'}`].join('\n'));
+        `              NTP service: ${!canNtp ? 'n/a' : u.active === 'active' ? 'active' : 'inactive'}`,
+        '          RTC in local TZ: no'].join('\n'));
     }
     if (verb === 'set-ntp') {
       if (value === undefined) return fail('Too few arguments.');
       if (/^(true|yes|on|1|t|y)$/i.test(value)) {
-        if (u.masked) return fail(`Failed to set ntp: Unit ${HOST.timeUnit(b)} is masked.`);
+        if (!canNtp) return fail('Failed to set ntp: NTP not supported');
         if (u.active === 'active' && u.enabled) return plain();
         Object.assign(u, { active: 'active', enabled: true });
         h.drift = 0;
         return done();
       }
       if (/^(false|no|off|0|f|n)$/i.test(value)) return u.active === 'active' ? damage(x, 'Without NTP, the clock drifts until certificates and logs can no longer be trusted.') : plain();
-      return fail(`Failed to parse NTP setting: ${value}`);
+      return fail(`Failed to parse NTP setting '${value}': Invalid argument`);
     }
-    if (verb === 'set-time') return setClock(x);
+    if (verb === 'set-time') return value === undefined ? fail('Too few arguments.') : u.active === 'active' ? fail('Failed to set time: Automatic time synchronization is enabled') : setClock(x);
     if (verb === 'set-timezone') return value === undefined ? fail('Too few arguments.') : setZone(x, value);
     if (verb === 'list-timezones') return diag(Object.keys(ZONES).sort().join('\n'));
     if (['show', 'timesync-status', 'set-local-rtc'].includes(verb)) return notSimulated(`timedatectl ${verb}`);
@@ -1126,7 +1151,8 @@
     if (!rest.length) return fail('curl: no URL specified', 2);
     const tls = !rest[0].startsWith('http://');
     if (tls && (opts.k || opts.insecure)) return damage(x, 'curl -k accepts any certificate, so anyone on the network could pose as the server.');
-    if (!reaches(x, rest[0].replace(/^\w+:\/\//, '').split(/[/:]/)[0])) return { ...diag('curl: (7) Failed to connect: Network is unreachable'), exitCode: 7 };
+    const [host, port = tls ? 443 : 80] = rest[0].replace(/^\w+:\/\//, '').split('/')[0].split(':');
+    if (!reaches(x, host)) return { ...diag(`curl: (7) Failed to connect to ${host} port ${port} after 0 ms: Couldn't connect to server`), exitCode: 7 };
     if (tls && h.drift < -1) return { ...diag('curl: (60) SSL certificate problem: certificate is not yet valid'), exitCode: 60 };
     if (tls && h.drift > 1) return { ...diag('curl: (60) SSL certificate problem: certificate has expired'), exitCode: 60 };
     return diag('HTTP/1.1 200 OK');
@@ -1155,7 +1181,10 @@
     const { rest } = options(args, ['c', 'i', 'W', 'w', 's', 'I']);
     if (!rest.length) return fail('ping: usage error: Destination address required', 2);
     const target = rest[0];
-    if (!reaches(x, target)) return { ...diag(x.h.route && x.h.link ? `PING ${target}\n3 packets transmitted, 0 received, 100% packet loss` : 'ping: connect: Network is unreachable'), exitCode: 2 };
+    if (!reaches(x, target)) {
+      return x.h.route && x.h.link ? { ...diag(`PING ${target}\n3 packets transmitted, 0 received, 100% packet loss`), exitCode: 1 }
+        : { ...diag('ping: connect: Network is unreachable'), exitCode: 2 };
+    }
     return diag(`64 bytes from ${target}: icmp_seq=1 ttl=64 time=0.41 ms\n3 packets transmitted, 3 received, 0% packet loss`);
   }
 
@@ -1175,7 +1204,7 @@
       if (showing) return diag(`1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 state UNKNOWN\n2: ${n.nic}: ${flags}`);
       if (!abbreviates(verb, 'set')) return notSimulated(`ip link ${verb}`);
       const target = dev ?? more[0];
-      if (target !== n.nic) return target ? noDevice(target) : fail('Not enough information: "dev" argument is required.');
+      if (target !== n.nic) return target ? noDevice(target) : fail('Not enough information: "dev" argument is required.', 255);
       if (more.includes('down')) return damage(x, `Taking ${n.nic} down cuts this host off.`);
       if (!more.includes('up')) return notSimulated('That ip link option');
       h.link = true;
@@ -1205,18 +1234,19 @@
       return done();
     }
     if (abbreviates(verb, 'flush', 2)) return damage(x, 'That removes every route on this host.');
-    if (!['add', 'replace', 'change', 'chg', 'append'].includes(verb)) return fail(`Command "${verb}" is unknown, try "ip route help".`);
+    if (!['add', 'replace', 'change', 'chg', 'append'].includes(verb)) return fail(`Command "${verb}" is unknown, try "ip route help".`, 255);
     if (!dest) return fail('RTNETLINK answers: Invalid argument', 2);
     if (!via) return isDefault ? fail('RTNETLINK answers: No such device', 2) : notSimulated('A route without a gateway');
-    if (toNumber(via) === null) return fail(`Error: inet address is expected rather than "${via}".`);
+    if (toNumber(via) === null) return fail(`Error: any valid address is expected rather than "${via}".`);
     if (!h.link) return fail('Error: Nexthop has invalid gateway.', 2);
     if (!inSubnet(n, via)) {
-      const text = 'Error: Nexthop has invalid gateway.';
       const at = toNumber(via) - toNumber(n.net);
+      // The kernel takes the network address without a word, but no router answers there.
+      const text = at === 0 ? '' : 'Error: Nexthop has invalid gateway.';
       const reason = at === 0 || at === blockSize(n) - 1
         ? `${via} is the ${at ? 'broadcast' : 'network'} address of ${n.net}/${n.prefix}, not a host.`
         : `${via} is outside ${n.net}/${n.prefix}, so this host cannot reach it directly.`;
-      return x.b.fault === 'K7' ? damage(x, reason, text) : fail(text, 2);
+      return x.b.fault === 'K7' || !text ? damage(x, reason, text) : fail(text, 2);
     }
     if (!isDefault) return done();
     if (verb === 'add' && h.route) return fail('RTNETLINK answers: File exists', 2);
@@ -1241,7 +1271,14 @@
     if (name === 'ufw' ? b.distroFamily !== 'deb' : b.distroFamily === 'deb') return fail(`bash: ${name}: command not found`, 127);
     const line = args.join(' ');
     if (/^(disable|reset)|--panic-on|^stop/.test(line)) return damage(x, `${name} ${line} changes protection for every service on this host at once.`);
-    if (!line || /status|--state|--list|--get/.test(line)) return diag('Status: active\n22/tcp    ALLOW');
+    if (name === 'ufw' && /status/.test(line)) {
+      const row = (to, action, from) => `${to.padEnd(26)} ${action.padEnd(12)}${from}`;
+      return diag(['Status: active', '', row('To', 'Action', 'From'), row('--', '------', '----'), row('22/tcp', 'ALLOW', 'Anywhere')].join('\n'));
+    }
+    if (line === '--state') return diag('running');
+    if (/--get-default-zone/.test(line)) return diag('public');
+    if (/--list|--get/.test(line)) return diag(`public (active)\n  target: default\n  interfaces: ${x.n.nic}\n  services: ssh`);
+    if (!line) return fail(name === 'ufw' ? 'ERROR: not enough args' : 'No option specified.', name === 'ufw' ? 1 : 2);
     return notSimulated('Changing firewall rules');
   }
 
@@ -1358,9 +1395,9 @@
       if (x.b.distroFamily !== 'deb') return x.b.distroFamily === 'rhel' ? useradd(x, a, 'adduser') : fail('bash: adduser: command not found', 127);
       const words = operands(a);
       if (words.length !== 2) return useradd(x, words, 'adduser');
-      if (!has(x.h.users, words[0])) return fail(`adduser: The user \`${words[0]}' does not exist.`);
+      if (!has(x.h.users, words[0])) return fail(x.b.distroId === 'ubuntu-24.04' ? `fatal: The user \`${words[0]}' does not exist.` : `adduser: The user \`${words[0]}' does not exist.`, x.b.distroId === 'ubuntu-24.04' ? 12 : 1);
       const r = setGroups(x, 'adduser', words[0], [words[1]], true);
-      return r.exitCode || r.bad ? r : { ...r, out: `Adding user \`${words[0]}' to group \`${words[1]}' ...` };
+      return r.exitCode || r.bad ? r : { ...r, out: `${x.b.distroId === 'ubuntu-24.04' ? 'info: ' : ''}Adding user \`${words[0]}' to group \`${words[1]}' ...` };
     },
     id: (x, a) => idOf(x, a, 'id'),
     groups: (x, a) => idOf(x, a, 'groups'),
@@ -1384,7 +1421,7 @@
     curl,
     ping,
     ip,
-    dig: (x) => (x.h.link ? diag(`;; ANSWER SECTION:\ndb-internal.rack. 60 IN A ${neighbour(x.n)}`) : { ...diag(';; communications error: network unreachable'), exitCode: 9 }),
+    dig: (x) => (x.h.link ? diag(`;; ANSWER SECTION:\ndb-internal.rack. 60 IN A ${neighbour(x.n)}`) : { ...diag(';; UDP setup with 10.0.0.53#53(10.0.0.53) for db-internal.rack failed: network unreachable.\n;; no servers could be reached'), exitCode: 9 }),
     ss,
     ufw: (x, a) => firewallTool(x, 'ufw', a),
     'firewall-cmd': (x, a) => firewallTool(x, 'firewall-cmd', a),

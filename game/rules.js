@@ -49,7 +49,7 @@
     },
     {
       id: 'fedora-41',
-      name: 'Fedora Server 41',
+      name: 'Fedora 41',
       shortName: 'FEDORA 41',
       family: 'rhel',
       osId: 'fedora',
