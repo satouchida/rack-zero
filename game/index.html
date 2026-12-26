@@ -203,6 +203,7 @@
     <p id="progress-note"></p>
     <div class="ready-actions">
       <button type="button" data-ga-ui="start">Start Shift</button>
+      <button type="button" id="btn-drills" data-drills>Drills</button>
       <button type="button" id="btn-ready-learn" data-ga-learn="toggle" aria-pressed="false">Learning Mode: Off</button>
       <button type="button" id="btn-ready-tutorial" data-ga-tutorial="start">Tutorial</button>
       <button type="button" data-ga-progress>My Progress</button>
@@ -215,7 +216,7 @@
     <h3>Weakest objectives</h3>
     <ol id="weakest-list"></ol>
     <h3>Objective map</h3>
-    <p class="guide-note">Weight is how much of the exam LPI gives an objective. Each exam adds up to 60. An objective is strong when you have fixed all of its faults on your own, on three separate review days.</p>
+    <p class="guide-note">Weight is how much of the exam LPI gives an objective. Each exam adds up to 60. An objective is strong when you have solved all of its faults and drills on your own, on three separate review days.</p>
     <div id="objective-map"></div>
     <h3>Back up</h3>
     <p class="guide-note">Progress is kept only in this browser. Save a file to keep it safe or to move it to another device.</p>
@@ -228,6 +229,14 @@
     <form method="dialog" class="menu-actions">
       <button value="close">Close</button>
     </form>
+  </dialog>
+
+  <dialog id="drills-dialog" class="ga-panel" aria-labelledby="drills-title">
+    <div class="drill-head">
+      <h2 id="drills-title">Drills</h2>
+      <button type="button" id="drills-close">Close</button>
+    </div>
+    <div id="drills-view"></div>
   </dialog>
 
   <dialog id="menu" class="ga-panel" aria-labelledby="menu-title" hidden>
@@ -244,6 +253,12 @@
   <script src="host.js"></script>
   <script src="shell-parser.js"></script>
   <script src="progress.js"></script>
+  <script src="sandbox.js"></script>
+  <script src="vi.js"></script>
+  <script src="drills/exam-101.js"></script>
+  <script src="drills/exam-102.js"></script>
+  <script src="drills.js"></script>
+  <script src="drills-ui.js"></script>
   <script src="audio.js"></script>
   <script src="main.js"></script>
 </body>

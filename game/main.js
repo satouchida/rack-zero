@@ -31,7 +31,10 @@
   const suggestsFixes = () => (K.S.difficulty || 1) === 1;
 
   const PROGRESS = window.RackProgress;
-  const store = PROGRESS.store(() => window.localStorage);
+  const store = PROGRESS.shared;
+  const DRILLS = window.RackDrills;
+  const CATALOG = [...META.CATALOG, ...DRILLS.CATALOG];
+  const drillsDue = (data) => PROGRESS.dueItems(data, DRILLS.CATALOG.map((c) => c.item), PROGRESS.dayOf()).length;
   const ITEMS = META.CATALOG.map((c) => c.item);
   let plannedDay = PROGRESS.dayOf();
   // The incidents of a review shift. Empty for a normal shift.
@@ -670,29 +673,32 @@
     reviewBtn.hidden = !due && !inReview;
     reviewBtn.textContent = inReview ? `Review (${S.plan.items.length})` : `Review Due (${Math.min(due, META.REVIEW_SIZE)})`;
     reviewBtn.setAttribute('aria-pressed', String(inReview));
-    const weak = PROGRESS.weakest(PROGRESS.objectiveMap(data, META.CATALOG)).map((o) => `${o.id} ${o.name}`);
+    const weak = PROGRESS.weakest(PROGRESS.objectiveMap(data, CATALOG)).map((o) => `${o.id} ${o.name}`);
+    const drills = drillsDue(data);
+    document.getElementById('btn-drills').textContent = drills ? `Drills (${drills} due)` : 'Drills';
     progressNote.hidden = !weak.length;
-    progressNote.textContent = `${due ? `Due for review: ${due}.` : 'Nothing is due for review today.'} Weakest: ${weak.join(', ')}.`;
+    const waiting = [due && `${due} ${due === 1 ? 'fault' : 'faults'}`, drills && `${drills} ${drills === 1 ? 'drill' : 'drills'}`].filter(Boolean).join(' and ');
+    progressNote.textContent = `${waiting ? `Due for review: ${waiting}.` : 'Nothing is due for review today.'} Weakest: ${weak.join(', ')}.`;
   }
 
   function renderProgress() {
     const el = (tag, text, attrs = {}) => { const e = document.createElement(tag); e.textContent = text; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
     const data = store.load();
     const today = PROGRESS.dayOf();
-    const rows = PROGRESS.objectiveMap(data, META.CATALOG);
+    const rows = PROGRESS.objectiveMap(data, CATALOG);
     const covered = rows.filter((o) => o.items);
     const weight = (list) => list.reduce((sum, o) => sum + o.weight, 0);
-    document.getElementById('progress-summary').textContent = `Due for review: ${PROGRESS.dueItems(data, ITEMS, today).length}. The game has practice for ${covered.length} of ${rows.length} objectives so far, ${weight(covered)} of ${weight(rows)} exam weight points.${store.isSaving() ? '' : ' This browser is not saving progress. Export a file before you close the page.'}`;
+    document.getElementById('progress-summary').textContent = `Due for review: ${PROGRESS.dueItems(data, ITEMS, today).length} faults and ${drillsDue(data)} drills. The game has practice for ${covered.length} of ${rows.length} objectives, ${weight(covered)} of ${weight(rows)} exam weight points.${store.isSaving() ? '' : ' This browser is not saving progress. Export a file before you close the page.'}`;
     const weak = PROGRESS.weakest(rows, 5);
     document.getElementById('weakest-list').replaceChildren(...(weak.length
-      ? weak.map((o) => el('li', `${o.id} ${o.name} (weight ${o.weight}): ${o.unaided} of ${o.attempts} fixed on your own.`))
-      : [el('li', covered.some((o) => o.status !== 'new') ? 'None. Everything you have tried is strong.' : 'Play a shift to find out.')]));
+      ? weak.map((o) => el('li', `${o.id} ${o.name} (weight ${o.weight}): ${o.unaided} of ${o.attempts} solved on your own.`))
+      : [el('li', covered.some((o) => o.status !== 'new') ? 'None. Everything you have tried is strong.' : 'Play a shift or do some drills to find out.')]));
     const seen = (o) => { const ago = today - o.seen; return ago <= 0 ? 'today' : ago === 1 ? 'yesterday' : `${ago} days ago`; };
     const status = { none: () => 'Not in the game yet', new: () => 'Not tried', strong: (o) => `Strong, seen ${seen(o)}`, learning: (o) => `Learning, seen ${seen(o)}` };
     document.getElementById('objective-map').replaceChildren(...['101-500', '102-500'].map((exam) => {
       const table = el('table', '', { class: 'guide-table' });
       const head = el('tr', '');
-      head.append(...['Objective', 'Weight', 'Fixed alone', 'Mastery'].map((h) => el('th', h, { scope: 'col' })));
+      head.append(...['Objective', 'Weight', 'Solved alone', 'Mastery'].map((h) => el('th', h, { scope: 'col' })));
       const body = el('tbody', '');
       body.append(...rows.filter((o) => o.exam === exam).map((o) => {
         const tr = el('tr', '', { 'data-status': o.status });
@@ -1344,6 +1350,8 @@
       progressDialog.showModal();
     });
   }
+
+  document.getElementById('drills-dialog').addEventListener('close', () => syncReadyProgress(K.S));
 
   document.getElementById('export-progress').addEventListener('click', () => {
     const link = document.createElement('a');
