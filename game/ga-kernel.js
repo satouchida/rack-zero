@@ -187,16 +187,16 @@
     adoptStyle(`
       :is([data-ga-run-history], [data-ga-history-container]) {
         width: min(22rem, calc(100vw - 1.5rem)); box-sizing: border-box; padding: .4rem .65rem;
-        max-height: 18dvh; overflow: auto; border: 1px solid #334155; pointer-events: auto;
-        color: #f1f5f9; background: rgba(15, 23, 42, 0.9); font-size: 16px;
+        max-height: 18dvh; overflow: auto; border: 1px solid #8499bb; pointer-events: auto;
+        color: #ffffff; background: rgba(10, 18, 34, 0.9); font-size: 16px;
       }
       [data-ga-run-history] {
         position: fixed; z-index: 2147483645; inset: 4.5rem auto auto .75rem;
       }
-      [data-ga-history-label] { margin: .2rem 0; font-weight: 600; color: #f8fafc; font-size: 16px; }
+      [data-ga-history-label] { margin: .2rem 0; font-weight: 600; color: #ffffff; font-size: 16px; }
       [data-ga-history] { margin: 0 0 .25rem; padding: 0; list-style: none; }
       [data-ga-history] li { display: flex; flex-wrap: wrap; gap: .25rem .5rem; align-items: baseline; font-size: 16px; }
-      [data-ga-history] time { margin-inline-start: auto; color: #cbd5e1; font-size: 16px; }
+      [data-ga-history] time { margin-inline-start: auto; color: #e6edf7; font-size: 16px; }
       :is([data-ga-run-history], [data-ga-history-container], [data-ga-history-label], [data-ga-history])[hidden] { display: none !important; }
     `);
 
@@ -430,7 +430,7 @@
       [data-ga-flow-controls] .ga-panel {
         position: fixed; inset: 50% auto auto 50%; transform: translate(-50%, -50%);
         box-sizing: border-box; margin: 0; width: min(26rem, 92vw); max-height: 86dvh; overflow: auto;
-        padding: 1.25rem; background: #0f172a; color: #f8fafc; border: 2px solid #38bdf8; border-radius: 10px;
+        padding: 1.25rem; background: #0a1222; color: #ffffff; border: 2px solid #33c9ff; border-radius: 10px;
         pointer-events: auto; overflow-wrap: anywhere;
       }
       [data-ga-flow-controls] button { min-height: 44px; min-width: 44px; pointer-events: auto; }
