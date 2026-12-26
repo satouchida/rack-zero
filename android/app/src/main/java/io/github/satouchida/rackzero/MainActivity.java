@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -20,12 +21,20 @@ import android.widget.FrameLayout;
 import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
 
+import androidx.core.util.Consumer;
+import androidx.window.java.layout.WindowInfoTrackerCallbackAdapter;
+import androidx.window.layout.DisplayFeature;
+import androidx.window.layout.FoldingFeature;
+import androidx.window.layout.WindowInfoTracker;
+import androidx.window.layout.WindowLayoutInfo;
+
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 
 /** Shows the web game from the app's own files. */
 public class MainActivity extends Activity {
@@ -39,6 +48,11 @@ public class MainActivity extends Activity {
     private String backScript;
     private ValueCallback<Uri[]> pickedFile;
     private String textToSave;
+
+    private WindowInfoTrackerCallbackAdapter windowInfo;
+    private final Consumer<WindowLayoutInfo> foldListener = this::foldChanged;
+    private FoldingFeature crease;
+    private volatile String creaseForPage = "";
 
     @Override
     @SuppressLint("SetJavaScriptEnabled")
@@ -70,6 +84,9 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
         }
+        windowInfo = new WindowInfoTrackerCallbackAdapter(WindowInfoTracker.getOrCreate(this));
+        windowInfo.addWindowLayoutInfoListener(this, this::runOnUiThread, foldListener);
+        web.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> tellPageAboutCrease());
         web.loadUrl(START);
     }
 
@@ -86,6 +103,33 @@ public class MainActivity extends Activity {
             view.setPadding(i.left, i.top, i.right, i.bottom);
             return WindowInsets.CONSUMED;
         });
+    }
+
+    private void foldChanged(WindowLayoutInfo info) {
+        crease = null;
+        for (DisplayFeature feature : info.getDisplayFeatures()) {
+            if (feature instanceof FoldingFeature) crease = (FoldingFeature) feature;
+        }
+        tellPageAboutCrease();
+    }
+
+    /** Turns the crease from window pixels into the page's own pixels. game/fold.js reads it. */
+    private void tellPageAboutCrease() {
+        String json = "";
+        if (crease != null) {
+            Rect fold = crease.getBounds();
+            int[] page = new int[2];
+            web.getLocationInWindow(page);
+            float density = getResources().getDisplayMetrics().density;
+            boolean vertical = crease.getOrientation() == FoldingFeature.Orientation.VERTICAL;
+            float start = ((vertical ? fold.left - page[0] : fold.top - page[1])) / density;
+            float end = ((vertical ? fold.right - page[0] : fold.bottom - page[1])) / density;
+            boolean half = crease.getState() == FoldingFeature.State.HALF_OPENED;
+            json = String.format(Locale.ROOT, "{\"vertical\":%b,\"half\":%b,\"start\":%.1f,\"end\":%.1f}", vertical, half, start, end);
+        }
+        if (json.equals(creaseForPage)) return;
+        creaseForPage = json;
+        web.evaluateJavascript("window.RackFold && RackFold.update()", null);
     }
 
     private void goBack() {
@@ -116,6 +160,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        windowInfo.removeWindowLayoutInfoListener(foldListener);
         web.destroy();
         super.onDestroy();
     }
@@ -148,6 +193,12 @@ public class MainActivity extends Activity {
 
     /** What the page can call as window.RackZeroApp. */
     private class Bridge {
+        /** Where the crease is, or an empty text. */
+        @JavascriptInterface
+        public String fold() {
+            return creaseForPage;
+        }
+
         /** A WebView cannot download files by itself, so Export File comes here. */
         @JavascriptInterface
         public void saveFile(String name, String text) {

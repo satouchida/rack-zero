@@ -40,3 +40,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
+
+dependencies {
+    // Tells where the crease of a foldable is and whether the phone is half open.
+    implementation 'androidx.window:window-java:1.5.0'
+}

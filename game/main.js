@@ -229,18 +229,22 @@
   }
 
   // The rack is a strip under the HUD. The console (ticket, coaching, terminal) takes the rest of the screen.
+  // On an open foldable it stays left of the crease, and the terminal is on the right.
   function computeRackBox() {
-    const W = innerWidth;
+    const fold = window.RackFold.now();
+    const W = fold?.mode === 'book' ? fold.start : innerWidth;
     const H = innerHeight;
     const top = Math.ceil(hudEl.getBoundingClientRect().bottom) + 6;
     const phone = W < 760;
-    const bladeH = phone ? 52 : 84;
+    const bladeH = phone && !(fold?.mode === 'book' && H >= 700) ? 52 : 84;
     const rackBottom = top + (phone ? bladeH * 2 + 6 : bladeH);
     const rows = Math.ceil(fixActions().length / (phone ? 2 : 4));
     const buttonRows = !suggestsFixes() ? 0 : phone ? rows : 1;
-    const bottom = rackBottom + buttonRows * 52;
+    // With the keyboard open there is no room for the rack: the console covers it.
+    const bottom = document.documentElement.dataset.typing ? top - 12 : rackBottom + buttonRows * 52;
     cachedBox = { W, H, top, bladeH, rackBottom, bottom };
     consoleEl.style.top = `${bottom + 6}px`;
+    consoleEl.style.maxHeight = fold?.mode === 'table' ? `${fold.start - bottom - 6}px` : '';
     return cachedBox;
   }
 
@@ -500,7 +504,7 @@
     const S = K.S;
     const legal = K.api.legalActions();
     const bladeSig = S.blades.map((b) => `${b.fault || '-'}:${b.osProbed ? 1 : 0}:${b.diagProbed ? 1 : 0}`).join('|');
-    const key = `${S.seed}:${S.turn}:${S.tick}:${S.selectedBlade}:${S.freeOpsLeft}:${K.api.status()}:${hintsHidden}:${probeConfirmed}:${bladeSig}:${innerWidth}x${innerHeight}:${legal.map((a) => a.id).join(',')}`;
+    const key = `${S.seed}:${S.turn}:${S.tick}:${S.selectedBlade}:${S.freeOpsLeft}:${K.api.status()}:${hintsHidden}:${probeConfirmed}:${bladeSig}:${innerWidth}x${innerHeight}:${safeRackBox().W}:${safeRackBox().top}:${legal.map((a) => a.id).join(',')}`;
     if (key === lastActionKey) return;
     lastActionKey = key;
 
@@ -1538,11 +1542,29 @@
   });
 
   window.addEventListener('ga:run-state', syncUI);
-  window.addEventListener('resize', () => {
+  // A phone's keyboard makes the page short. It stays in this layout until the keyboard is gone,
+  // so that a button does not move away under the finger that takes the focus from the input.
+  function watchKeyboard() {
+    const root = document.documentElement;
+    const short = matchMedia('(pointer: coarse)').matches && innerHeight < 640 && window.RackFold.now()?.mode !== 'book';
+    if (!short) delete root.dataset.typing;
+    else if (document.activeElement === terminalInput) root.dataset.typing = 'true';
+  }
+  const relayout = () => {
+    watchKeyboard();
     resize();
     lastActionKey = '';
     syncUI();
-  });
+  };
+  window.addEventListener('resize', relayout);
+  window.addEventListener('rackfold', relayout);
+  // The Pause button and longer goals can give the header another line.
+  let hudHeight = 0;
+  new ResizeObserver(() => {
+    if (hudEl.offsetHeight === hudHeight) return;
+    hudHeight = hudEl.offsetHeight;
+    relayout();
+  }).observe(hudEl);
 
   window.addEventListener('keydown', (e) => {
     if (document.documentElement.dataset.gaState !== 'playing') return;

@@ -88,7 +88,8 @@
     };
 
     const past = [...data.exams].reverse().slice(0, 5);
-    show([
+    // Two pages, side by side on an open foldable and below each other everywhere else.
+    show([el('div', { class: 'page' },
       heading,
       el('p', {}, 'Practise questions like those in the LPIC-1 exams. No shift, no rack, no terminal.'),
       open && el('section', { class: 'card' },
@@ -101,7 +102,8 @@
         el('p', { class: 'note' }, 'Each objective gets as many questions as its weight, like in the real exam. You see the answers at the end.'),
         el('div', { class: 'row' },
           button('Mock Exam: 60 questions, 90 min', () => start('mock'), { class: open ? '' : 'is-main' }),
-          button('Short Exam: 20 questions, 30 min', () => start('short')))),
+          button('Short Exam: 20 questions, 30 min', () => start('short'))))),
+    el('div', { class: 'page' },
       el('section', { class: 'card' },
         el('h2', {}, 'Practise'),
         el('p', { class: 'note' }, `Up to ${X.SIZE} questions without a clock, with the answer after each one.`),
@@ -114,8 +116,7 @@
       !store.isSaving() && el('p', {}, 'This browser is not saving progress. Reviews and open exams are lost when you close the page.'),
       el('h2', {}, 'About the questions'),
       el('p', { class: 'note' }, 'All questions are our own, written from the public LPIC-1 objectives. None are from the real exam, and nobody who writes the exam has reviewed them. The number of questions and the time follow lpi.org.'),
-      el('p', {}, el('a', { class: 'home', href: 'index.html' }, 'Back to the Game')),
-    ], { focus: heading });
+      el('p', {}, el('a', { class: 'home', href: 'index.html' }, 'Back to the Game')))], { focus: heading });
   }
 
   function practice(list) {
@@ -270,7 +271,7 @@
     const weak = g.objectives.filter((o) => o.right < o.total).sort((a, b) => (b.total - b.right) - (a.total - a.right)).slice(0, 5);
     const heading = el('h1', { tabindex: '-1' }, timed ? `${timed.name}, exam ${done.exam}` : 'Practice result');
     const answerText = (q, a) => (X.isEmpty(a) ? 'no answer' : q.kind === 'typed' ? a : a.map((i) => q.options[i].text).join('; '));
-    show([
+    show([el('div', { class: 'page' },
       heading,
       timeUp && el('p', {}, 'The time is over. This is what you had answered.'),
       el('p', { class: 'score' }, `${g.percent}% `, el('small', {}, `${g.right} of ${g.total} right`)),
@@ -281,7 +282,8 @@
       timed && el('h2', {}, 'By topic'),
       timed && el('ul', { class: 'topics' }, g.topics.map((t) => el('li', {}, el('span', {}, `${t.key} ${TOPICS[t.key]}`), el('span', {}, `${t.right} of ${t.total}`), el('meter', { min: 0, max: t.total, value: t.right, 'aria-hidden': 'true' })))),
       timed && weak.length > 0 && el('h2', {}, 'Practise these first'),
-      timed && weak.length > 0 && el('ul', {}, weak.map((o) => el('li', {}, `${o.key} ${NAMES.get(o.key).name}: ${o.right} of ${o.total}`))),
+      timed && weak.length > 0 && el('ul', {}, weak.map((o) => el('li', {}, `${o.key} ${NAMES.get(o.key).name}: ${o.right} of ${o.total}`)))),
+    el('div', { class: 'page' },
       missed.length > 0 && el('h2', {}, `Missed questions (${missed.length})`),
       missed.length > 0 && el('p', { class: 'note' }, 'They come back under Review Missed from tomorrow.'),
       ...missed.map((r) => {
@@ -293,8 +295,7 @@
       }),
       el('div', { class: 'row' },
         missed.length > 0 && button('Practise Missed Now', () => practice(missed.map((r) => r.id))),
-        button('Back to Exam Mode', home, { class: 'is-main' })),
-    ], { focus: heading });
+        button('Back to Exam Mode', home, { class: 'is-main' })))], { focus: heading });
   }
 
   home();

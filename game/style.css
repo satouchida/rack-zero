@@ -1085,3 +1085,74 @@ dialog[open]::backdrop {
     outline-offset: 2px;
   }
 }
+
+/* A phone with the keyboard open: only the ticket and the terminal stay. */
+[data-typing] .hud-top, [data-typing] #goal, [data-typing] #hotspots {
+  display: none;
+}
+
+/* Open foldable, crease from top to bottom: rack and ticket on the left page, terminal on the right.
+   fold.js sets data-fold and the --fold values. */
+[data-fold="book"] {
+  & #hud {
+    right: auto;
+    width: var(--fold-start);
+  }
+  & #console {
+    right: auto;
+    width: var(--fold-start);
+    overflow-y: auto;
+  }
+  & #terminal-dock {
+    position: fixed;
+    inset: 0 0 0 var(--fold-end);
+    padding: 8px;
+    background: #0b1220;
+  }
+  & #ticket-bar {
+    flex-wrap: wrap;
+  }
+  & #ticket-text {
+    flex-basis: 100%;
+  }
+  & #learn-panel, & #tutorial-coach {
+    max-height: none;
+  }
+  & .learn-actions-row, & .drill-vi-wrap, & .drill-regex {
+    grid-template-columns: 1fr;
+  }
+  & #quick-tokens {
+    display: flex;
+  }
+  & #terminal-prompt {
+    display: none;
+  }
+  & #result-banner {
+    left: calc(var(--fold-end) + 8px);
+    width: calc(var(--fold-rest) - 16px);
+    transform: none;
+  }
+  & :is([data-ga-run-ready], #menu, #tutorial-guide, #progress-dialog, #drills-dialog) {
+    left: calc(var(--fold-end) + var(--fold-rest) / 2);
+    width: min(36rem, var(--fold-rest) - 16px);
+  }
+}
+
+/* Half open like a laptop: the rack stands above the crease, the terminal lies below it. */
+[data-fold="table"] {
+  & #terminal-dock {
+    position: fixed;
+    inset: var(--fold-end) 0 0;
+    padding: 8px;
+    background: #0b1220;
+  }
+  & #console {
+    bottom: auto;
+    height: auto;
+    overflow-y: auto;
+  }
+  & :is([data-ga-run-ready], #menu, #tutorial-guide, #progress-dialog, #drills-dialog) {
+    top: calc(var(--fold-end) + var(--fold-rest) / 2);
+    max-height: calc(var(--fold-rest) - 16px);
+  }
+}
