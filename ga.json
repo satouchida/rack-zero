@@ -45,16 +45,16 @@
     "en": {
       "about": "An interactive SSH terminal and server rack simulation teaching LPIC-1 101-500 and 102-500 commands across randomized Linux distributions.",
       "goal": "Keep SLA Uptime and Security Integrity above 0% until dawn by diagnosing each blade's OS and running the matching LPIC-1 remediation.",
-      "firstAction": "Type cat /etc/os-release or click Probe OS & Telemetry on the active server blade.",
+      "firstAction": "Type cat /etc/os-release or click Probe on the active server blade.",
       "confirmed": "The server blade revealed its randomized Linux distribution and active LPIC-1 fault telemetry.",
       "nextAction": "Apply the matching LPIC-1 command for that fault and distro, or ssh to the next faulted blade."
     }
   },
   "anim": {
     "cases": [
-      {"id":"opening-probe","seed":1,"prefix":[],"action":"probe-host","target":{"selector":"#world","region":[0.06,0.66,0.88,0.09]},"nextAction":"act-k1-mask-nofail"},
-      {"id":"ending-win","seed":5,"prefix":["act-k3-graceful-stream","act-k1-mask-nofail","act-k6-ntp-sync","wait","act-k7-cidr-nss","ssh-1"],"action":"act-k4-fd-sgid","terminal":"won","target":{"selector":"#world","region":[0.06,0.66,0.88,0.09]}},
-      {"id":"ending-loss","seed":1,"prefix":["act-k1-disable-force"],"action":"act-k1-disable-force","terminal":"lost","target":{"selector":"#world","region":[0.06,0.66,0.88,0.09]}},
+      {"id":"opening-probe","seed":1,"prefix":[],"action":"probe-host","target":{"selector":"#world","region":[0.01,0.12,0.98,0.13]},"nextAction":"act-k1-mask-nofail"},
+      {"id":"ending-win","seed":79,"prefix":["ssh-1","probe-host","ssh-3","probe-host","act-k3-graceful-stream","probe-host","ssh-0","probe-host","act-pkg-rhel","probe-host","ssh-2","probe-host","act-k5-deb-sudo","ssh-0","act-k6-ntp-sync","probe-host","ssh-2","probe-host","act-k8-strip-suid","ssh-0","act-k7-cidr-nss","ssh-3","act-k1-mask-nofail","ssh-1"],"action":"act-k4-fd-sgid","terminal":"won","target":{"selector":"#world","region":[0.01,0.12,0.98,0.13]}},
+      {"id":"ending-loss","seed":1,"prefix":["act-k1-disable-force"],"action":"act-k1-disable-force","terminal":"lost","target":{"selector":"#world","region":[0.01,0.12,0.98,0.13]}},
       {"id":"cov-exam-101-ssh-0","seed":1,"prefix":["ssh-1"],"action":"ssh-0"},
       {"id":"cov-exam-101-ssh-1","seed":1,"prefix":[],"action":"ssh-1"},
       {"id":"cov-exam-101-ssh-2","seed":5,"prefix":[],"action":"ssh-2"},

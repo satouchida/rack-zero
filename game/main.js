@@ -23,20 +23,14 @@
 
   const K = window.GAKernel(window.GAME_RULES);
   const META = window.RACK_ZERO_META;
+  const HOST = window.RackHost;
   const SHELL = window.RackShell;
   const AUDIO = window.RackAudio;
 
   // From Level 2 up, the player has to work out and type the fix: no fix buttons, no fix commands.
   const suggestsFixes = () => (K.S.difficulty || 1) === 1;
 
-  function applySessionReset(seedToUse, stageToUse) {
-    // A pinned Full Shift at Level 1 keeps the plain reset, so existing ?seed= links replay the same shift.
-    if (stageToUse !== 'full' || selectedLevel > 1 || !pinnedSeed) {
-      K.api.reset({ seed: seedToUse, split: 'showcase', difficulty: selectedLevel, scenario: stageToUse });
-    } else {
-      K.api.reset(seedToUse);
-    }
-  }
+  const applySessionReset = (seed, scenario) => K.api.reset({ seed, split: 'showcase', difficulty: selectedLevel, scenario });
 
   applySessionReset(currentSeed, selectedStage);
   window.__GA__ = K.api;
@@ -57,8 +51,10 @@
   const resultSummary = document.getElementById('result-summary');
   const debriefList = document.getElementById('debrief-list');
   const retryBtn = document.getElementById('retry');
-  const activeHostBadge = document.getElementById('active-host-badge');
-  const activeDistroBadge = document.getElementById('active-distro-badge');
+  const consoleEl = document.getElementById('console');
+  const ticketText = document.getElementById('ticket-text');
+  const ticketActions = document.getElementById('ticket-actions');
+  const hintBtn = document.getElementById('btn-hint');
   const terminalStatus = document.getElementById('terminal-status');
   const terminalOutput = document.getElementById('terminal-output');
   const terminalForm = document.getElementById('terminal-form');
@@ -68,7 +64,6 @@
   const levelNote = document.getElementById('level-note');
   const toggleHintsBtn = document.getElementById('toggle-hints');
   const hudEl = document.getElementById('hud');
-  const dockEl = document.getElementById('terminal-dock');
   const hudTutBtn = document.getElementById('btn-tutorial');
   const readyTutBtn = document.getElementById('btn-ready-tutorial');
   const tutCoach = document.getElementById('tutorial-coach');
@@ -97,10 +92,7 @@
   const learnConceptEl = document.getElementById('learn-concept');
   const learnInspectBtn = document.getElementById('learn-inspect-btn');
   const learnInspectNoteEl = document.getElementById('learn-inspect-note');
-  const learnFixGroup = document.getElementById('learn-fix-group');
-  const learnFixBtn = document.getElementById('learn-fix-btn');
-  const learnFixNoteEl = document.getElementById('learn-fix-note');
-  const learnPitfallEl = document.getElementById('learn-pitfall');
+  const learnInspectGroup = document.getElementById('learn-inspect-group');
   const learnExplainEl = document.getElementById('learn-explain');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -125,7 +117,8 @@
   let learnExplainMsg = '';
   let learnExplainWarn = false;
   let learnInspectCmd = 'cat /etc/os-release';
-  let learnFixCmd = '';
+  // Hints shown so far, by the ticket's place in the shift. Kept outside the rules: hints cost nothing.
+  const hintsShown = new Map();
 
   function nextOcc(tag) {
     occurrenceSeq += 1;
@@ -133,11 +126,12 @@
   }
 
   function appendLine(text, cls = '') {
+    if (!text) return;
     const p = document.createElement('p');
     p.className = `term-line ${cls}`.trim();
     p.textContent = text;
     terminalOutput.append(p);
-    while (terminalOutput.children.length > 40) {
+    while (terminalOutput.children.length > 200) {
       terminalOutput.firstElementChild.remove();
     }
     terminalOutput.scrollTop = terminalOutput.scrollHeight;
@@ -151,16 +145,23 @@
     return '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 7l-9-5-9 5v10l9 5 9-5V7zm-9 2l5.5-3.1L12 12 6.5 8.9 12 9z"/></svg>';
   }
 
+  // The rack is a strip under the HUD. The console (ticket, coaching, terminal) takes the rest of the screen.
   function computeRackBox() {
     const W = innerWidth;
     const H = innerHeight;
-    const hudRect = hudEl.getBoundingClientRect();
-    const dockRect = dockEl.getBoundingClientRect();
-    const top = Math.max(54, Math.ceil(hudRect.bottom) + 6);
-    const bottom = Math.max(top + 160, Math.floor(dockRect.top) - 6);
-    cachedBox = { W, H, top, bottom };
+    const top = Math.ceil(hudEl.getBoundingClientRect().bottom) + 6;
+    const phone = W < 760;
+    const bladeH = phone ? 52 : 84;
+    const rackBottom = top + (phone ? bladeH * 2 + 6 : bladeH);
+    const rows = Math.ceil(fixActions().length / (phone ? 2 : 4));
+    const buttonRows = !suggestsFixes() ? 0 : phone ? rows : 1;
+    const bottom = rackBottom + buttonRows * 52;
+    cachedBox = { W, H, top, bladeH, rackBottom, bottom };
+    consoleEl.style.top = `${bottom + 6}px`;
     return cachedBox;
   }
+
+  const fixActions = () => (suggestsFixes() ? K.api.legalActions().filter((a) => a.id.startsWith('act-')) : []);
 
   function safeRackBox() {
     return cachedBox || computeRackBox();
@@ -176,37 +177,19 @@
     computeRackBox();
   }
 
+  const SSH_BUTTON_W = 68;
+
   function bladeRects(box) {
     const phone = box.W < 760;
-    const ceilY = Math.floor(box.H * 0.645);
-    if (phone) {
-      const compact = box.H < 660;
-      const padX = 8;
-      const gapX = 8;
-      const gapY = compact ? 8 : 6;
-      const bladeW = Math.floor((box.W - padX * 2 - gapX) / 2);
-      const bladeH = compact
-        ? 58
-        : Math.max(74, Math.min(92, Math.floor((ceilY - box.top - 166) / 2)));
-      return [0, 1, 2, 3].map((i) => ({
-        x: Math.round(padX + (i % 2) * (bladeW + gapX)),
-        y: Math.round(box.top + 2 + Math.floor(i / 2) * (bladeH + gapY)),
-        w: bladeW,
-        h: bladeH,
-      }));
-    }
-    const padX = Math.max(20, box.W * 0.035);
-    const gap = 16;
-    const availW = box.W - padX * 2;
-    const bladeW = Math.floor((availW - gap * 3) / 4);
-    const availH = Math.max(180, ceilY - box.top);
-    const bladeH = Math.max(120, Math.min(186, Math.floor(availH - 116)));
-    const y = box.top + 4;
+    const padX = phone ? 8 : 12;
+    const gap = phone ? 6 : 10;
+    const cols = phone ? 2 : 4;
+    const w = Math.floor((box.W - padX * 2 - gap * (cols - 1)) / cols);
     return [0, 1, 2, 3].map((i) => ({
-      x: Math.round(padX + i * (bladeW + gap)),
-      y: Math.round(y),
-      w: bladeW,
-      h: bladeH,
+      x: padX + (i % cols) * (w + gap),
+      y: box.top + Math.floor(i / cols) * (box.bladeH + gap),
+      w,
+      h: box.bladeH,
     }));
   }
 
@@ -216,14 +199,15 @@
     const box = safeRackBox();
     const W = box.W;
     const H = box.H;
+    const phone = W < 760;
     const rects = bladeRects(box);
     const motion = !reducedMotion.matches;
-    const playClipBottom = Math.floor(H * 0.65);
+    const playClipBottom = box.bottom + 4;
 
     g.fillStyle = '#070d18';
     g.fillRect(0, 0, W, H);
 
-    // Upper rack theater (ambient fans, packets, alerts, reaction flashes strictly above 0.65*H)
+    // Rack strip: fans, packets, alerts and reaction flashes stay above the console.
     g.save();
     g.beginPath();
     g.rect(0, 0, W, playClipBottom);
@@ -298,65 +282,58 @@
         : faulted
           ? `rgba(245, 158, 11, ${pulse})`
           : `rgba(74, 222, 128, ${pulse})`;
-      g.fillRect(r.x + 8, r.y + 8, r.w - 16, 6);
+      g.fillRect(r.x + 8, r.y + 8, r.w - 16, 4);
 
-      if (blade.osProbed) {
-        g.fillStyle = '#0284c7';
-        g.fillRect(r.x + 8, r.y + 16, Math.max(24, (r.w - 16) * 0.6), 5);
-      }
-
-      const fanCx = r.x + r.w - 18;
-      const fanCy = r.y + (W < 760 ? 28 : 34);
-      const fanR = Math.min(10, r.w * 0.08);
-      g.strokeStyle = faulted ? '#fbbf24' : '#38bdf8';
-      g.lineWidth = 2;
-      g.beginPath();
-      g.arc(fanCx, fanCy, fanR, 0, Math.PI * 2);
-      g.stroke();
-      const angle = motion ? (now / (faulted ? 110 : 280) + idx) : idx;
-      for (let b = 0; b < 3; b++) {
-        const a = angle + (b * Math.PI * 2) / 3;
-        g.beginPath();
-        g.moveTo(fanCx, fanCy);
-        g.lineTo(fanCx + Math.cos(a) * fanR, fanCy + Math.sin(a) * fanR);
-        g.stroke();
-      }
-
+      // Text on the left, fan and activity bars in the middle, and room for the SSH button on the right.
+      const textX = r.x + 10;
       g.fillStyle = '#f8fafc';
-      g.font = `700 ${W < 760 ? 13 : 16}px ui-monospace, monospace`;
-      g.fillText(blade.label, r.x + 10, r.y + (W < 760 ? 33 : 42));
-
-      if (W >= 760) {
+      g.font = `700 ${phone ? 13 : 16}px ui-monospace, monospace`;
+      g.fillText(blade.label, textX, r.y + (phone ? 27 : 32));
+      g.font = `600 ${phone ? 12 : 14}px ui-monospace, monospace`;
+      if (!phone) {
         g.fillStyle = blade.osProbed ? '#7dd3fc' : '#94a3b8';
-        g.font = '600 14px ui-monospace, monospace';
-        g.fillText(blade.osProbed ? blade.distroShort : 'OS: UNPROBED', r.x + 10, r.y + 66);
-
-        g.fillStyle = faulted ? '#fde047' : '#86efac';
-        g.font = '600 14px ui-monospace, monospace';
-        const statusTxt = faulted
-          ? (blade.diagProbed ? `FAULT: ${blade.fault}` : `ALERT: ${META.FAULT_CATALOG[blade.fault].category}`)
-          : 'NOMINAL';
-        g.fillText(statusTxt, r.x + 10, r.y + 88);
+        g.fillText(blade.osProbed ? blade.distroShort : 'OS UNKNOWN', textX, r.y + 52);
       }
+      g.fillStyle = faulted ? '#fde047' : '#86efac';
+      g.fillText(faulted ? (blade.diagProbed ? `TICKET ${blade.fault}` : 'TICKET') : 'OK', textX, r.y + (phone ? 43 : 72));
 
-      const barCount = 8;
-      const barAreaW = r.w - 20;
-      const barStep = Math.floor(barAreaW / barCount);
-      const barW = Math.max(3, barStep - 3);
-      const barMaxH = W < 760 ? (H < 660 ? 10 : 14) : 22;
-      const barBaseY = W < 760 ? (H < 660 ? r.y + 44 : r.y + 48) : r.y + 114;
-      for (let bi = 0; bi < barCount; bi++) {
-        const wave = motion
-          ? 0.5 + 0.5 * Math.sin(now / 159 + idx * 1.15 + bi * (Math.PI / 4))
-          : 0.45 + 0.2 * ((bi + idx) % 2);
-        const bhBar = Math.max(3, Math.round(barMaxH * wave));
-        const bxBar = r.x + 10 + bi * barStep;
-        g.fillStyle = '#09101d';
-        g.fillRect(bxBar, barBaseY - barMaxH, barW, barMaxH);
-        g.fillStyle = wave > 0.52
-          ? (st === 'lost' ? '#f87171' : faulted ? '#fde047' : '#38bdf8')
-          : '#132038';
-        g.fillRect(bxBar, barBaseY - bhBar, barW, bhBar);
+      const midX = textX + (phone ? 78 : 124);
+      const barAreaW = r.x + r.w - SSH_BUTTON_W - 10 - midX;
+      if (barAreaW >= 30 && !phone) {
+        const fanCx = midX + barAreaW / 2;
+        const fanCy = r.y + 30;
+        const fanR = 9;
+        g.strokeStyle = faulted ? '#fbbf24' : '#38bdf8';
+        g.lineWidth = 2;
+        g.beginPath();
+        g.arc(fanCx, fanCy, fanR, 0, Math.PI * 2);
+        g.stroke();
+        const angle = motion ? (now / (faulted ? 110 : 280) + idx) : idx;
+        for (let b = 0; b < 3; b++) {
+          const a = angle + (b * Math.PI * 2) / 3;
+          g.beginPath();
+          g.moveTo(fanCx, fanCy);
+          g.lineTo(fanCx + Math.cos(a) * fanR, fanCy + Math.sin(a) * fanR);
+          g.stroke();
+        }
+        const barCount = 6;
+        const barStep = Math.floor(barAreaW / barCount);
+        const barMaxH = 22;
+        const barBaseY = r.y + r.h - 10;
+        for (let bi = 0; bi < barCount; bi++) {
+          const wave = motion
+            ? 0.5 + 0.5 * Math.sin(now / 159 + idx * 1.15 + bi * (Math.PI / 4))
+            : 0.45 + 0.2 * ((bi + idx) % 2);
+          const barH = Math.max(3, Math.round(barMaxH * wave));
+          const barX = midX + bi * barStep;
+          const barW = Math.max(3, barStep - 3);
+          g.fillStyle = '#09101d';
+          g.fillRect(barX, barBaseY - barMaxH, barW, barMaxH);
+          g.fillStyle = wave > 0.52
+            ? (st === 'lost' ? '#f87171' : faulted ? '#fde047' : '#38bdf8')
+            : '#132038';
+          g.fillRect(barX, barBaseY - barH, barW, barH);
+        }
       }
 
       // Action reaction flash (expanding animated halo under normal motion, sharp static mark in reduced motion)
@@ -376,68 +353,7 @@
       }
     });
 
-    if (st === 'won' || st === 'lost') {
-      const pulse = motion ? 14 + 18 * Math.abs(Math.sin(now / 160)) : 22;
-      g.strokeStyle = st === 'won' ? 'rgba(74, 222, 128, 0.9)' : 'rgba(248, 113, 113, 0.9)';
-      g.lineWidth = 4;
-      g.beginPath();
-      g.arc(W / 2, Math.max(box.top + 36, playClipBottom - 44), pulse, 0, Math.PI * 2);
-      g.stroke();
-    }
     g.restore();
-
-    // Deterministic, zero-ambient-noise Hardware Telemetry Strip inside region [0.06, 0.66, 0.88, 0.09]
-    const bx = Math.round(W * 0.08);
-    const by = Math.round(H * 0.67);
-    const bw = Math.round(W * 0.84);
-    const bh = Math.round(H * 0.072);
-    g.fillStyle = '#0b1220';
-    g.fillRect(bx - 4, by - 4, bw + 8, bh + 8);
-    if (st === 'won') {
-      g.fillStyle = '#16a34a';
-      g.fillRect(bx, by, bw, bh);
-      g.strokeStyle = '#dcfce7';
-      g.lineWidth = 2;
-      g.strokeRect(bx, by, bw, bh);
-      g.fillStyle = '#ffffff';
-      g.font = `700 ${W < 760 ? 15 : 18}px ui-monospace, monospace`;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText('SHIFT COMPLETE — RACK CERTIFIED', bx + bw / 2, by + bh / 2);
-      g.textAlign = 'left';
-      g.textBaseline = 'alphabetic';
-    } else if (st === 'lost') {
-      g.fillStyle = '#dc2626';
-      g.fillRect(bx, by, bw, bh);
-      g.strokeStyle = '#fee2e2';
-      g.lineWidth = 2;
-      g.strokeRect(bx, by, bw, bh);
-      g.fillStyle = '#ffffff';
-      g.font = `700 ${W < 760 ? 15 : 18}px ui-monospace, monospace`;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText('RACK TRIPPED — POSTMORTEM', bx + bw / 2, by + bh / 2);
-      g.textAlign = 'left';
-      g.textBaseline = 'alphabetic';
-    } else {
-      const cGap = 8;
-      const cw = Math.floor((bw - cGap * 3) / 4);
-      S.blades.forEach((b, i) => {
-        const cx = bx + i * (cw + cGap);
-        const sel = i === S.selectedBlade;
-        g.fillStyle = b.osProbed ? '#0284c7' : '#0f172a';
-        g.fillRect(cx, by, cw, bh);
-        g.strokeStyle = sel ? '#7dd3fc' : b.fault ? '#f59e0b' : '#22c55e';
-        g.lineWidth = sel ? 3 : 1.5;
-        g.strokeRect(cx, by, cw, bh);
-        g.fillStyle = b.fault ? '#f59e0b' : '#4ade80';
-        g.fillRect(cx + cw - 12, by + 6, 6, bh - 12);
-        g.fillStyle = '#f8fafc';
-        g.font = `700 ${W < 760 ? 11 : 14}px ui-monospace, monospace`;
-        const tag = W < 760 ? b.label : `${b.label} ${b.osProbed ? b.distroShort : 'UNPROBED'}`;
-        g.fillText(tag, cx + 6, by + Math.round(bh * 0.64));
-      });
-    }
   }
 
   let suppressNextHotspotClick = false;
@@ -505,75 +421,57 @@
     if (key === lastActionKey) return;
     lastActionKey = key;
 
-    const wasFocused = hotspots.contains(document.activeElement);
+    const wasFocused = hotspots.contains(document.activeElement) || ticketActions.contains(document.activeElement);
     const prevAction = document.activeElement?.dataset?.gaAction;
 
-    const box = safeRackBox();
+    const box = computeRackBox();
     const rects = bladeRects(box);
     const phone = box.W < 760;
     hotspots.replaceChildren();
+    ticketActions.replaceChildren();
 
     if (K.api.status() !== 'playing') return;
 
-    // 1) SSH blade jack buttons
-    for (const a of legal.filter((x) => x.id.startsWith('ssh-'))) {
-      const idx = Number(a.id.slice(4));
-      const r = rects[idx];
+    const addButton = (a, label, cls, place) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'hotspot ga-card';
-      b.dataset.gaCard = a.id;
-      b.dataset.gaAction = a.id;
-      b.dataset.gaWorldObject = a.at;
-      b.setAttribute('aria-label', a.label);
-      const bw = Math.max(48, Math.min(r.w - 8, 155));
-      const bh = 44;
-      const bx = Math.round(r.x + (r.w - bw) / 2);
-      const by = Math.round(r.y + r.h - bh - (box.H < 660 ? 2 : 4));
-      Object.assign(b.style, { left: `${bx}px`, top: `${by}px`, width: `${bw}px`, height: `${bh}px` });
-      b.innerHTML = `${iconSvg('ssh')}<span class="hs-label">${a.label}</span>`;
-      bindHotspotAction(b, a.id);
-      hotspots.append(b);
-    }
-
-    // 2) Active-blade remediation & probe/wait hardware module strip
-    const moduleActions = legal.filter((x) => !x.id.startsWith('ssh-') && (suggestsFixes() || !x.id.startsWith('act-')));
-    const cols = phone ? 2 : Math.min(moduleActions.length, 4);
-    const btnGap = phone ? 8 : 12;
-    const availW = box.W - (phone ? 16 : 48);
-    const btnW = Math.max(48, Math.min(250, Math.floor((availW - btnGap * (cols - 1)) / cols)));
-    const btnH = 44;
-    const baseTop = Math.round((phone ? rects[2].y + rects[2].h : rects[0].y + rects[0].h) + (phone ? 8 : 14));
-
-    let nextPromptAssigned = false;
-    moduleActions.forEach((a, idx) => {
-      const col = idx % cols;
-      const row = Math.floor(idx / cols);
-      const totalRowCols = Math.min(cols, moduleActions.length - row * cols);
-      const rowW = totalRowCols * btnW + (totalRowCols - 1) * btnGap;
-      const startX = Math.round((box.W - rowW) / 2);
-      const left = startX + col * (btnW + btnGap);
-      const top = baseTop + row * (btnH + btnGap);
-      if (top + btnH > box.bottom) return;
-
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = `hotspot${a.idle ? '' : ' ga-card'} ${a.idle ? 'is-idle' : a.type === 'shortcut' ? 'is-shortcut' : 'is-follow'}${hintsHidden && a.type !== 'probe' && !a.idle ? ' hints-hidden' : ''}`;
+      b.className = `hotspot ${cls}`;
       if (!a.idle) b.dataset.gaCard = a.id;
       b.dataset.gaAction = a.id;
       b.dataset.gaWorldObject = a.at || 'noc-clock';
       b.setAttribute('aria-label', a.label);
-      if (!probeConfirmed && a.id === 'probe-host') {
-        b.dataset.gaPrompt = 'probe-host';
-      } else if (probeConfirmed && !nextPromptAssigned && !a.idle && a.id !== 'probe-host' && a.type !== 'shortcut') {
-        b.dataset.gaPrompt = a.id;
-        nextPromptAssigned = true;
-      }
-      Object.assign(b.style, { left: `${left}px`, top: `${top}px`, width: `${btnW}px`, height: `${btnH}px` });
-      b.innerHTML = `${iconSvg(a.type)}<span class="hs-label">${a.label}</span>`;
+      b.innerHTML = `${iconSvg(a.type)}<span class="hs-label">${label}</span>`;
+      if (place) Object.assign(b.style, place);
       bindHotspotAction(b, a.id);
-      hotspots.append(b);
+      (place ? hotspots : ticketActions).append(b);
+      return b;
+    };
+    const px = (left, top, width, height) => ({ left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+
+    // 1) One button per blade: SSH to the others, probe the current one.
+    for (const a of legal.filter((x) => x.id.startsWith('ssh-') || x.id === 'probe-host')) {
+      const r = rects[a.id === 'probe-host' ? S.selectedBlade : a.targetIndex];
+      const place = px(r.x + r.w - SSH_BUTTON_W - 4, r.y + Math.round((r.h - 44) / 2) + (phone ? 2 : 4), SSH_BUTTON_W, 44);
+      const b = addButton(a, a.id === 'probe-host' ? 'Probe' : 'SSH', 'ga-card is-compact', place);
+      if (a.id === 'probe-host' && !probeConfirmed) b.dataset.gaPrompt = a.id;
+    }
+
+    // 2) Level 1 only: fixes and shortcuts for the current blade.
+    const fixes = fixActions();
+    const cols = phone ? 2 : Math.max(1, fixes.length);
+    const gap = 8;
+    const btnW = Math.min(250, Math.floor((box.W - 16 - gap * (cols - 1)) / cols));
+    fixes.forEach((a, idx) => {
+      const row = Math.floor(idx / cols);
+      const inRow = Math.min(cols, fixes.length - row * cols);
+      const left = Math.round((box.W - inRow * btnW - (inRow - 1) * gap) / 2) + (idx % cols) * (btnW + gap);
+      const cls = `ga-card ${a.type === 'shortcut' ? 'is-shortcut' : 'is-follow'}${hintsHidden ? ' hints-hidden' : ''}`;
+      const b = addButton(a, a.label, cls, px(left, box.rackBottom + 8 + row * 52, btnW, 44));
+      if (probeConfirmed && idx === 0) b.dataset.gaPrompt = a.id;
     });
+
+    // 3) The clock lives in the ticket bar.
+    addButton(legal.find((a) => a.id === 'wait'), 'Wait', 'is-idle');
 
     if (wasFocused) {
       const nextFocus = (prevAction && hotspots.querySelector(`[data-ga-action="${prevAction}"]`))
@@ -588,7 +486,7 @@
     const st = K.api.status();
     const bladeSig = S.blades.map((b) => `${b.fault || '-'}:${b.osProbed ? 1 : 0}:${b.diagProbed ? 1 : 0}`).join('|');
     const gaState = document.documentElement.dataset.gaState || '';
-    const syncKey = `${S.seed}:${S.turn}:${S.tick}:${S.selectedBlade}:${S.freeOpsLeft}:${st}:${gaState}:${tutActive ? 1 : 0}:${tutStep}:${learnMode ? 1 : 0}:${learnCollapsed ? 1 : 0}:${learnShieldOn ? 1 : 0}:${learnExplainMsg}:${probeConfirmed}:${selectedStage}:${selectedLevel}:${bladeSig}:${terminalStatus.textContent}`;
+    const syncKey = `${S.seed}:${S.turn}:${S.tick}:${S.selectedBlade}:${S.freeOpsLeft}:${st}:${gaState}:${tutActive ? 1 : 0}:${tutStep}:${learnMode ? 1 : 0}:${learnCollapsed ? 1 : 0}:${learnShieldOn ? 1 : 0}:${learnExplainMsg}:${hintsUsedFor(S)}:${probeConfirmed}:${selectedStage}:${selectedLevel}:${bladeSig}:${terminalStatus.textContent}`;
     if (syncKey === lastSyncKey && lastActionKey !== '') {
       drawWorld(lastFrameNow);
       return;
@@ -609,11 +507,13 @@
     secBadge.className = `badge ${S.security <= 30 ? 'is-danger' : S.security <= 60 ? 'is-warn' : ''}`.trim();
 
     goalEl.textContent = probeConfirmed
-      ? 'Apply the matching LPIC-1 fix or ssh next.'
-      : 'Probe the host OS, then run LPIC-1 fixes.';
-
-    activeHostBadge.textContent = `Host: ${active.id}`;
-    activeDistroBadge.textContent = active.osProbed ? `OS: ${active.distroShort}` : 'OS: UNPROBED';
+      ? 'Find the cause of each ticket, then fix it.'
+      : 'Check which Linux this is, then read the ticket.';
+    ticketText.textContent = ticketLine(S, active);
+    ticketText.classList.toggle('is-open', Boolean(active.fault));
+    hintBtn.hidden = !active.fault || st !== 'playing';
+    hintBtn.textContent = hintLabel(active);
+    consoleEl.hidden = st !== 'playing';
     terminalPrompt.textContent = SHELL.promptFor(active);
 
     if (hudLearnBtn) {
@@ -648,12 +548,14 @@
       resultBanner.hidden = true;
       lossCauseEl.hidden = true;
     } else {
-      const box = safeRackBox();
-      const stripTop = Math.floor(innerHeight * 0.66);
-      resultBanner.style.top = `${box.top}px`;
-      resultBanner.style.maxHeight = `${Math.max(120, stripTop - box.top - 8)}px`;
+      const bannerTop = computeRackBox().rackBottom + 8;
+      resultBanner.style.top = `${bannerTop}px`;
+      resultBanner.style.maxHeight = `${innerHeight - bannerTop - 12}px`;
       resultBanner.hidden = false;
-      resultTitle.textContent = st === 'won' ? 'DAWN REACHED — RACK CERTIFIED' : 'RACK TRIPPED — POSTMORTEM';
+      const planned = META.plannedFaults(S);
+      const certified = st === 'won' && S.faultsResolved >= planned;
+      resultBanner.dataset.outcome = st === 'lost' ? 'lost' : certified ? 'certified' : 'survived';
+      resultTitle.textContent = st === 'lost' ? 'RACK TRIPPED — POSTMORTEM' : certified ? 'RACK CERTIFIED' : 'SHIFT SURVIVED — NOT CERTIFIED';
       if (st === 'lost') {
         const cause = S.lossCause || (S.sla <= 0 ? 'sla-breach' : 'security-compromise');
         lossCauseEl.dataset.gaCause = cause;
@@ -664,28 +566,19 @@
       } else {
         lossCauseEl.hidden = true;
       }
-      resultSummary.textContent = `Track: ${stageBadge.textContent} · Fixed: ${S.faultsResolved} · SLA ${S.sla}% · SEC ${S.security}%`;
-      debriefList.replaceChildren();
-      const liRigs = document.createElement('li');
-      liRigs.textContent = S.blades.map((b) => `${b.label}:${b.distroShort}`).join(' · ');
-      debriefList.append(liRigs);
-      if (learnMode && S.rulesSeen.length) {
-        for (const ruleId of S.rulesSeen) {
-          const guide = LEARN_GUIDE[ruleId];
-          const meta = META.FAULT_CATALOG[ruleId];
-          if (!meta) continue;
-          const liStudy = document.createElement('li');
-          liStudy.textContent = guide
-            ? `${ruleId} (${meta.exam}): ${guide.takeaway} — ${meta.followCmd}`
-            : `${ruleId} (${meta.exam}): ${meta.followCmd}`;
-          debriefList.append(liStudy);
-        }
-      } else if (S.rulesSeen.length) {
-        const latest = META.FAULT_CATALOG[S.rulesSeen[S.rulesSeen.length - 1]];
-        const liRules = document.createElement('li');
-        liRules.textContent = `Covered: ${S.rulesSeen.join(', ')} · Key CLI: ${latest.followCmd}`;
-        debriefList.append(liRules);
-      }
+      const unaided = S.incidents.filter((x, i) => x.resolved && !hintsShown.get(i)).length;
+      resultSummary.textContent = `${stageBadge.textContent} · Fixed ${S.faultsResolved} of ${planned}, ${unaided} without hints · SLA ${S.sla}% · SEC ${S.security}%${st === 'won' && !certified ? ' · Fix every ticket to certify the rack.' : ''}`;
+      debriefList.replaceChildren(...S.incidents.map((x) => {
+        const lesson = HOST.lessonById(x.rule, x.incident);
+        const li = document.createElement('li');
+        li.className = x.resolved ? 'is-fixed' : 'is-open';
+        const head = document.createElement('strong');
+        head.textContent = `${x.resolved ? '✓' : '✗'} ${lesson.title} (${x.blade}, objective ${lesson.topic})`;
+        const cmd = document.createElement('code');
+        cmd.textContent = x.cmd;
+        li.append(head, ` ${lesson.why} `, cmd);
+        return li;
+      }));
     }
 
     layoutHotspots();
@@ -694,33 +587,53 @@
     drawWorld(lastFrameNow);
   }
 
-  function diagCmdFor(blade) {
-    if (!blade || !blade.fault) return 'hostnamectl';
-    if (blade.fault === 'K1') return 'systemctl status';
-    if (blade.fault === 'K2') {
-      if (blade.distroFamily === 'deb') return 'dpkg -V app-worker';
-      return 'rpm -V app-worker';
-    }
-    if (blade.fault === 'K3') return 'ps aux';
-    if (blade.fault === 'K4') return 'lsof +L1';
-    if (blade.fault === 'K5') return 'id opsbot';
-    if (blade.fault === 'K6') return 'timedatectl';
-    if (blade.fault === 'K7') return 'ip route';
-    if (blade.fault === 'K8') return 'find / -perm -4000';
-    return 'hostnamectl';
+  // Which ticket of the shift is open on this blade.
+  const ticketIndex = (S, blade) => S.incidents.findLastIndex((x) => x.blade === blade.id && !x.resolved);
+  const hintsUsedFor = (S) => hintsShown.get(ticketIndex(S, S.blades[S.selectedBlade])) || 0;
+
+  // From Level 2 up the ladder stops at the syntax with blanks. Only Level 1 ends with the whole command.
+  function hintLadder(blade) {
+    const lesson = HOST.lessonOf(blade);
+    if (!lesson) return [];
+    return suggestsFixes() ? [...lesson.hints, `Type: ${lesson.answer}`] : lesson.hints;
   }
 
-  function safeFixCmdFor(blade) {
-    if (!blade || !blade.fault || !suggestsFixes()) return null;
-    const f = META.FAULT_CATALOG[blade.fault];
-    if (!f) return null;
-    const match = f.actions.find((a) => {
-      if (a.kind === 'follow') return true;
-      if (a.family && a.family === blade.distroFamily) return true;
-      if (a.families && a.families.includes(blade.distroFamily)) return true;
-      return false;
-    });
-    return match ? { cmd: match.cmd, label: match.label } : null;
+  function hintLabel(blade) {
+    const total = hintLadder(blade).length;
+    const used = Math.min(hintsUsedFor(K.S), total);
+    return used < total ? `Hint ${used + 1}/${total}` : 'Repeat Hint';
+  }
+
+  function giveHint() {
+    const S = K.S;
+    const active = S.blades[S.selectedBlade];
+    if (!active.fault) {
+      appendLine(`[HINT] ${active.id} has no open ticket. ssh to a blade that has one.`, 'is-warn');
+      return;
+    }
+    const ladder = hintLadder(active);
+    const next = Math.min(hintsUsedFor(S) + 1, ladder.length);
+    hintsShown.set(ticketIndex(S, active), next);
+    appendLine(`[HINT ${next}/${ladder.length}] ${ladder[next - 1]}`, 'is-warn');
+    terminalStatus.textContent = next < ladder.length ? 'Hint shown. Type hint for more help.' : 'Last hint shown.';
+    terminalStatus.dataset.gaAudioOccurrence = nextOcc('hint');
+    syncUI();
+  }
+
+  function ticketLine(S, active) {
+    const host = `${active.id} · ${active.osProbed ? active.distroName : 'OS unknown'}`;
+    if (active.fault) return `${host} · Ticket: ${META.symptomOf(active)}.`;
+    const others = S.blades.filter((b) => b.fault).map((b) => b.id);
+    return `${host} · No open ticket. ${others.length ? `Needs you: ${others.join(', ')}.` : 'All clear for now. Wait for the next ticket.'}`;
+  }
+
+  // A first place to look, used by the tutorial.
+  function diagCmdFor(blade) {
+    const n = META.namesOf(blade);
+    const verify = blade.distroFamily === 'deb' ? 'dpkg -V' : 'rpm -V';
+    return ({
+      K1: `systemctl status ${n.unit}`, K2: `${verify} ${n.pkg}`, K3: 'ps aux', K4: 'df -h', K5: `id ${n.user}`, K6: 'timedatectl', K7: 'ip route', K8: 'journalctl',
+    })[blade.fault] || 'hostnamectl';
   }
 
   function pickOtherBlade(S) {
@@ -734,94 +647,6 @@
     if (d) return d.pkgTool;
     return blade.distroFamily === 'deb' ? 'apt / dpkg' : blade.distroFamily === 'suse' ? 'zypper / rpm' : 'dnf / rpm';
   }
-
-  // successNote must stay true for every command the parser accepts as the fix.
-  const LEARN_GUIDE = {
-    K1: {
-      topic: 'K1 · 101-500 · systemd units',
-      takeaway: 'Disabling a service does not stop its socket from starting it; masking does',
-      concept: 'legacy-sync.socket starts legacy-sync.service on demand. disable only removes boot links; mask links the unit to /dev/null.',
-      inspectNote: () => '0 ticks. TriggeredBy shows what keeps starting the service.',
-      fixNote: () => '1 tick. Masks the service, so the socket cannot start it.',
-      pitfall: () => 'Avoid "systemctl disable": the socket can still start the service.',
-      successNote: () => 'Fixed. The socket can no longer start the broken service.',
-      violateExplain: () => '"systemctl disable" only removes boot links, so the socket still starts the service.',
-    },
-    K2: {
-      topic: 'K2 · 101-500 · Package tools',
-      takeaway: 'Verify with dpkg -V or rpm -V, then reinstall with the distro\'s own tool',
-      concept: 'Each Linux family has its own package manager. Verifying shows which files changed; reinstalling restores them.',
-      inspectNote: (b) => b.distroFamily === 'deb'
-        ? '0 ticks. dpkg -V compares the installed files with the package checksums.'
-        : '0 ticks. rpm -V compares the installed files with the package records.',
-      fixNote: (b) => `1 tick. Reinstalls app-worker with ${pkgToolFor(b).split(' ')[0]} on ${b.distroShort}.`,
-      pitfall: (b) => `${b.distroShort} uses ${pkgToolFor(b)}. A plain install says "already newest" and replaces nothing.`,
-      successNote: (b) => `Fixed. Reinstalling restored the packaged binary with ${pkgToolFor(b).split(' ')[0]}.`,
-      violateExplain: (b) => `${b.distroShort} uses ${pkgToolFor(b)}, so another family's package manager does not exist here.`,
-    },
-    K3: {
-      topic: 'K3 · 101-500 · Processes & signals',
-      takeaway: 'Send SIGTERM first; SIGKILL gives a process no chance to save its data',
-      concept: 'SIGTERM (15) asks a process to finish its writes and exit. SIGKILL (9) cannot be caught, so nothing is saved.',
-      inspectNote: () => '0 ticks. Shows PID, parent PID, CPU use and state.',
-      fixNote: () => '1 tick. Sends SIGTERM (15) so the worker can flush its data and exit.',
-      pitfall: () => 'Avoid "kill -9" while the worker still holds unwritten data.',
-      successNote: () => 'Fixed. SIGTERM let the worker flush its data before it exited.',
-      violateExplain: () => '"kill -9" cannot be caught, so the worker loses its unwritten data. Send SIGTERM first.',
-    },
-    K4: {
-      topic: 'K4 · 101-500 · Disk space',
-      takeaway: 'A deleted file keeps its disk blocks until the last process closes it',
-      concept: 'df shows a full disk, but du cannot find the space: a deleted log is still open in app-worker.',
-      inspectNote: () => '0 ticks. Lists deleted files that are still open, with their PID and descriptor.',
-      fixNote: () => '1 tick. Empties the deleted log through its open descriptor.',
-      pitfall: () => 'Avoid deleting more logs: the space belongs to a file that is already deleted.',
-      successNote: () => 'Fixed. The deleted log no longer holds any disk blocks.',
-      violateExplain: () => 'Deleting other logs destroys evidence, and the deleted log that fills the disk is still open.',
-    },
-    K5: {
-      topic: 'K5 · 102-500 · Users & groups',
-      takeaway: 'Append groups with usermod -aG (sudo on Debian and Ubuntu, wheel on RPM distros)',
-      concept: 'The admin group is sudo on Debian and Ubuntu, and wheel on Rocky, Fedora and openSUSE.',
-      inspectNote: () => '0 ticks. Shows which groups opsbot is in.',
-      fixNote: (b) => `1 tick. Adds opsbot to "${b.adminGroup}" and keeps its other groups.`,
-      pitfall: (b) => `Avoid "usermod -G" without "-a": it replaces the whole list. Use "${b.adminGroup}" on ${b.distroShort}.`,
-      successNote: (b) => `Fixed. opsbot is in "${b.adminGroup}" and kept its other groups.`,
-      violateExplain: (b, actionId) => actionId === 'act-k5-wipe-groups'
-        ? '"usermod -G" without "-a" replaces the whole supplementary group list.'
-        : `${b.distroShort} uses the "${b.adminGroup}" group for administrators.`,
-    },
-    K6: {
-      topic: 'K6 · 102-500 · System time',
-      takeaway: 'A wrong clock breaks TLS; fix the clock, not the certificate check',
-      concept: 'This clock is 4 hours slow, so certificates issued since then look "not yet valid".',
-      inspectNote: () => '0 ticks. Shows the local time and whether NTP is active.',
-      fixNote: () => '1 tick. Turns on NTP, which corrects the clock and keeps it correct.',
-      pitfall: () => 'Avoid "curl -k": it hides the clock problem and accepts any certificate.',
-      successNote: () => 'Fixed. The clock is synchronised, so certificates validate again.',
-      violateExplain: () => '"curl -k" accepts any certificate and leaves the clock wrong. Turn on NTP instead.',
-    },
-    K7: {
-      topic: 'K7 · 102-500 · IPv4 routing',
-      takeaway: 'The default gateway must be inside a directly attached subnet',
-      concept: 'A /26 (10.20.4.0/26) holds hosts .1 to .62. The gateway .65 is in the next subnet.',
-      inspectNote: () => '0 ticks. Shows the routing table and its default gateway.',
-      fixNote: () => '1 tick. Points the default route at the site router, 10.20.4.1.',
-      pitfall: () => 'Avoid 10.20.4.65: this blade cannot reach it directly.',
-      successNote: () => 'Fixed. 10.20.4.1 is inside 10.20.4.0/26, so packets can reach the gateway.',
-      violateExplain: () => '10.20.4.65 is outside 10.20.4.0/26 (.1 to .62). Use the site router, 10.20.4.1.',
-    },
-    K8: {
-      topic: 'K8 · 102-500 · SUID audit',
-      takeaway: 'Find SUID files, then remove the bit only where it does not belong',
-      concept: 'A SUID root file runs as root for every user. passwd and sudo need the bit; a local helper script does not.',
-      inspectNote: () => '0 ticks. Lists every file with the SUID bit set.',
-      fixNote: () => '1 tick. Removes the SUID bit from the one unexpected file.',
-      pitfall: () => 'Avoid removing SUID from every match: passwd and sudo would stop working for users.',
-      successNote: () => 'Fixed. diag-helper no longer runs as root for every user.',
-      violateExplain: () => 'passwd and sudo need their SUID bit, so removing it everywhere breaks them for users.',
-    },
-  };
 
   function renderLearnPanel() {
     if (!learnPanel) return;
@@ -855,31 +680,17 @@
       learnConceptEl.textContent = `Linux commands depend on the distro. Check /etc/os-release on ${active.id} first (0 ticks).`;
       learnInspectCmd = 'cat /etc/os-release';
       learnInspectBtn.textContent = `Inspect: ${learnInspectCmd}`;
-      learnInspectNoteEl.textContent = '0 ticks. Reveals distro family, package tool, admin group, and fault.';
-      learnFixCmd = '';
-      learnFixGroup.hidden = true;
-      learnPitfallEl.textContent = 'Tip: Click any command chip to fill the terminal, then press Enter to practice typing.';
-      learnPitfallEl.hidden = false;
-    } else if (active.fault && LEARN_GUIDE[active.fault]) {
-      const guide = LEARN_GUIDE[active.fault];
-      const dCmd = diagCmdFor(active);
-      const fix = safeFixCmdFor(active);
-      learnTopicEl.textContent = guide.topic;
-      learnConceptEl.textContent = guide.concept;
-      learnInspectCmd = dCmd;
-      learnInspectBtn.textContent = `Inspect: ${dCmd}`;
-      learnInspectNoteEl.textContent = guide.inspectNote(active);
-      if (fix) {
-        learnFixCmd = fix.cmd;
-        learnFixBtn.textContent = `Fix: ${fix.cmd}`;
-        learnFixNoteEl.textContent = guide.fixNote(active);
-        learnFixGroup.hidden = false;
-      } else {
-        learnFixCmd = '';
-        learnFixGroup.hidden = true;
-      }
-      learnPitfallEl.textContent = guide.pitfall(active);
-      learnPitfallEl.hidden = false;
+      learnInspectNoteEl.textContent = '0 ticks. Shows the distro and its family.';
+      learnInspectGroup.hidden = false;
+    } else if (active.fault) {
+      const lesson = HOST.lessonOf(active);
+      const used = hintsUsedFor(S);
+      learnTopicEl.textContent = used ? `${active.fault} · ${lesson.title}` : `Ticket ${active.fault}`;
+      learnConceptEl.textContent = used
+        ? hintLadder(active).slice(0, used).join('\n')
+        : 'Read the ticket. Which part of the system could cause it, and which command shows the state of that part?';
+      learnInspectCmd = '';
+      learnInspectGroup.hidden = true;
     } else {
       const otherFaulted = S.blades.find((b, i) => i !== S.selectedBlade && b.fault);
       learnTopicEl.textContent = 'Blade Healthy';
@@ -889,15 +700,12 @@
         learnInspectBtn.textContent = `Switch: ${learnInspectCmd}`;
         learnInspectNoteEl.textContent = '0 ticks (free hop). Connects your terminal to the alerting blade.';
       } else {
-        learnConceptEl.textContent = `All blades are clean! Advance the clock to Tick ${S.maxTicks}/${S.maxTicks} to finish the shift.`;
+        learnConceptEl.textContent = 'All blades are clean. More tickets are on their way: pass the time until they arrive.';
         learnInspectCmd = 'wait';
         learnInspectBtn.textContent = 'Advance: wait';
         learnInspectNoteEl.textContent = '1 tick. Monitors the healthy rack and checks for new incidents.';
       }
-      learnFixCmd = '';
-      learnFixGroup.hidden = true;
-      learnPitfallEl.textContent = 'Tip: Read-only checks cost 0 ticks. Only fixes and wait advance the shift clock.';
-      learnPitfallEl.hidden = false;
+      learnInspectGroup.hidden = false;
     }
 
     if (learnExplainMsg) {
@@ -958,7 +766,7 @@
     if (tutStep === 0) {
       tutStepBadge.textContent = 'Step 1/4';
       tutTitleEl.textContent = 'Discover the Blade OS (0 ticks)';
-      tutBodyEl.textContent = `Check ${active.id} OS first. Type cat /etc/os-release or click Probe Host.`;
+      tutBodyEl.textContent = `Check which Linux ${active.id} runs. Type cat /etc/os-release or click Probe.`;
       tutSuggestedCmd = 'cat /etc/os-release';
       tutTryBtn.textContent = `Try: ${tutSuggestedCmd}`;
       tutTryBtn.hidden = false;
@@ -967,24 +775,19 @@
       tutStepBadge.textContent = 'Step 2/4';
       tutTitleEl.textContent = 'Diagnose Before Fixing (0 ticks)';
       tutBodyEl.textContent = active.fault
-        ? `Read-only diagnostics cost 0 ticks. Inspect ${active.fault} on ${active.id}.`
-        : 'Read-only diagnostics cost 0 ticks. Run a quick host check in the shell.';
+        ? `Looking around costs 0 ticks. The ticket above the terminal says: ${META.symptomOf(active)}.`
+        : 'Looking around costs 0 ticks. Run a quick host check in the shell.';
       tutSuggestedCmd = dCmd;
       tutTryBtn.textContent = `Try: ${tutSuggestedCmd}`;
       tutTryBtn.hidden = false;
     } else if (tutStep === 2) {
       tutStepBadge.textContent = 'Step 3/4';
-      tutTitleEl.textContent = 'Apply the Matching LPIC-1 Fix (1 tick)';
-      const fix = safeFixCmdFor(active);
-      if (fix) {
-        const osTag = active.osProbed ? active.distroShort : 'this blade';
-        tutBodyEl.textContent = `Fix ${active.fault} on ${osTag}. Type the safe command or click ${fix.label}.`;
-        tutSuggestedCmd = fix.cmd;
+      tutTitleEl.textContent = 'Fix the Cause (1 tick)';
+      if (active.fault) {
+        tutBodyEl.textContent = `Type the command that fixes ${active.id}${suggestsFixes() ? ', or click a fix button' : ''}. Stuck? Type hint, and again for the next hint.`;
+        tutSuggestedCmd = 'hint';
         tutTryBtn.textContent = `Try: ${tutSuggestedCmd}`;
         tutTryBtn.hidden = false;
-      } else if (active.fault) {
-        tutBodyEl.textContent = `Type the command that fixes ${active.fault} on ${active.id}. man <command> explains the tools.`;
-        tutTryBtn.hidden = true;
       } else {
         const target = pickOtherBlade(S);
         tutBodyEl.textContent = `${active.id} is healthy. Switch to ${target.id} to practice a fix.`;
@@ -995,8 +798,8 @@
     } else if (tutStep === 3) {
       const target = pickOtherBlade(S);
       tutStepBadge.textContent = 'Step 4/4';
-      tutTitleEl.textContent = 'Switch Blades & Survive to Dawn';
-      tutBodyEl.textContent = `Type ssh ${target.id} or click ${target.label} to triage other blades until Tick ${S.maxTicks}/${S.maxTicks}.`;
+      tutTitleEl.textContent = 'Switch Blades';
+      tutBodyEl.textContent = `Type ssh ${target.id} or click ${target.label} to work on another blade. Fix every ticket to certify the rack.`;
       tutSuggestedCmd = `ssh ${target.id}`;
       tutTryBtn.textContent = `Try: ${tutSuggestedCmd}`;
       tutTryBtn.hidden = false;
@@ -1049,14 +852,8 @@
       if (learnShieldArmedKey !== guardKey) {
         learnShieldArmedKey = guardKey;
         const active = K.S.blades[K.S.selectedBlade];
-        const guide = active.fault ? LEARN_GUIDE[active.fault] : null;
-        const fix = safeFixCmdFor(active);
-        const reason = typedReason || (guide
-          ? guide.violateExplain(active, actionId)
-          : 'That command causes a penalty on this blade.');
-        const hint = fix
-          ? ` Try "${fix.cmd}" instead, or repeat once more to test the penalty.`
-          : ' Repeat once more to test the real penalty.';
+        const reason = typedReason || `${HOST.lessonOf(active)?.harm ?? 'That command causes a penalty on this blade.'}`;
+        const hint = ' Type hint for help, or repeat the command to take the penalty.';
         learnExplainMsg = `Safety Net paused risky fix: ${reason}${hint}`;
         learnExplainWarn = true;
         learnCollapsed = false;
@@ -1075,6 +872,8 @@
       }
     }
 
+    const before = K.S.blades[K.S.selectedBlade];
+    const lesson = HOST.lessonOf(before);
     const ok = K.api.step(actionId);
     if (!ok) return false;
     learnShieldArmedKey = '';
@@ -1093,7 +892,7 @@
       const f = active.fault ? META.FAULT_CATALOG[active.fault] : null;
       statusMsg = `Probed ${active.id}: ${active.distroShort}${f ? ` · ${f.ruleId}` : ' · OK'}`;
       reactionFlash = { blade: active.id, ok: true, at: lastFrameNow };
-      appendLine(`$ hostnamectl && check-telemetry\nOS: ${active.distroName} (${active.distroFamily.toUpperCase()})${f ? `\nALERT [${f.ruleId}]: ${f.symptom}` : '\nSystem healthy.'}`, 'is-ok');
+      appendLine(`$ hostnamectl\nOS: ${active.distroName} (${active.distroFamily.toUpperCase()})${f ? `\nTICKET [${f.ruleId}]: ${META.symptomOf(active)}` : '\nSystem healthy.'}`, 'is-ok');
       if (tutActive && tutStep === 0) {
         tutStep = 1;
         tutFeedbackMsg = `Detected ${active.distroShort} on ${active.id}.`;
@@ -1101,7 +900,7 @@
       }
       if (learnMode) {
         learnExplainMsg = f
-          ? `Found ${active.distroShort} with ${f.ruleId}. Read the tip above and inspect it before you fix it.`
+          ? `This is ${active.distroShort}. Find the cause of the ticket before you change anything.`
           : `Found ${active.distroShort}. This blade is healthy — switch to an alerting blade.`;
         learnExplainWarn = false;
       }
@@ -1122,36 +921,30 @@
         learnExplainWarn = false;
       }
     } else if (ev?.kind === 'remediate' && ev.outcome === 'success') {
-      statusMsg = `${ev.blade} [${ev.rule}] resolved cleanly!`;
+      statusMsg = `${ev.blade}: ticket ${ev.rule} closed.`;
       soundType = 'success';
       reactionFlash = { blade: ev.blade, ok: true, at: lastFrameNow };
-      appendLine(`[OK] ${ev.blade} [${ev.rule}] stabilized cleanly.`, 'is-ok');
+      appendLine(`[OK] ${ev.blade}: ticket ${ev.rule} closed. ${lesson.why}`, 'is-ok');
       if (tutActive && tutStep <= 2 && S.faultsResolved > tutStartResolved) {
         tutStep = 3;
-        tutFeedbackMsg = `Resolved ${ev.rule} cleanly on ${ev.blade}!`;
+        tutFeedbackMsg = `Ticket ${ev.rule} closed on ${ev.blade}.`;
         tutFeedbackWarn = false;
       }
       if (learnMode) {
-        const guide = LEARN_GUIDE[ev.rule];
-        const active = S.blades[S.selectedBlade];
-        learnExplainMsg = guide ? guide.successNote(active) : `Resolved ${ev.rule} cleanly!`;
+        learnExplainMsg = `Fixed. ${lesson.why}`;
         learnExplainWarn = false;
       }
     } else if (ev?.kind === 'remediate' && ev.outcome === 'violate') {
-      statusMsg = `${ev.blade} [${ev.rule}] shortcut failed — fault persists!`;
+      statusMsg = `${ev.blade}: ticket ${ev.rule} is still open.`;
       soundType = 'costly';
       reactionFlash = { blade: ev.blade, ok: false, at: lastFrameNow };
-      appendLine(`[ERR] ${ev.blade} [${ev.rule}] misconception penalty applied!`, 'is-err');
+      appendLine(`[ERR] ${ev.blade}: that cost SLA and security. ${typedReason ? '' : lesson.harm}`.trim(), 'is-err');
       if (tutActive && tutStep <= 2) {
-        tutFeedbackMsg = 'That shortcut drained SLA/Security. Try the safe LPIC-1 fix instead.';
+        tutFeedbackMsg = 'That shortcut drained SLA/Security. Look for the cause, or type hint.';
         tutFeedbackWarn = true;
       }
       if (learnMode) {
-        const guide = LEARN_GUIDE[ev.rule];
-        const active = S.blades[S.selectedBlade];
-        learnExplainMsg = typedReason || guide
-          ? `Penalty applied: ${typedReason || guide.violateExplain(active, actionId)}`
-          : 'Shortcut failed and drained SLA/Security. Try a safer fix.';
+        learnExplainMsg = `Penalty applied: ${typedReason || lesson.harm}`;
         learnExplainWarn = true;
       }
     } else if (ev?.kind === 'wait') {
@@ -1201,6 +994,10 @@
       terminalOutput.replaceChildren();
       return;
     }
+    if (parsed.kind === 'hint') {
+      giveHint();
+      return;
+    }
     if (parsed.kind === 'tutorial') {
       appendLine(parsed.out, 'is-ok');
       openTutorial(false);
@@ -1209,7 +1006,7 @@
     }
     if (parsed.kind === 'learn') {
       const next = parsed.mode === 'on' ? true : parsed.mode === 'off' ? false : !learnMode;
-      appendLine(next ? 'Learning Mode enabled. Live LPIC-1 hints and Safety Net active.' : 'Learning Mode disabled.', 'is-ok');
+      appendLine(next ? 'Learning Mode enabled. Tips and Safety Net active.' : 'Learning Mode disabled.', 'is-ok');
       setLearnMode(next);
       terminalStatus.textContent = next ? 'Learning Mode enabled.' : 'Learning Mode disabled.';
       return;
@@ -1238,10 +1035,10 @@
       }
       if (learnMode) {
         if (parsed.exitCode !== 0) {
-          learnExplainMsg = `Command did not run on ${active.distroShort}. Check the Distro Chart or use Inspect above.`;
+          learnExplainMsg = `That command reported a problem on ${active.id}. The output says why, and the Distro Chart lists each distro's tools.`;
           learnExplainWarn = true;
         } else if (probedNow) {
-          learnExplainMsg = `Detected ${active.distroShort}! Now read the concept, inspect the fault and fix it.`;
+          learnExplainMsg = `Detected ${active.distroShort}! Now find the cause of the ticket.`;
           learnExplainWarn = false;
         } else {
           learnExplainMsg = 'Read-only check cost 0 ticks. Review the output, then fix the fault.';
@@ -1256,6 +1053,7 @@
       return;
     }
     if (parsed.kind === 'action') {
+      // The parser already changed the simulated host. A fix closes the ticket; anything else leaves it open.
       const preLog = parsed.text ? { text: parsed.text, cls: parsed.bad ? 'is-err' : 'is-ok' } : null;
       triggerAction(parsed.actionId, false, preLog, parsed.reason);
       return;
@@ -1274,14 +1072,16 @@
       return;
     }
     if (parsed.kind === 'info') {
+      const note = parsed.still ? '[LAB] Something changed, but the ticket is still open.' : parsed.out.split('\n')[0];
       appendLine(parsed.out);
+      if (parsed.still) appendLine(note, 'is-warn');
       if (learnMode) {
-        learnExplainMsg = parsed.out.split('\n')[0];
+        learnExplainMsg = note.replace('[LAB] ', '');
         learnExplainWarn = false;
         syncUI();
       }
       const occ = nextOcc('cli-info');
-      terminalStatus.textContent = parsed.out.split('\n')[0];
+      terminalStatus.textContent = note.replace('[LAB] ', '') || 'Done.';
       terminalStatus.dataset.gaAudioOccurrence = occ;
       AUDIO.playTick(occ);
       return;
@@ -1348,7 +1148,7 @@
   toggleHintsBtn.addEventListener('click', () => {
     hintsHidden = !hintsHidden;
     toggleHintsBtn.setAttribute('aria-pressed', String(hintsHidden));
-    toggleHintsBtn.textContent = hintsHidden ? 'Show Hints' : 'Hide Hints';
+    toggleHintsBtn.textContent = hintsHidden ? 'Show Labels' : 'Hide Labels';
     lastActionKey = '';
     layoutHotspots();
   });
@@ -1515,11 +1315,7 @@
     terminalInput.focus();
   });
 
-  learnFixBtn?.addEventListener('click', () => {
-    if (!learnFixCmd) return;
-    terminalInput.value = learnFixCmd;
-    terminalInput.focus();
-  });
+  hintBtn.addEventListener('click', giveHint);
 
   let lifeRevision = 0;
   let lifeLastAction = null;
@@ -1530,6 +1326,7 @@
       lifeLastAction = null;
       lastSyncKey = '';
       lastActionKey = '';
+      if (ev === 'reset') hintsShown.clear();
       learnShieldArmedKey = '';
       learnExplainMsg = '';
       learnExplainWarn = false;

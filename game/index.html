@@ -26,7 +26,7 @@
       </div>
     </div>
     <div class="hud-bottom">
-      <p id="goal" data-ga-goal>Probe the host OS, then run LPIC-1 fixes.</p>
+      <p id="goal" data-ga-goal>Check which Linux this is, then read the ticket.</p>
       <div class="hud-meters">
         <span id="stage-badge" class="badge badge-stage">Full Shift</span>
         <span id="clock-badge" class="badge">Tick 0/6</span>
@@ -51,64 +51,14 @@
     <section data-ga-history-container hidden></section>
   </section>
 
-  <aside id="tutorial-coach" aria-label="Interactive LPIC-1 Tutorial" aria-live="polite" hidden>
-    <div class="tut-head">
-      <div class="tut-heading">
-        <span id="tut-step" class="badge badge-stage">Step 1/4</span>
-        <strong id="tut-title">Discover the Blade OS</strong>
-      </div>
-      <div class="tut-nav">
-        <button id="tut-prev" type="button">Back</button>
-        <button id="tut-next" type="button">Next</button>
-        <button id="tut-guide-btn" type="button">Quick Guide</button>
-        <button id="tut-close" type="button">Close</button>
-      </div>
-    </div>
-    <div class="tut-body-row">
-      <p id="tut-body">Run cat /etc/os-release or click Probe Host to see the OS.</p>
-      <button id="tut-try-cmd" type="button" class="tut-cmd-chip">Try: cat /etc/os-release</button>
-    </div>
-    <p id="tut-feedback" hidden></p>
-  </aside>
-
-  <aside id="learn-panel" aria-label="LPIC-1 Learning Mode Coach" aria-live="polite" hidden>
-    <div class="learn-head">
-      <div class="learn-heading">
-        <span id="learn-badge" class="badge learn-badge">Learning Mode</span>
-        <span id="learn-topic" class="badge badge-stage">OS Discovery</span>
-        <span id="learn-distro-ref" class="learn-distro-ref">Probe blade to see distro tools.</span>
-      </div>
-      <div class="learn-nav">
-        <button id="learn-shield-btn" type="button" aria-pressed="true">Safety Net: On</button>
-        <button id="learn-guide-btn" type="button">Distro Chart</button>
-        <button id="learn-collapse-btn" type="button" aria-expanded="true">Hide</button>
-        <button id="learn-off-btn" type="button">Exit</button>
-      </div>
-    </div>
-    <div id="learn-body">
-      <p id="learn-concept">Linux distributions use different tools. Check /etc/os-release first.</p>
-      <div class="learn-actions-row">
-        <div class="learn-cmd-group">
-          <button id="learn-inspect-btn" type="button" class="tut-cmd-chip">Inspect: cat /etc/os-release</button>
-          <span id="learn-inspect-note" class="learn-note">0 ticks. Shows the Linux distribution name and family.</span>
-        </div>
-        <div class="learn-cmd-group" id="learn-fix-group" hidden>
-          <button id="learn-fix-btn" type="button" class="learn-fix-chip">Fix: systemctl mask legacy-sync.service</button>
-          <span id="learn-fix-note" class="learn-note">1 tick. Resolves the active LPIC-1 fault safely.</span>
-        </div>
-      </div>
-      <p id="learn-pitfall" class="learn-pitfall" hidden></p>
-      <p id="learn-explain" hidden></p>
-    </div>
-  </aside>
-
   <dialog id="tutorial-guide" class="ga-panel" closedby="any" aria-labelledby="guide-title">
     <h2 id="guide-title">Rack Zero Quick Guide</h2>
     <ol class="guide-steps">
-      <li><strong>Probe OS (0 ticks):</strong> Type <code>cat /etc/os-release</code> or click the active blade to reveal its Linux distro and fault.</li>
-      <li><strong>Diagnose (0 ticks):</strong> Run read-only tools like <code>ps aux</code>, <code>df -h</code>, <code>lsof +L1</code>, <code>ip route</code>, or <code>timedatectl</code>.</li>
-      <li><strong>Apply Distro Fix (1 tick):</strong> Type the LPIC-1 fix. Level 1 also shows it as a button. Unsafe shortcuts drain SLA and Security.</li>
-      <li><strong>Switch Blades:</strong> Type <code>ssh app-02</code> or click another blade. Reach Tick 6/6 with SLA and Security above 0%.</li>
+      <li><strong>Check the OS (0 ticks):</strong> Type <code>cat /etc/os-release</code> or click Probe. Tools and group names depend on the distro.</li>
+      <li><strong>Find the cause (0 ticks):</strong> The ticket gives only the symptom. Use tools like <code>systemctl status</code>, <code>journalctl</code>, <code>ps aux</code>, <code>df -h</code> or <code>ip route</code>.</li>
+      <li><strong>Fix it (1 tick):</strong> Any command that really solves the problem counts, in one step or several. Harmful commands drain SLA and Security.</li>
+      <li><strong>Stuck?</strong> Type <code>hint</code>, and again for the next one: first the idea, then the tool, then the syntax with blanks. Level 1 also gives the command.</li>
+      <li><strong>Switch blades:</strong> Type <code>ssh app-02</code> or click SSH. Fix every ticket to certify the rack.</li>
     </ol>
     <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="guide-table-caption">
       <table class="guide-table">
@@ -153,35 +103,85 @@
     </form>
   </dialog>
 
-  <section id="terminal-dock" aria-label="Interactive Linux SSH Terminal">
-    <div id="terminal-header">
-      <div class="term-meta">
-        <span id="active-host-badge" class="term-pill">Host: gw-01</span>
-        <span id="active-distro-badge" class="term-pill">OS: UNPROBED</span>
-        <span id="terminal-status" data-ga-feedback data-ga-audio-occurrence="init-0" role="status" aria-live="polite">Ready on gw-01. Type cat /etc/os-release or help.</span>
+  <div id="console">
+    <section id="ticket-bar" aria-label="Current ticket">
+      <p id="ticket-text" aria-live="polite"></p>
+      <button id="toggle-hints" type="button" aria-pressed="false">Hide Labels</button>
+      <button id="btn-hint" type="button">Hint</button>
+      <div id="ticket-actions"></div>
+    </section>
+
+    <aside id="tutorial-coach" aria-label="Interactive LPIC-1 Tutorial" aria-live="polite" hidden>
+      <div class="tut-head">
+        <div class="tut-heading">
+          <span id="tut-step" class="badge badge-stage">Step 1/4</span>
+          <strong id="tut-title">Discover the Blade OS</strong>
+        </div>
+        <div class="tut-nav">
+          <button id="tut-prev" type="button">Back</button>
+          <button id="tut-next" type="button">Next</button>
+          <button id="tut-guide-btn" type="button">Quick Guide</button>
+          <button id="tut-close" type="button">Close</button>
+        </div>
       </div>
-      <div class="term-tools">
-        <button id="toggle-hints" type="button" aria-pressed="false">Hide Hints</button>
+      <div class="tut-body-row">
+        <p id="tut-body">Run cat /etc/os-release or click Probe Host to see the OS.</p>
+        <button id="tut-try-cmd" type="button" class="tut-cmd-chip">Try: cat /etc/os-release</button>
       </div>
-    </div>
-    <div id="terminal-output" tabindex="0" role="log" aria-live="off" aria-label="Terminal scrollback"></div>
-    <form id="terminal-form" autocomplete="off">
-      <label id="terminal-prompt" for="terminal-input">root@gw-01:~#</label>
-      <input id="terminal-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Type LPIC-1 command (Tab, help)..." aria-label="Linux terminal command input" />
-      <button id="btn-tab" type="button" aria-label="Tab autocomplete">Tab</button>
-      <button id="btn-run" type="submit">Run</button>
-    </form>
-    <div id="quick-tokens" aria-label="Quick terminal commands">
-      <button type="button" class="tok-btn" data-cmd="cat /etc/os-release">os-release</button>
-      <button type="button" class="tok-btn" data-cmd="ps aux">ps aux</button>
-      <button type="button" class="tok-btn" data-cmd="df -h">df -h</button>
-      <button type="button" class="tok-btn" data-cmd="ip route">ip route</button>
-    </div>
-  </section>
+      <p id="tut-feedback" hidden></p>
+    </aside>
+
+    <aside id="learn-panel" aria-label="LPIC-1 Learning Mode Coach" aria-live="polite" hidden>
+      <div class="learn-head">
+        <div class="learn-heading">
+          <span id="learn-badge" class="badge learn-badge">Learning Mode</span>
+          <span id="learn-topic" class="badge badge-stage">OS Discovery</span>
+          <span id="learn-distro-ref" class="learn-distro-ref">Probe blade to see distro tools.</span>
+        </div>
+        <div class="learn-nav">
+          <button id="learn-shield-btn" type="button" aria-pressed="true">Safety Net: On</button>
+          <button id="learn-guide-btn" type="button">Distro Chart</button>
+          <button id="learn-collapse-btn" type="button" aria-expanded="true">Hide</button>
+          <button id="learn-off-btn" type="button">Exit</button>
+        </div>
+      </div>
+      <div id="learn-body">
+        <p id="learn-concept">Linux distributions use different tools. Check /etc/os-release first.</p>
+        <div class="learn-actions-row">
+          <div class="learn-cmd-group" id="learn-inspect-group">
+            <button id="learn-inspect-btn" type="button" class="tut-cmd-chip">Inspect: cat /etc/os-release</button>
+            <span id="learn-inspect-note" class="learn-note">0 ticks. Shows the Linux distribution name and family.</span>
+          </div>
+        </div>
+        <p id="learn-explain" hidden></p>
+      </div>
+    </aside>
+
+    <section id="terminal-dock" aria-label="Interactive Linux SSH Terminal">
+      <div id="terminal-header">
+        <div class="term-meta">
+          <span id="terminal-status" data-ga-feedback data-ga-audio-occurrence="init-0" role="status" aria-live="polite">Ready on gw-01. Type cat /etc/os-release or help.</span>
+        </div>
+      </div>
+      <div id="terminal-output" tabindex="0" role="log" aria-live="off" aria-label="Terminal scrollback"></div>
+      <form id="terminal-form" autocomplete="off">
+        <label id="terminal-prompt" for="terminal-input">root@gw-01:~#</label>
+        <input id="terminal-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Type LPIC-1 command (Tab, help)..." aria-label="Linux terminal command input" />
+        <button id="btn-tab" type="button" aria-label="Tab autocomplete">Tab</button>
+        <button id="btn-run" type="submit">Run</button>
+      </form>
+      <div id="quick-tokens" aria-label="Quick terminal commands">
+        <button type="button" class="tok-btn" data-cmd="cat /etc/os-release">os-release</button>
+        <button type="button" class="tok-btn" data-cmd="ps aux">ps aux</button>
+        <button type="button" class="tok-btn" data-cmd="df -h">df -h</button>
+        <button type="button" class="tok-btn" data-cmd="ip route">ip route</button>
+      </div>
+    </section>
+  </div>
 
   <dialog data-ga-run-ready class="ga-panel" aria-labelledby="ready-title" open>
     <h2 id="ready-title">Rack Zero: Night Shift</h2>
-    <p data-ga-goal>Probe the host OS, then run LPIC-1 fixes.</p>
+    <p data-ga-goal>Read each ticket, find the cause, and fix it from the shell.</p>
     <p id="rules">Pick an exam track and start.</p>
     <div class="toggles" role="group" aria-label="LPIC-1 Exam Stage Selection">
       <button type="button" data-stage-mode="exam-101" aria-pressed="false">Stage 1: 101-500</button>
@@ -215,6 +215,7 @@
 
   <script src="ga-kernel.js"></script>
   <script src="rules.js"></script>
+  <script src="host.js"></script>
   <script src="shell-parser.js"></script>
   <script src="audio.js"></script>
   <script src="main.js"></script>
