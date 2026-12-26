@@ -381,7 +381,7 @@ window.RACK_EXAM_TEXT = [...(window.RACK_EXAM_TEXT || []), String.raw`
 = OnCalendar uses the wall clock. OnBootSec and OnUnitActiveSec count from an event.
 ? once-two | Which two tools run a job a single time at a later moment? (Choose two.)
 + at
-+ systemd-run with --on-calendar or --on-active
++ systemd-run --on-active
 - anacron
 - crontab -e
 = cron and anacron are made for jobs that repeat.
@@ -942,12 +942,12 @@ window.RACK_EXAM_TEXT = [...(window.RACK_EXAM_TEXT || []), String.raw`
 - It lists the rules of the firewall
 - It assigns names to network cards
 = Scan only computers that you are allowed to test. ss shows the same from inside a host.
-? chage-expire | A contractor's account must stop working after 30 June 2027. Which command?
+? chage-expire | A contractor's account must no longer work from 30 June 2027 on. Which command?
 + chage -E 2027-06-30 ben
 - chage -M 2027-06-30 ben
 - chage -W 2027-06-30 ben
 - passwd -x 2027-06-30 ben
-= -E sets the end of the ACCOUNT. -M and passwd -x set the maximum age of the password in days.
+= -E sets the date on which the ACCOUNT stops working. -M and passwd -x set the maximum age of the password in days.
 ? open-ports-two | Which two commands show programs that listen on network ports of this host? (Choose two.)
 + ss -tulpn
 + lsof -i

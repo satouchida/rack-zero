@@ -276,7 +276,7 @@
       el('p', { class: 'score' }, `${g.percent}% `, el('small', {}, `${g.right} of ${g.total} right`)),
       timed && el('div', { class: 'card' },
         el('h2', {}, 'What this number means'),
-        el('p', {}, 'It is an estimate, not a pass or a fail. LPI gives 200 to 800 points and you need 500, but it does not publish how right answers become points. Our questions may also be easier or harder than the real ones.'),
+        el('p', {}, 'It is an estimate, not a pass or a fail. LPI gives 200 to 800 points and you need 500. How many right answers that takes depends on the questions you get, and LPI does not publish the calculation. Our questions may also be easier or harder than the real ones.'),
         el('p', {}, 'We suggest 80% or more in several mock exams before you book. That is our own margin, not a rule from LPI.')),
       timed && el('h2', {}, 'By topic'),
       timed && el('ul', { class: 'topics' }, g.topics.map((t) => el('li', {}, el('span', {}, `${t.key} ${TOPICS[t.key]}`), el('span', {}, `${t.right} of ${t.total}`), el('meter', { min: 0, max: t.total, value: t.right, 'aria-hidden': 'true' })))),

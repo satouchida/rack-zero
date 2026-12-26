@@ -339,7 +339,7 @@ window.RACK_EXAM_TEXT = [...(window.RACK_EXAM_TEXT || []), String.raw`
 ? zypper-install | Which command installs the package vim on openSUSE?
 + zypper install vim
 - zypper get vim
-- yast -i zypper vim
+- zypper -i vim
 - zypper -U vim
 = zypper in is the short form. zypper se searches and zypper rm removes.
 ? yum-local | What does yum do that rpm alone does not?
@@ -351,8 +351,8 @@ window.RACK_EXAM_TEXT = [...(window.RACK_EXAM_TEXT || []), String.raw`
 ? rpm-owner-two | Which two commands name the package that the file /etc/hosts belongs to? (Choose two.)
 + rpm -qf /etc/hosts
 + dnf provides /etc/hosts
-- rpm -ql /etc/hosts
-- dnf info /etc/hosts
+- rpm -ql hosts
+- dnf info hosts
 = rpm looks only at installed packages. dnf provides (or yum provides) also searches the repositories.
 
 # 102.6
@@ -685,8 +685,8 @@ window.RACK_EXAM_TEXT = [...(window.RACK_EXAM_TEXT || []), String.raw`
 + ps aux
 - ps
 - jobs -l
-- ps -t
-= ps alone shows only the processes of your terminal. ps -ef gives a similar full list.
+- ps T
+= ps alone and ps T show only processes of your terminal. ps -ef gives a similar full list.
 ? watch-cmd | You want to see the output of df -h again every five seconds. What do you type?
 + watch -n 5 df -h
 - repeat 5 df -h

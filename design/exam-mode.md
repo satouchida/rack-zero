@@ -4,15 +4,24 @@ A separate page (`game/exam.html`) with exam-style questions. It shares only the
 
 ## What follows LPI, and what is our own
 
+Looked up online on 2026-12-26.
+
 | Point | Source |
 | --- | --- |
-| 60 questions in 90 minutes, multiple-choice and fill-in-the-blank | lpi.org, LPIC-1 overview (read 2026-12-26) |
-| One question for each weight point of an objective | lpi.org FAQ (read 2026-12-26) |
-| 200 to 800 points, 500 to pass, right answers needed not published | lpi.org FAQ (read 2026-12-26) |
-| "Choose two" counts only when both are right | Our choice. LPI does not say how it scores these |
-| Share of typed questions (15%) and "choose two" (5%) | Our choice. LPI gives no numbers |
+| 60 questions in 90 minutes, multiple-choice and fill-in-the-blank | [LPIC-1 page](https://www.lpi.org/our-certifications/lpic-1-overview/), [FAQ](https://www.lpi.org/about-lpi/frequently-asked-questions/) |
+| One question for each weight point of an objective | [FAQ](https://www.lpi.org/about-lpi/frequently-asked-questions/) |
+| 200 to 800 points, 500 to pass. The right answers needed depend on the questions a candidate gets | [FAQ](https://www.lpi.org/about-lpi/frequently-asked-questions/) |
+| The passing line comes from expert ratings of the questions (a modified Angoff study), and questions come in random order | [Certification development standards](https://www.lpi.org/value-of-certification/our-certification-development-standards/) |
+| Questions with several right answers exist | A candidate's report on [LPI's blog](https://www.lpi.org/blog/2026/02/12/how-i-scored-100-on-the-linux-essentials-exam/), about Linux Essentials. LPI's own pages do not say it for LPIC-1 |
+| After a failed exam: wait one week, then 14 days after each further try | [Policies](https://www.lpi.org/policies/), text from 2010 |
+| "Choose two" counts only when both are right | Our choice |
+| An open question counts as wrong, a wrong answer costs nothing extra | Our choice |
+| Typed answers: extra spaces and a leading sudo do not matter, upper and lower case do | Our choice |
+| Share of typed questions (15%) and "choose two" (5%) | Our choice |
 | 80% as a margin before booking | Our suggestion, not an LPI rule |
 | Short Exam, practice by objective | Our own |
+
+No LPI page we found says how right answers become points, how "choose several" and typed answers are scored, whether wrong answers cost points, or whether some questions do not count.
 
 ## Questions
 
@@ -22,9 +31,9 @@ A separate page (`game/exam.html`) with exam-style questions. It shares only the
 
 ## How the facts were checked
 
-- Shell, text-tool, permission and network-mask questions: the central commands were run with the real tools.
-- Options of admin commands (systemd, shadow, dpkg, apt, cups, chrony, util-linux and others): looked up in the manual pages.
-- Not every single sentence was looked up. Well-known facts such as port numbers, runlevels or vi keys were written from knowledge.
+- All commands in the questions, both right and wrong options, were checked on 2026-12-26. Most were run on Ubuntu 24.04 to see that the right ones work and the wrong ones fail or do something else.
+- Where running was not possible, the manual page or the built-in help was used: commands that need a running systemd, a printer, an X server, removable hardware or a Red Hat or openSUSE system, and commands that stop the machine.
+- Explanations and other facts were not checked sentence by sentence.
 
 ## Not settled
 
