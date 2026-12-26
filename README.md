@@ -22,9 +22,13 @@ Manage four live server blades (`gw-01`, `app-02`, `db-03`, `vault-04`) through 
   - The rack is **certified** only when every ticket is fixed. Reaching the end with open tickets counts as survived, not certified.
 - **Four Difficulty Levels** (Ready screen or `?level=1|2|3|4`): Level 1 shows fix buttons. Levels 2, 3 and 4 (Pro) remove them, so you have to type the fix yourself.
 - **Hint ladder:** type `hint` or click **Hint** for the idea, then the tool, then the syntax with blanks. Only Level 1 ends with the full command. Hints cost nothing, and the debrief counts tickets fixed without them.
+- **Drills for every objective:** **Drills** on the start screen opens 176 short tasks for all 42 LPIC-1 objectives, ten at a time. They are separate from the shifts.
+  - Shell tasks run in a small simulated shell, and `vi` tasks in a small simulated `vi`. Any route that gives the right result counts.
+  - Regular expressions are tested on lines they must and must not find. Admin commands are typed, and facts such as printing or X11 are short questions.
+  - Each drill has two hints, an answer and a short lesson. Common mistakes get their own explanation. Drills use the same reviews and objective map as the shifts.
 - **Progress that sticks:** the browser keeps, for each fault and LPIC-1 objective, the attempts, fixes on your own, hints and last date. A fault you missed or needed help with comes back first the next day. One you fix on your own comes back after 1, 3, 7 and then 21 days. Level 1 shows the fix on a button, so its fixes count as practice with help.
   - **Review Due** (Ready screen) plays only what is due, up to six faults. **Retry Missed** (debrief) plays only what you missed in that shift.
-  - **My Progress** shows your weakest objectives and a map of all 42 objectives with LPI's weights, including those the game does not cover yet.
+  - **My Progress** shows your weakest objectives and a map of all 42 objectives with LPI's weights.
   - **Export File** and **Import File** move progress between browsers. Importing joins the two without counting anything twice. Nothing is sent to a server.
   - A pinned `?seed=<N>` shift is recorded but not reordered, so the link stays the same for everyone.
 - **Beginner-Friendly Learning Mode:** Toggle on from the Ready screen (**Learning Mode: On/Off**), the desktop HUD (**Learn: On/Off**), the Pause menu, URL `?learn=1`, or by typing `learn`, `learn on`, or `learn off` in the shell. Includes:
@@ -59,8 +63,8 @@ node --test "tests/*.test.mjs"
 
 ## Project Layout
 
-- `game/` — Playable HTML5 Canvas + SSH terminal simulation (`index.html`, `main.js`, `rules.js`, `host.js`, `shell-parser.js`, `progress.js`, `audio.js`, `ga-kernel.js`, `style.css`, `i18n/en.json`). `rules.js` decides which faults arrive, `host.js` models each server and holds the hints, `shell-parser.js` runs commands on it, `progress.js` keeps the saved progress and decides when a fault comes back
-- `tests/` — Command-checking tests (which commands fix, damage, or do nothing) and full-shift checks
+- `game/` — Playable HTML5 Canvas + SSH terminal simulation (`index.html`, `main.js`, `rules.js`, `host.js`, `shell-parser.js`, `progress.js`, `drills.js`, `drills-ui.js`, `sandbox.js`, `vi.js`, `drills/`, `audio.js`, `ga-kernel.js`, `style.css`, `i18n/en.json`). `rules.js` decides which faults arrive, `host.js` models each server and holds the hints, `shell-parser.js` runs commands on it, `progress.js` keeps the saved progress and decides when a fault or drill comes back. `drills/` holds the drills as data, `drills.js` checks answers and picks what comes next, `sandbox.js` is the shell and `vi.js` the editor for them
+- `tests/` — Command-checking tests (which commands fix, damage, or do nothing), full-shift checks, and checks of every drill. The drill shell and editor are compared with the real bash, GNU tools and vim when those are installed
 - `agents/informed.mjs` — Deterministic reference agent policy for RL & verification suites
 - `design/` — Domain knowledge map (`knowledge.json`), progression beats (`levels.json`), and public LPIC-1 / Linux man-page source excerpts (`sources/`)
 - `docs/lpic1-game-design-plan.md` — Approved game design plan

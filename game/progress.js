@@ -166,5 +166,5 @@
     };
   }
 
-  window.RackProgress = { OBJECTIVES, INTERVALS, dayOf, empty, record, urgency, isDue, dueItems, orderFor, objectiveMap, weakest, parse, merge, store };
+  window.RackProgress = { OBJECTIVES, INTERVALS, dayOf, empty, record, urgency, isDue, dueItems, orderFor, objectiveMap, weakest, parse, merge, store, shared: store(() => window.localStorage) };
 })();

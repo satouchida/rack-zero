@@ -440,6 +440,55 @@ button[aria-pressed="true"] {
 #debrief-list .typed { color: #fde047; }
 
 dialog#progress-dialog { width: min(44rem, 94vw); }
+dialog#drills-dialog { width: min(54rem, 96vw); max-height: 94dvh; }
+.drill-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.drill-head h2, #drills-view h3 { margin: 0; }
+#drills-view h3 { font-size: 16px; margin: 6px 0 4px; }
+#drills-view h3:focus { outline: none; }
+#drills-view p { margin: 8px 0; }
+#drills-view code, .drill-screen, .drill-line input, .drill-line > span, .drill-vi-status { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 16px; }
+#drills-view code { color: #7dd3fc; white-space: pre-wrap; }
+#drills-view .is-main { background: #0369a1; }
+.drill-topics, .drill-topic-row, .drill-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.drill-topic-row select { flex: 1 1 14rem; min-width: 0; min-height: 44px; font: inherit; color: inherit; background: var(--bg-elev); border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; }
+.drill-where { color: var(--text-muted); }
+#drills-view .drill-ask { font-size: 18px; margin: 4px 0 10px; }
+.drill-options { display: grid; gap: 8px; }
+.drill-options button { text-align: left; font-weight: 400; padding: 8px 12px; }
+.drill-options button:disabled { opacity: 0.75; }
+.drill-options button[data-mark] { opacity: 1; font-weight: 700; }
+.drill-options button[data-mark="right"] { border-color: #4ade80; background: #052e16; }
+.drill-options button[data-mark="right"]::after { content: "  ✓"; }
+.drill-options button[data-mark="wrong"] { border-color: #f87171; background: #450a0a; }
+.drill-options button[data-mark="wrong"]::after { content: "  ✗"; }
+.drill-screen { margin: 0; height: 12rem; overflow: auto; background: #050911; border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.drill-screen .is-typed { color: #7dd3fc; }
+.drill-line { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+.drill-line > span { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #86efac; }
+.drill-line input { flex: 1 1 0; min-width: 0; min-height: 44px; background: #050911; color: #f8fafc; border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; }
+.drill-vi-wrap, .drill-regex { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+.drill-vi-wrap > *, .drill-regex > * { min-width: 0; }
+.drill-vi-wrap .drill-screen { height: 8.5rem; }
+.drill-vi { cursor: text; }
+.drill-vi-status { min-height: 1.4em; color: #fde047; white-space: pre-wrap; }
+.drill-cursor { background: #f8fafc; color: #050911; }
+.drill-cursor.is-insert { background: none; color: inherit; box-shadow: inset 2px 0 #fde047; }
+.drill-num { color: #94a3b8; }
+.drill-regex ul { list-style: none; margin: 0; padding: 0; }
+.drill-regex li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 6px; border-left: 3px solid var(--border); }
+.drill-regex li[data-mark="right"] { border-color: #4ade80; }
+.drill-regex li[data-mark="wrong"] { border-color: #f87171; color: #fca5a5; }
+.drill-regex form { grid-column: 1 / -1; }
+.drill-say:empty, .drill-hints:empty { display: none; }
+#drills-view .drill-say { padding: 6px 10px; border-left: 4px solid var(--accent); background: var(--bg-elev); }
+#drills-view .drill-say[data-tone="good"] { border-color: #4ade80; }
+#drills-view .drill-say[data-tone="bad"] { border-color: #f87171; }
+.drill-hints { margin: 6px 0; padding-left: 20px; color: #fde047; }
+.drill-results { padding-left: 20px; }
+.drill-results li { margin: 4px 0; }
+.drill-results li[data-outcome="unaided"] strong { color: #86efac; }
+.drill-results li[data-outcome="helped"] strong { color: #fde047; }
+.drill-results li[data-outcome="missed"] strong { color: #fca5a5; }
 #progress-title:focus { outline: none; }
 #progress-dialog h3 { margin: 12px 0 4px; font-size: 16px; }
 #progress-dialog p, #progress-dialog ol { margin: 4px 0; }
@@ -630,7 +679,7 @@ dialog#progress-dialog { width: min(44rem, 94vw); }
   color: #fef08a;
 }
 
-[data-ga-run-ready], #menu, #tutorial-guide, #progress-dialog {
+[data-ga-run-ready], #menu, #tutorial-guide, #progress-dialog, #drills-dialog {
   position: fixed;
   inset: 50% auto auto 50%;
   transform: translate(-50%, -50%);
@@ -645,6 +694,10 @@ dialog#progress-dialog { width: min(44rem, 94vw); }
   border: 2px solid var(--accent);
   border-radius: 12px;
   padding: 16px;
+}
+
+[data-ga-run-ready] {
+  width: min(36rem, 92vw);
 }
 
 dialog:modal {
@@ -874,6 +927,15 @@ dialog[open]::backdrop {
 }
 
 @media (max-width: 760px) {
+  .drill-vi-wrap, .drill-regex {
+    grid-template-columns: 1fr;
+  }
+  .drill-screen {
+    height: 9rem;
+  }
+  .drill-vi-wrap .drill-screen {
+    height: 6.5rem;
+  }
   #btn-learn {
     display: none;
   }
