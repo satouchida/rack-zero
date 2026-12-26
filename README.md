@@ -6,16 +6,21 @@ Manage four live server blades (`gw-01`, `app-02`, `db-03`, `vault-04`) through 
 
 ## Key Features
 
-- **Real Typed Virtual Linux SSH Terminal:** Practice real LPIC-1 commands, flags, pipes, and stream redirections (`cat /etc/os-release`, `hostnamectl`, `systemctl mask`, `ps aux`, `kill -15`, `df -i`, `lsof +L1`, `chmod 2770`, `usermod -aG`, `timedatectl set-ntp true`, `ip route replace`, `getent hosts`, `ss -tulnp`, `ufw` / `firewall-cmd`, `man <cmd>`, `help`, `tutorial`), with `Tab` autocomplete and `↑`/`↓` command history.
+- **Real Typed Virtual Linux SSH Terminal:** Practice real LPIC-1 commands, flags, pipes, and stream redirections (`cat /etc/os-release`, `hostnamectl`, `systemctl mask`, `ps aux`, `kill -15`, `df -i`, `lsof +L1`, `chmod 2770`, `usermod -aG`, `timedatectl set-ntp true`, `ip route replace`, `getent hosts`, `ss -tulnp`, `ufw` / `firewall-cmd`, `man <cmd>`, `help`, `tutorial`, `learn`), with `Tab` autocomplete and `↑`/`↓` command history.
 - **Randomized Multi-Distro Shells Per Session:** Every new shift randomly assigns LPIC-1 Linux distributions across the 4 blades:
   - **Ubuntu 24.04 LTS** & **Debian 12 Bookworm** (`apt`/`dpkg`, `sudo`, `/var/log/auth.log`, `ufw`, `update-grub`)
   - **Rocky Linux 9** & **Fedora Server 41** (`dnf`/`rpm`, `wheel`, `/var/log/secure`, `firewall-cmd`, `grub2-mkconfig`)
   - **openSUSE Leap 15.6** (`zypper`/`rpm`, `wheel`, `/var/log/messages`, `firewall-cmd`, `grub2-mkconfig`)
-  - Pin any deterministic run with `?seed=<N>` or switch stage tracks with `?exam=101`, `?exam=102`, or `?exam=full`.
+  - Pin any deterministic run with `?seed=<N>`, switch stage tracks with `?exam=101`, `?exam=102`, or `?exam=full`, or launch directly into beginner Learning Mode with `?learn=1`.
 - **Exam-Split Study Stages:**
   - **Stage 1: 101-500** (`K1`–`K4`: systemd/fstab, multi-distro package management, signals/zombies/streams, inodes/open FDs/permissions)
   - **Stage 2: 102-500** (`K5`–`K8`: users/groups/cron, distro logs/NTP/TLS, IPv4 CIDR routing/NSS/DNS, sockets/firewalls/SUID)
   - **Full Shift** (`K1`–`K8` across a 6-tick night shift)
+- **Beginner-Friendly Learning Mode:** Toggle on from the Ready screen (**Learning Mode: On/Off**), the desktop HUD (**Learn: On/Off**), the Pause menu, URL `?learn=1`, or by typing `learn`, `learn on`, or `learn off` in the shell. Includes:
+  - **Live LPIC-1 Concept & Distro Cheat Strip:** Explains the active fault in plain English and shows the probed blade's exact tools (`pkg`, `admin`, `log`, `fw`).
+  - **1-Click `Inspect:` and `Fix:` Command Chips:** Prefill the terminal input with the safe 0-tick diagnostic or 1-tick distro-matching fix (or `ssh <host>` when switching blades) so beginners build typing muscle memory.
+  - **Practice Safety Net:** Intercepts a first misconception shortcut or wrong-distro command with **0 SLA/SEC loss**, explains why it fails on that distro, and allows repeating the command if you want to test the real exam penalty.
+  - **End-of-Shift Study Debrief:** Lists per-rule LPIC-1 takeaways and canonical commands for every incident encountered during the shift.
 - **Interactive 4-Step Guided Tutorial & Quick Guide:** Launch from the Ready screen (**Tutorial**), the top HUD (**Tutorial**), or by typing `tutorial` in the shell. Features live auto-advancing steps, clickable `Try: <cmd>` command chips, misconception coaching, and an LPIC-1 multi-distro Quick Guide reference modal.
 
 ## Run Locally
@@ -26,7 +31,7 @@ Serve the repository root with any static HTTP server and open `/game/index.html
 python3 -m http.server 8123 --bind 127.0.0.1
 ```
 
-Then visit `http://127.0.0.1:8123/game/index.html` in your browser.
+Then visit `http://127.0.0.1:8123/game/index.html` in your browser (or append `?learn=1` to start in Learning Mode).
 
 If you have `game-anything` installed:
 
@@ -40,5 +45,5 @@ npx ga serve .
 - `agents/informed.mjs` — Deterministic reference agent policy for RL & verification suites
 - `design/` — Domain knowledge map (`knowledge.json`), progression beats (`levels.json`), and public LPIC-1 / Linux man-page source excerpts (`sources/`)
 - `docs/lpic1-game-design-plan.md` — Approved game design plan
-- `ga.json`, `requirements.json`, `env-card.md` — Game-Anything manifest, frozen requirements (`R1`–`R14`), and RL environment card
+- `ga.json`, `requirements.json`, `env-card.md` — Game-Anything manifest, frozen requirements (`R1`–`R15`), and RL environment card
 - `qa/` — Verification report (`verification.json`), independent requirements review (`review.json`), blind playtest (`playtest-v2.json`), rule-source review (`source-review.json`), and delivery receipts (`sessions/flow-delivery-*.json`)

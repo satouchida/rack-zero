@@ -19,6 +19,7 @@
         <p id="subtitle" data-ga-copy="subtitle">Keep Linux blades online until dawn.</p>
       </div>
       <div class="hud-actions">
+        <button id="btn-learn" data-ga-learn="toggle" type="button" aria-pressed="false">Learn: Off</button>
         <button id="btn-tutorial" data-ga-tutorial="toggle" type="button" aria-expanded="false">Tutorial</button>
         <button id="mute" data-ga-audio="mute" type="button" aria-pressed="false">Sound: On</button>
         <button id="pause" type="button">Pause</button>
@@ -70,6 +71,37 @@
     <p id="tut-feedback" hidden></p>
   </aside>
 
+  <aside id="learn-panel" aria-label="LPIC-1 Learning Mode Coach" aria-live="polite" hidden>
+    <div class="learn-head">
+      <div class="learn-heading">
+        <span id="learn-badge" class="badge learn-badge">Learning Mode</span>
+        <span id="learn-topic" class="badge badge-stage">OS Discovery</span>
+        <span id="learn-distro-ref" class="learn-distro-ref">Probe blade to see distro tools.</span>
+      </div>
+      <div class="learn-nav">
+        <button id="learn-shield-btn" type="button" aria-pressed="true">Safety Net: On</button>
+        <button id="learn-guide-btn" type="button">Distro Chart</button>
+        <button id="learn-collapse-btn" type="button" aria-expanded="true">Hide</button>
+        <button id="learn-off-btn" type="button">Exit</button>
+      </div>
+    </div>
+    <div id="learn-body">
+      <p id="learn-concept">Linux distributions use different tools. Check /etc/os-release first.</p>
+      <div class="learn-actions-row">
+        <div class="learn-cmd-group">
+          <button id="learn-inspect-btn" type="button" class="tut-cmd-chip">Inspect: cat /etc/os-release</button>
+          <span id="learn-inspect-note" class="learn-note">0 ticks. Shows the Linux distribution name and family.</span>
+        </div>
+        <div class="learn-cmd-group" id="learn-fix-group" hidden>
+          <button id="learn-fix-btn" type="button" class="learn-fix-chip">Fix: systemctl mask legacy-sync.service</button>
+          <span id="learn-fix-note" class="learn-note">1 tick. Resolves the active LPIC-1 fault safely.</span>
+        </div>
+      </div>
+      <p id="learn-pitfall" class="learn-pitfall" hidden></p>
+      <p id="learn-explain" hidden></p>
+    </div>
+  </aside>
+
   <dialog id="tutorial-guide" class="ga-panel" aria-label="LPIC-1 Quick Guide" hidden>
     <h2>Rack Zero Quick Guide</h2>
     <ol class="guide-steps">
@@ -88,7 +120,7 @@
         <tr><td>openSUSE Leap</td><td><code>zypper</code> / <code>rpm</code></td><td><code>wheel</code></td><td><code>messages</code></td><td><code>firewall-cmd</code></td></tr>
       </tbody>
     </table>
-    <p class="guide-note">Tracks: Stage 1 covers 101-500 (K1–K4). Stage 2 covers 102-500 (K5–K8). Terminal tips: Tab completes, Up/Down recalls history, and <code>tutorial</code> reopens this coach.</p>
+    <p class="guide-note">Tracks: Stage 1 covers 101-500 (K1–K4). Stage 2 covers 102-500 (K5–K8). Terminal tips: Tab completes, Up/Down recalls history, <code>tutorial</code> runs the walkthrough, and <code>learn</code> toggles Learning Mode.</p>
     <div class="menu-actions">
       <button id="tut-guide-close" type="button">Back to Shift</button>
     </div>
@@ -133,6 +165,7 @@
     <p id="session-seed-note">Each shift assigns random LPIC-1 distros across the four blades.</p>
     <div class="ready-actions">
       <button type="button" data-ga-ui="start">Start Shift</button>
+      <button type="button" id="btn-ready-learn" data-ga-learn="toggle" aria-pressed="false">Learning Mode: Off</button>
       <button type="button" id="btn-ready-tutorial" data-ga-tutorial="start">Tutorial</button>
     </div>
   </dialog>
@@ -141,6 +174,7 @@
     <h2>Shift Paused</h2>
     <div class="menu-actions">
       <button type="button" data-ga-ui="resume">Resume</button>
+      <button type="button" id="btn-menu-learn" data-ga-learn="toggle" aria-pressed="false">Learning Mode: Off</button>
       <button type="button" data-ga-ui="reset">Restart Shift</button>
     </div>
   </dialog>

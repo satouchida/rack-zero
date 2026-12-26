@@ -1,6 +1,6 @@
 # Environment card
 
-Build `sha256:c30faf98f7bbb70b178b91c156c1f7e9799d7a4a6ca0eaf9258619039adf33f4` · runtime `938893f8ab2040640980fca53430ef4eb7e81a2fd6561ef2cdd80bb8f3226e54` · rack-zero 0.1.0
+Build `sha256:513e31c861138504cbf06ef940be1e0a4402ea9567ca3a7abfa4203b37d3b84e` · runtime `938893f8ab2040640980fca53430ef4eb7e81a2fd6561ef2cdd80bb8f3226e54` · rack-zero 0.1.0
 Capability · multi-distro-linux-triage · Keep cluster SLA uptime and security integrity above zero across a 6-tick multi-distro shift by probing randomized Linux host OS metadata and executing distro-matching LPIC-1 101-500 and 102-500 remediations.
 Public inputs · Structured observation containing tick, maxTicks, sla, security, selectedBlade, freeOpsLeft, phase, activeHasFault, activeDistro (only after probing), and per-blade status flags (hasFault, symptomCategory, osProbed, diagProbed, distroFamily, faultCode).
 Legal actions · Free 0-tick actions probe-host (when active blade is unprobed or has an undiagnosed fault) and ssh-0..ssh-3; tick-advancing fault remedies (act-k1..act-k8 follow and shortcut options); and idle action wait.

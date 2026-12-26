@@ -77,6 +77,25 @@
   const tutCloseBtn = document.getElementById('tut-close');
   const tutGuideDialog = document.getElementById('tutorial-guide');
   const tutGuideCloseBtn = document.getElementById('tut-guide-close');
+  const hudLearnBtn = document.getElementById('btn-learn');
+  const readyLearnBtn = document.getElementById('btn-ready-learn');
+  const menuLearnBtn = document.getElementById('btn-menu-learn');
+  const learnPanel = document.getElementById('learn-panel');
+  const learnTopicEl = document.getElementById('learn-topic');
+  const learnDistroRefEl = document.getElementById('learn-distro-ref');
+  const learnShieldBtn = document.getElementById('learn-shield-btn');
+  const learnGuideBtn = document.getElementById('learn-guide-btn');
+  const learnCollapseBtn = document.getElementById('learn-collapse-btn');
+  const learnOffBtn = document.getElementById('learn-off-btn');
+  const learnBodyEl = document.getElementById('learn-body');
+  const learnConceptEl = document.getElementById('learn-concept');
+  const learnInspectBtn = document.getElementById('learn-inspect-btn');
+  const learnInspectNoteEl = document.getElementById('learn-inspect-note');
+  const learnFixGroup = document.getElementById('learn-fix-group');
+  const learnFixBtn = document.getElementById('learn-fix-btn');
+  const learnFixNoteEl = document.getElementById('learn-fix-note');
+  const learnPitfallEl = document.getElementById('learn-pitfall');
+  const learnExplainEl = document.getElementById('learn-explain');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   const cmdHistory = [];
@@ -93,6 +112,14 @@
   let tutFeedbackMsg = '';
   let tutFeedbackWarn = false;
   let tutSuggestedCmd = 'cat /etc/os-release';
+  let learnMode = params.get('learn') === '1';
+  let learnCollapsed = false;
+  let learnShieldOn = true;
+  let learnShieldArmedKey = '';
+  let learnExplainMsg = '';
+  let learnExplainWarn = false;
+  let learnInspectCmd = 'cat /etc/os-release';
+  let learnFixCmd = '';
 
   function nextOcc(tag) {
     occurrenceSeq += 1;
@@ -550,7 +577,7 @@
     const st = K.api.status();
     const bladeSig = S.blades.map((b) => `${b.fault || '-'}:${b.osProbed ? 1 : 0}:${b.diagProbed ? 1 : 0}`).join('|');
     const gaState = document.documentElement.dataset.gaState || '';
-    const syncKey = `${S.seed}:${S.turn}:${S.tick}:${S.selectedBlade}:${S.freeOpsLeft}:${st}:${gaState}:${tutActive ? 1 : 0}:${tutStep}:${probeConfirmed}:${selectedStage}:${bladeSig}:${terminalStatus.textContent}`;
+    const syncKey = `${S.seed}:${S.turn}:${S.tick}:${S.selectedBlade}:${S.freeOpsLeft}:${st}:${gaState}:${tutActive ? 1 : 0}:${tutStep}:${learnMode ? 1 : 0}:${learnCollapsed ? 1 : 0}:${learnShieldOn ? 1 : 0}:${learnExplainMsg}:${probeConfirmed}:${selectedStage}:${bladeSig}:${terminalStatus.textContent}`;
     if (syncKey === lastSyncKey && lastActionKey !== '') {
       drawWorld(lastFrameNow);
       return;
@@ -576,6 +603,19 @@
     activeHostBadge.textContent = `Host: ${active.id}`;
     activeDistroBadge.textContent = active.osProbed ? `OS: ${active.distroShort}` : 'OS: UNPROBED';
     terminalPrompt.textContent = SHELL.promptFor(active);
+
+    if (hudLearnBtn) {
+      hudLearnBtn.textContent = learnMode ? 'Learn: On' : 'Learn: Off';
+      hudLearnBtn.setAttribute('aria-pressed', String(learnMode));
+    }
+    if (readyLearnBtn) {
+      readyLearnBtn.textContent = learnMode ? 'Learning Mode: On' : 'Learning Mode: Off';
+      readyLearnBtn.setAttribute('aria-pressed', String(learnMode));
+    }
+    if (menuLearnBtn) {
+      menuLearnBtn.textContent = learnMode ? 'Learning Mode: On' : 'Learning Mode: Off';
+      menuLearnBtn.setAttribute('aria-pressed', String(learnMode));
+    }
 
     for (const btn of document.querySelectorAll('[data-stage-mode]')) {
       btn.setAttribute('aria-pressed', btn.dataset.stageMode === selectedStage ? 'true' : 'false');
@@ -606,7 +646,18 @@
       const liRigs = document.createElement('li');
       liRigs.textContent = S.blades.map((b) => `${b.label}:${b.distroShort}`).join(' · ');
       debriefList.append(liRigs);
-      if (S.rulesSeen.length) {
+      if (learnMode && S.rulesSeen.length) {
+        for (const ruleId of S.rulesSeen) {
+          const guide = LEARN_GUIDE[ruleId];
+          const meta = META.FAULT_CATALOG[ruleId];
+          if (!meta) continue;
+          const liStudy = document.createElement('li');
+          liStudy.textContent = guide
+            ? `${ruleId} (${meta.exam}): ${guide.takeaway} — ${meta.followCmd}`
+            : `${ruleId} (${meta.exam}): ${meta.followCmd}`;
+          debriefList.append(liStudy);
+        }
+      } else if (S.rulesSeen.length) {
         const latest = META.FAULT_CATALOG[S.rulesSeen[S.rulesSeen.length - 1]];
         const liRules = document.createElement('li');
         liRules.textContent = `Covered: ${S.rulesSeen.join(', ')} · Key CLI: ${latest.followCmd}`;
@@ -616,6 +667,7 @@
 
     layoutHotspots();
     renderTutorial();
+    renderLearnPanel();
     drawWorld(lastFrameNow);
   }
 
@@ -655,6 +707,208 @@
     return S.blades.find((b, i) => i !== S.selectedBlade) || S.blades[0];
   }
 
+  function pkgToolFor(blade) {
+    const d = META.DISTROS.find((x) => x.id === blade.distroId);
+    if (d) return d.pkgTool;
+    return blade.distroFamily === 'deb' ? 'apt / dpkg' : blade.distroFamily === 'suse' ? 'zypper / rpm' : 'dnf / rpm';
+  }
+
+  const LEARN_GUIDE = {
+    K1: {
+      topic: 'K1 · 101-500 · Boot & systemd',
+      takeaway: 'Mask socket-triggered services; add nofail for optional mounts',
+      concept: 'A socket can restart a disabled service. Masking links it to /dev/null so it cannot start.',
+      inspectNote: () => '0 ticks. Checks service status and shows why legacy-sync keeps starting.',
+      fixNote: () => '1 tick. Masks legacy-sync.service permanently so sockets cannot respawn it.',
+      pitfall: () => 'Avoid "systemctl disable": it only removes boot links and leaves socket triggers active.',
+      successNote: () => 'Great fix! Masking blocks manual and socket starts, keeping boot clean.',
+      violateExplain: () => '"systemctl disable" does not stop socket activation. Use "systemctl mask legacy-sync.service" instead.',
+    },
+    K2: {
+      topic: 'K2 · 101-500 · Package Tools',
+      takeaway: 'Match package repair to distro (apt, dnf, or zypper)',
+      concept: 'Each Linux family has its own package manager. Check /etc/os-release before repairing packages.',
+      inspectNote: (b) => b.distroFamily === 'deb'
+        ? '0 ticks. Uses dpkg -S to find which Debian/Ubuntu package owns the file.'
+        : b.distroFamily === 'suse'
+          ? '0 ticks. Uses zypper to inspect the app-worker package on openSUSE.'
+          : '0 ticks. Uses rpm -qf to find which Rocky/Fedora package owns the file.',
+      fixNote: (b) => b.distroFamily === 'deb'
+        ? '1 tick. Reinstalls app-worker with apt on Debian/Ubuntu.'
+        : b.distroFamily === 'suse'
+          ? '1 tick. Forces package repair with zypper on openSUSE.'
+          : '1 tick. Reinstalls app-worker with dnf on Rocky/Fedora.',
+      pitfall: (b) => `Avoid other distro tools: ${b.distroShort} uses ${pkgToolFor(b)}, not foreign package managers.`,
+      successNote: (b) => `Nice work! ${b.distroShort} repaired the broken binary using ${pkgToolFor(b)}.`,
+      violateExplain: (b) => `${b.distroShort} uses ${pkgToolFor(b)}. Running another distro's package manager fails here.`,
+    },
+    K3: {
+      topic: 'K3 · 101-500 · Processes & I/O',
+      takeaway: 'Use SIGTERM (kill -15) before SIGKILL and redirect >file 2>&1',
+      concept: 'SIGTERM lets a process flush data safely. Shell redirection reads left to right: >file 2>&1.',
+      inspectNote: () => '0 ticks. Lists running processes, PIDs, and zombie state (Z).',
+      fixNote: () => '1 tick. Sends graceful SIGTERM (-15) and sends both stdout and stderr to app.log.',
+      pitfall: () => 'Avoid "kill -9" (skips cleanup) and "2>&1 >file" (wrong redirect order).',
+      successNote: () => 'Clean stop! SIGTERM flushed data safely and >app.log 2>&1 captured all logs.',
+      violateExplain: () => '"kill -9" skips graceful shutdown and can corrupt data. Use "kill -15" with ">app.log 2>&1".',
+    },
+    K4: {
+      topic: 'K4 · 101-500 · Storage & Perms',
+      takeaway: 'Truncate open deleted logs; use SGID 2770 instead of 0777',
+      concept: 'Deleting an open log leaves disk space used until truncated. Mode 2770 shares a folder safely.',
+      inspectNote: () => '0 ticks. Checks free inodes and disk usage (try "lsof +L1" for deleted open files).',
+      fixNote: () => '1 tick. Truncates the open file descriptor and sets safe group-shared mode 2770.',
+      pitfall: () => 'Avoid "chmod 0777" (world-writable security risk) and plain "rm" on an open log.',
+      successNote: () => 'Space freed safely! Truncating releases blocks and 2770 keeps team permissions tight.',
+      violateExplain: () => '"chmod 0777" opens the folder to everyone, and "rm" will not free an open file descriptor.',
+    },
+    K5: {
+      topic: 'K5 · 102-500 · Users & Cron',
+      takeaway: 'Always append groups with usermod -aG (sudo on Debian, wheel on RPM)',
+      concept: 'Admin group names vary by distro: Debian/Ubuntu use sudo; Rocky, Fedora, and openSUSE use wheel.',
+      inspectNote: () => '0 ticks. Shows opsbot user groups so you can see if admin access is missing.',
+      fixNote: (b) => `1 tick. Appends opsbot to "${b.adminGroup}" with -aG without removing existing groups.`,
+      pitfall: (b) => `Avoid "usermod -G" without "-a" (it wipes other groups), and use "${b.adminGroup}" on ${b.distroShort}.`,
+      successNote: (b) => `Good call! "usermod -aG ${b.adminGroup}" preserved existing groups and granted admin rights.`,
+      violateExplain: (b, actionId) => actionId === 'act-k5-wipe-groups'
+        ? '"usermod -G" without "-a" wipes all existing groups! Always use "usermod -aG".'
+        : `${b.distroShort} uses the "${b.adminGroup}" admin group, not the other distro's group.`,
+    },
+    K6: {
+      topic: 'K6 · 102-500 · Time & Logs',
+      takeaway: 'Keep clocks synced with NTP so TLS certificates validate',
+      concept: 'Large clock drift breaks HTTPS/TLS validation. Fix the clock instead of bypassing TLS checks.',
+      inspectNote: () => '0 ticks. Checks system clock and whether NTP time sync is active.',
+      fixNote: () => '1 tick. Turns NTP synchronization on so the clock realigns and TLS works again.',
+      pitfall: () => 'Avoid "curl -k" or skipping TLS verification: it hides the clock bug and weakens security.',
+      successNote: () => 'Clock synced! With NTP enabled, TLS certificates validate without weakening security.',
+      violateExplain: () => 'Skipping TLS checks ("curl -k") weakens security without fixing the clock skew. Enable NTP instead.',
+    },
+    K7: {
+      topic: 'K7 · 102-500 · IPv4 Routing',
+      takeaway: 'Default gateway must sit inside the blade IPv4 subnet',
+      concept: 'A /26 subnet (10.20.4.0/26) only holds hosts .1 to .62. Gateway .65 is outside that subnet.',
+      inspectNote: () => '0 ticks. Prints the kernel routing table so you can spot the bad default gateway.',
+      fixNote: () => '1 tick. Replaces the default route with 10.20.4.1, which is inside 10.20.4.0/26.',
+      pitfall: () => 'Avoid routing through 10.20.4.65: it is outside the /26 subnet and unreachable.',
+      successNote: () => 'Traffic restored! 10.20.4.1 is inside 10.20.4.0/26, so packets reach the gateway.',
+      violateExplain: () => '10.20.4.65 is outside the 10.20.4.0/26 subnet (.1–.62). Route through 10.20.4.1 instead.',
+    },
+    K8: {
+      topic: 'K8 · 102-500 · Firewall & SUID',
+      takeaway: 'Allow only the needed port and remove rogue SUID bits (chmod u-s)',
+      concept: 'Open only port 8443/tcp with the distro firewall, and strip unexpected SUID bits with chmod u-s.',
+      inspectNote: () => '0 ticks. Lists listening TCP/UDP sockets and which process owns port 8443.',
+      fixNote: (b) => `1 tick. Opens port 8443/tcp via ${b.firewall} on ${b.distroShort} and removes SUID (u-s).`,
+      pitfall: (b) => `Never disable the whole firewall. Use ${b.firewall} on ${b.distroShort} to allow only 8443/tcp.`,
+      successNote: (b) => `Secured! ${b.firewall} allowed port 8443/tcp and "chmod u-s" closed the SUID risk.`,
+      violateExplain: (b, actionId) => actionId === 'act-k8-disable-fw'
+        ? 'Disabling the firewall exposes the whole server! Allow only port 8443/tcp instead.'
+        : `${b.distroShort} uses "${b.firewall}" for firewall rules, not the other distro's firewall tool.`,
+    },
+  };
+
+  function renderLearnPanel() {
+    if (!learnPanel) return;
+    const S = K.S;
+    const playing = document.documentElement.dataset.gaState === 'playing' && K.api.status() === 'playing';
+    const visible = learnMode && playing;
+    learnPanel.hidden = !visible;
+    if (!visible) return;
+
+    const active = S.blades[S.selectedBlade];
+    if (learnShieldBtn) {
+      learnShieldBtn.textContent = learnShieldOn ? 'Safety Net: On' : 'Safety Net: Off';
+      learnShieldBtn.setAttribute('aria-pressed', String(learnShieldOn));
+    }
+    if (learnCollapseBtn) {
+      learnCollapseBtn.textContent = learnCollapsed ? 'Show' : 'Hide';
+      learnCollapseBtn.setAttribute('aria-expanded', String(!learnCollapsed));
+    }
+    if (learnBodyEl) {
+      learnBodyEl.hidden = learnCollapsed;
+    }
+
+    if (active.osProbed) {
+      learnDistroRefEl.textContent = `${active.distroShort} · pkg: ${pkgToolFor(active)} · admin: ${active.adminGroup} · log: ${active.authLog} · fw: ${active.firewall}`;
+    } else {
+      learnDistroRefEl.textContent = `Host ${active.id}: OS unknown. Probe first (0 ticks).`;
+    }
+
+    if (!active.osProbed) {
+      learnTopicEl.textContent = 'Step 1 · OS Discovery';
+      learnConceptEl.textContent = `Linux commands depend on the distro. Check /etc/os-release on ${active.id} first (0 ticks).`;
+      learnInspectCmd = 'cat /etc/os-release';
+      learnInspectBtn.textContent = `Inspect: ${learnInspectCmd}`;
+      learnInspectNoteEl.textContent = '0 ticks. Reveals distro family, package tool, admin group, and fault.';
+      learnFixCmd = '';
+      learnFixGroup.hidden = true;
+      learnPitfallEl.textContent = 'Tip: Click any command chip to fill the terminal, then press Enter to practice typing.';
+      learnPitfallEl.hidden = false;
+    } else if (active.fault && LEARN_GUIDE[active.fault]) {
+      const guide = LEARN_GUIDE[active.fault];
+      const dCmd = diagCmdFor(active);
+      const fix = safeFixCmdFor(active);
+      learnTopicEl.textContent = guide.topic;
+      learnConceptEl.textContent = guide.concept;
+      learnInspectCmd = dCmd;
+      learnInspectBtn.textContent = `Inspect: ${dCmd}`;
+      learnInspectNoteEl.textContent = guide.inspectNote(active);
+      if (fix) {
+        learnFixCmd = fix.cmd;
+        learnFixBtn.textContent = `Fix: ${fix.cmd}`;
+        learnFixNoteEl.textContent = guide.fixNote(active);
+        learnFixGroup.hidden = false;
+      } else {
+        learnFixCmd = '';
+        learnFixGroup.hidden = true;
+      }
+      learnPitfallEl.textContent = guide.pitfall(active);
+      learnPitfallEl.hidden = false;
+    } else {
+      const otherFaulted = S.blades.find((b, i) => i !== S.selectedBlade && b.fault);
+      learnTopicEl.textContent = 'Blade Healthy';
+      if (otherFaulted) {
+        learnConceptEl.textContent = `${active.id} (${active.distroShort}) is healthy! Switch to ${otherFaulted.id} to inspect the next alert.`;
+        learnInspectCmd = `ssh ${otherFaulted.id}`;
+        learnInspectBtn.textContent = `Switch: ${learnInspectCmd}`;
+        learnInspectNoteEl.textContent = '0 ticks (free hop). Connects your terminal to the alerting blade.';
+      } else {
+        learnConceptEl.textContent = `All blades are clean! Advance the clock to Tick ${S.maxTicks}/${S.maxTicks} to finish the shift.`;
+        learnInspectCmd = 'wait';
+        learnInspectBtn.textContent = 'Advance: wait';
+        learnInspectNoteEl.textContent = '1 tick. Monitors the healthy rack and checks for new incidents.';
+      }
+      learnFixCmd = '';
+      learnFixGroup.hidden = true;
+      learnPitfallEl.textContent = 'Tip: Read-only checks cost 0 ticks. Only fixes and wait advance the shift clock.';
+      learnPitfallEl.hidden = false;
+    }
+
+    if (learnExplainMsg) {
+      learnExplainEl.textContent = learnExplainMsg;
+      learnExplainEl.className = learnExplainWarn ? 'is-warn' : '';
+      learnExplainEl.hidden = false;
+    } else {
+      learnExplainEl.hidden = true;
+    }
+  }
+
+  function setLearnMode(next, msg = '') {
+    learnMode = Boolean(next);
+    learnShieldArmedKey = '';
+    if (learnMode) {
+      learnCollapsed = false;
+      if (tutActive) closeTutorial();
+      learnExplainMsg = msg || 'Learning Mode on: live Linux tips and Safety Net active.';
+      learnExplainWarn = false;
+    } else {
+      learnExplainMsg = '';
+      learnExplainWarn = false;
+    }
+    syncUI();
+  }
+
   function renderTutorial() {
     if (!tutCoach) return;
     const S = K.S;
@@ -663,7 +917,7 @@
     tutCoach.hidden = !visible;
     if (hudTutBtn) hudTutBtn.setAttribute('aria-expanded', String(visible));
     if (!visible) {
-      if (tutGuideDialog && !tutGuideDialog.hidden) {
+      if (tutGuideDialog && !tutGuideDialog.hidden && (!playing || (!tutActive && !learnMode))) {
         tutGuideDialog.hidden = true;
         if ('open' in tutGuideDialog) tutGuideDialog.open = false;
       }
@@ -734,6 +988,10 @@
   }
 
   function openTutorial(fromReady = false) {
+    if (learnMode) {
+      learnMode = false;
+      learnShieldArmedKey = '';
+    }
     if (fromReady && document.documentElement.dataset.gaState === 'ready') {
       document.querySelector('[data-ga-ui="start"]')?.click();
     }
@@ -744,23 +1002,57 @@
     tutStartResolved = K.S.faultsResolved;
     tutFeedbackMsg = '';
     tutFeedbackWarn = false;
-    renderTutorial();
+    syncUI();
   }
 
   function closeTutorial() {
     tutActive = false;
     tutFeedbackMsg = '';
     tutFeedbackWarn = false;
-    if (tutGuideDialog) {
+    if (tutGuideDialog && !learnMode) {
       tutGuideDialog.hidden = true;
       if ('open' in tutGuideDialog) tutGuideDialog.open = false;
     }
-    renderTutorial();
+    syncUI();
   }
 
-  function triggerAction(actionId, deferAudio = false) {
+  function triggerAction(actionId, deferAudio = false, preLog = null) {
+    const isViolate = K.api.actionTags(actionId).some((t) => t.endsWith(':violate'));
+    if (learnMode && learnShieldOn && isViolate && K.api.status() === 'playing') {
+      const guardKey = `${K.S.tick}:${K.S.selectedBlade}:${actionId}`;
+      if (learnShieldArmedKey !== guardKey) {
+        learnShieldArmedKey = guardKey;
+        const active = K.S.blades[K.S.selectedBlade];
+        const guide = active.fault ? LEARN_GUIDE[active.fault] : null;
+        const fix = safeFixCmdFor(active);
+        const reason = guide
+          ? guide.violateExplain(active, actionId)
+          : 'That command causes a penalty on this blade.';
+        const hint = fix
+          ? ` Try "${fix.cmd}" instead, or repeat once more to test the penalty.`
+          : ' Repeat once more to test the real penalty.';
+        learnExplainMsg = `Safety Net paused risky fix: ${reason}${hint}`;
+        learnExplainWarn = true;
+        learnCollapsed = false;
+        appendLine(`[LEARN SAFETY NET] 0 SLA/SEC lost. ${reason}${hint}`, 'is-warn');
+        const occ = nextOcc('learn-guard');
+        terminalStatus.textContent = 'Safety Net paused risky command. See Learning Mode tip.';
+        terminalStatus.dataset.gaAudioOccurrence = occ;
+        syncUI();
+        const playCue = () => {
+          AUDIO.unlock();
+          AUDIO.playTick(occ);
+        };
+        if (deferAudio) setTimeout(playCue, 0);
+        else playCue();
+        return false;
+      }
+    }
+
     const ok = K.api.step(actionId);
-    if (!ok) return;
+    if (!ok) return false;
+    learnShieldArmedKey = '';
+    if (preLog) appendLine(preLog.text, preLog.cls);
     const S = K.S;
     const ev = S.lastEvent;
     const st = K.api.status();
@@ -781,6 +1073,12 @@
         tutFeedbackMsg = `Detected ${active.distroShort} on ${active.id}.`;
         tutFeedbackWarn = false;
       }
+      if (learnMode) {
+        learnExplainMsg = f
+          ? `Found ${active.distroShort} with ${f.ruleId}. Read the tip above and run Inspect or Fix.`
+          : `Found ${active.distroShort}. This blade is healthy — switch to an alerting blade.`;
+        learnExplainWarn = false;
+      }
     } else if (ev?.kind === 'ssh') {
       statusMsg = `SSH switched to ${ev.blade}.`;
       reactionFlash = { blade: ev.blade, ok: true, at: lastFrameNow };
@@ -789,6 +1087,13 @@
         tutStep = 4;
         tutFeedbackMsg = `Switched to ${ev.blade}. Tutorial complete!`;
         tutFeedbackWarn = false;
+      }
+      if (learnMode) {
+        const active = S.blades[S.selectedBlade];
+        learnExplainMsg = active.osProbed
+          ? `Connected to ${ev.blade} (${active.distroShort}).`
+          : `Connected to ${ev.blade}. Probe /etc/os-release first to see its Linux distro.`;
+        learnExplainWarn = false;
       }
     } else if (ev?.kind === 'remediate' && ev.outcome === 'success') {
       statusMsg = `${ev.blade} [${ev.rule}] resolved cleanly!`;
@@ -800,6 +1105,12 @@
         tutFeedbackMsg = `Resolved ${ev.rule} cleanly on ${ev.blade}!`;
         tutFeedbackWarn = false;
       }
+      if (learnMode) {
+        const guide = LEARN_GUIDE[ev.rule];
+        const active = S.blades[S.selectedBlade];
+        learnExplainMsg = guide ? guide.successNote(active) : `Resolved ${ev.rule} cleanly!`;
+        learnExplainWarn = false;
+      }
     } else if (ev?.kind === 'remediate' && ev.outcome === 'violate') {
       statusMsg = `${ev.blade} [${ev.rule}] shortcut failed — fault persists!`;
       soundType = 'costly';
@@ -809,10 +1120,22 @@
         tutFeedbackMsg = 'That shortcut drained SLA/Security. Try the safe LPIC-1 fix instead.';
         tutFeedbackWarn = true;
       }
+      if (learnMode) {
+        const guide = LEARN_GUIDE[ev.rule];
+        const active = S.blades[S.selectedBlade];
+        learnExplainMsg = guide
+          ? `Penalty applied: ${guide.violateExplain(active, actionId)}`
+          : 'Shortcut failed and drained SLA/Security. Try the safe Fix command above.';
+        learnExplainWarn = true;
+      }
     } else if (ev?.kind === 'wait') {
       statusMsg = `Shift tick ${S.tick}/${S.maxTicks}.`;
       reactionFlash = { blade: S.blades[S.selectedBlade].id, ok: true, at: lastFrameNow };
       appendLine(`[TICK ${S.tick}/${S.maxTicks}] Monitored rack.`, 'is-warn');
+      if (learnMode) {
+        learnExplainMsg = `Clock advanced to Tick ${S.tick}/${S.maxTicks}. Check for any yellow blade alerts.`;
+        learnExplainWarn = false;
+      }
     }
 
     const occ = nextOcc(st === 'playing' ? soundType : st);
@@ -834,6 +1157,7 @@
     };
     if (deferAudio) setTimeout(playCue, 0);
     else playCue();
+    return true;
   }
 
   function runTerminalLine(raw) {
@@ -855,6 +1179,13 @@
       appendLine(parsed.out, 'is-ok');
       openTutorial(false);
       terminalStatus.textContent = 'Interactive LPIC-1 tutorial opened.';
+      return;
+    }
+    if (parsed.kind === 'learn') {
+      const next = parsed.mode === 'on' ? true : parsed.mode === 'off' ? false : !learnMode;
+      appendLine(next ? 'Learning Mode enabled. Live LPIC-1 hints and Safety Net active.' : 'Learning Mode disabled.', 'is-ok');
+      setLearnMode(next);
+      terminalStatus.textContent = next ? 'Learning Mode enabled.' : 'Learning Mode disabled.';
       return;
     }
     if (parsed.kind === 'diag') {
@@ -879,6 +1210,18 @@
           tutFeedbackWarn = false;
         }
       }
+      if (learnMode) {
+        if (parsed.exitCode !== 0) {
+          learnExplainMsg = `Command did not run on ${active.distroShort}. Check the Distro Chart or use Inspect above.`;
+          learnExplainWarn = true;
+        } else if (probedNow) {
+          learnExplainMsg = `Detected ${active.distroShort}! Now read the concept and try the Inspect or Fix command.`;
+          learnExplainWarn = false;
+        } else {
+          learnExplainMsg = 'Read-only check cost 0 ticks. Review the output, then run the Fix command.';
+          learnExplainWarn = false;
+        }
+      }
       const occ = nextOcc('diag');
       terminalStatus.textContent = parsed.exitCode === 0 ? `Inspected ${active.id}.` : `Command error (exit ${parsed.exitCode}).`;
       terminalStatus.dataset.gaAudioOccurrence = occ;
@@ -887,11 +1230,21 @@
       return;
     }
     if (parsed.kind === 'action') {
-      if (parsed.text) appendLine(parsed.text, parsed.actionId.includes('disable') || parsed.actionId.includes('sigkill') || parsed.actionId.includes('wipe') || parsed.actionId.includes('outofsubnet') || parsed.actionId.includes('777') || parsed.actionId.includes('notls') ? 'is-err' : 'is-ok');
-      triggerAction(parsed.actionId);
+      const preLog = parsed.text
+        ? {
+          text: parsed.text,
+          cls: parsed.actionId.includes('disable') || parsed.actionId.includes('sigkill') || parsed.actionId.includes('wipe') || parsed.actionId.includes('outofsubnet') || parsed.actionId.includes('777') || parsed.actionId.includes('notls') ? 'is-err' : 'is-ok',
+        }
+        : null;
+      triggerAction(parsed.actionId, false, preLog);
       return;
     }
     appendLine(parsed.out, parsed.exitCode === 0 ? 'is-ok' : 'is-err');
+    if (learnMode) {
+      learnExplainMsg = `${parsed.out.split('\n')[0]} Click Inspect or Fix above to autofill a valid command.`;
+      learnExplainWarn = true;
+      syncUI();
+    }
     const occ = nextOcc('cli-err');
     terminalStatus.textContent = parsed.out.split('\n')[0];
     terminalStatus.dataset.gaAudioOccurrence = occ;
@@ -969,6 +1322,9 @@
     tutStep = 0;
     tutFeedbackMsg = '';
     tutFeedbackWarn = false;
+    learnShieldArmedKey = '';
+    learnExplainMsg = learnMode ? 'New shift started in Learning Mode. Check /etc/os-release first.' : '';
+    learnExplainWarn = false;
     applySessionReset(currentSeed, selectedStage);
     tutStartResolved = K.S.faultsResolved;
     terminalOutput.innerHTML = '';
@@ -1052,18 +1408,58 @@
 
   tutCloseBtn?.addEventListener('click', closeTutorial);
 
-  tutGuideBtn?.addEventListener('click', () => {
+  function openQuickGuide() {
     if (!tutGuideDialog) return;
     tutGuideDialog.hidden = false;
     if ('open' in tutGuideDialog) tutGuideDialog.open = true;
     tutGuideCloseBtn?.focus({ preventScroll: true });
-  });
+  }
+
+  tutGuideBtn?.addEventListener('click', openQuickGuide);
+  learnGuideBtn?.addEventListener('click', openQuickGuide);
 
   tutGuideCloseBtn?.addEventListener('click', () => {
     if (!tutGuideDialog) return;
     tutGuideDialog.hidden = true;
     if ('open' in tutGuideDialog) tutGuideDialog.open = false;
-    tutGuideBtn?.focus({ preventScroll: true });
+    (learnMode ? learnGuideBtn : tutGuideBtn)?.focus({ preventScroll: true });
+  });
+
+  for (const btn of document.querySelectorAll('[data-ga-learn="toggle"]')) {
+    btn.addEventListener('click', () => {
+      setLearnMode(!learnMode);
+    });
+  }
+
+  learnShieldBtn?.addEventListener('click', () => {
+    learnShieldOn = !learnShieldOn;
+    learnShieldArmedKey = '';
+    learnExplainMsg = learnShieldOn
+      ? 'Safety Net on: risky commands pause with an explanation before draining SLA.'
+      : 'Safety Net off: commands run directly so you can test real exam penalties.';
+    learnExplainWarn = false;
+    syncUI();
+  });
+
+  learnCollapseBtn?.addEventListener('click', () => {
+    learnCollapsed = !learnCollapsed;
+    syncUI();
+  });
+
+  learnOffBtn?.addEventListener('click', () => {
+    setLearnMode(false);
+  });
+
+  learnInspectBtn?.addEventListener('click', () => {
+    if (!learnInspectCmd) return;
+    terminalInput.value = learnInspectCmd;
+    terminalInput.focus();
+  });
+
+  learnFixBtn?.addEventListener('click', () => {
+    if (!learnFixCmd) return;
+    terminalInput.value = learnFixCmd;
+    terminalInput.focus();
   });
 
   let lifeRevision = 0;
@@ -1075,6 +1471,9 @@
       lifeLastAction = null;
       lastSyncKey = '';
       lastActionKey = '';
+      learnShieldArmedKey = '';
+      learnExplainMsg = '';
+      learnExplainWarn = false;
       probeConfirmed = Boolean(K.S.turn > 0 || K.S.blades[K.S.selectedBlade]?.osProbed);
       if (probeConfirmed) terminalStatus.dataset.gaConfirmed = 'probe-host';
       else delete terminalStatus.dataset.gaConfirmed;

@@ -1,7 +1,7 @@
 // LPIC-1 Shell Parser, Distro-Aware Virtual Filesystem/Output & Tab Completer
 (() => {
   const COMMAND_WORDS = [
-    'cat', 'hostnamectl', 'lsb_release', 'uname', 'ssh', 'clear', 'help', 'man', 'tutorial',
+    'cat', 'hostnamectl', 'lsb_release', 'uname', 'ssh', 'clear', 'help', 'man', 'tutorial', 'learn',
     'ps', 'pgrep', 'kill', 'systemctl', 'journalctl', 'mount',
     'apt', 'apt-get', 'dpkg', 'dnf', 'yum', 'rpm', 'zypper',
     'df', 'du', 'lsof', 'ls', 'stat', 'chmod', 'chown', 'truncate', 'rm',
@@ -87,7 +87,7 @@
     const fault = b.fault;
 
     if (low.includes('--help') || low === 'help') {
-      return { exitCode: 0, probe: false, out: `${manText(low.split(/\s+/)[0])}\nShortcuts: Tab=complete, Up/Down=history, ssh <blade>=switch host, tutorial=walkthrough, wait=advance 1 tick.` };
+      return { exitCode: 0, probe: false, out: `${manText(low.split(/\s+/)[0])}\nShortcuts: Tab=complete, Up/Down=history, ssh <blade>=switch host, tutorial=walkthrough, learn=study mode, wait=1 tick.` };
     }
     if (low.startsWith('man ')) {
       return { exitCode: 0, probe: false, out: manText(low.slice(4).trim()) };
@@ -270,6 +270,10 @@
     if (low === 'clear') return { kind: 'clear' };
     if (low === 'tutorial' || low === 'guide') {
       return { kind: 'tutorial', exitCode: 0, out: 'Interactive LPIC-1 tutorial opened.' };
+    }
+    if (low === 'learn' || low === 'learn on' || low === 'learn off' || low === 'learning') {
+      const mode = low === 'learn on' ? 'on' : low === 'learn off' ? 'off' : 'toggle';
+      return { kind: 'learn', mode, exitCode: 0, out: mode === 'off' ? 'Learning Mode turned off.' : 'Learning Mode updated.' };
     }
     if (low === 'wait' || low === 'sleep 1' || low === 'monitor') {
       return { kind: 'action', actionId: 'wait', text: 'Monitoring 1 tick...' };

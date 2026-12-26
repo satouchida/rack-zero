@@ -506,7 +506,7 @@
     }
     translate();
 
-    const allowed = '[data-ga-ui="start"], [data-ga-ui="pause"], [data-ga-ui="resume"], [data-ga-ui="reset"], [data-ga-locale-switch], [data-stage-mode], [data-new-seed], [data-ga-tutorial], #mute, #sound, .toggles';
+    const allowed = '[data-ga-ui="start"], [data-ga-ui="pause"], [data-ga-ui="resume"], [data-ga-ui="reset"], [data-ga-locale-switch], [data-stage-mode], [data-new-seed], [data-ga-tutorial], [data-ga-learn], #mute, #sound, .toggles';
     function gate(event) {
       const state = root.dataset.gaState;
       const control = event.target.closest?.(allowed);
