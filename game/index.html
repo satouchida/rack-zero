@@ -56,9 +56,9 @@
   <dialog id="tutorial-guide" class="ga-panel" closedby="any" aria-labelledby="guide-title">
     <h2 id="guide-title">Rack Zero Quick Guide</h2>
     <ol class="guide-steps">
-      <li><strong>Check the OS (0 ticks):</strong> Type <code>cat /etc/os-release</code> or click Probe. Tools and group names depend on the distro.</li>
-      <li><strong>Find the cause (0 ticks):</strong> The ticket gives only the symptom. Use tools like <code>systemctl status</code>, <code>journalctl</code>, <code>ps aux</code>, <code>df -h</code> or <code>ip route</code>.</li>
-      <li><strong>Fix it (1 tick):</strong> Any command that really solves the problem counts, in one step or several. Harmful commands drain SLA and Security.</li>
+      <li><strong>Check the OS<span class="tick-cost"> (0 ticks)</span>:</strong> Type <code>cat /etc/os-release</code> or click Probe. Tools and group names depend on the distro.</li>
+      <li><strong>Find the cause<span class="tick-cost"> (0 ticks)</span>:</strong> The ticket gives only the symptom. Use tools like <code>systemctl status</code>, <code>journalctl</code>, <code>ps aux</code>, <code>df -h</code> or <code>ip route</code>.</li>
+      <li><strong>Fix it<span class="tick-cost"> (1 tick)</span>:</strong> Any command that really solves the problem counts, in one step or several. Harmful commands drain SLA and Security.</li>
       <li><strong>Stuck?</strong> Type <code>hint</code>, and again for the next one: first the idea, then the tool, then the syntax with blanks. Level 1 also gives the command.</li>
       <li><strong>Switch blades:</strong> Type <code>ssh app-02</code> or click SSH. Fix every ticket to certify the rack.</li>
     </ol>
@@ -198,6 +198,11 @@
       <button type="button" data-level="3" aria-pressed="false">Level 3</button>
       <button type="button" data-level="4" aria-pressed="false">Level 4 (Pro)</button>
     </div>
+    <div class="toggles" role="group" aria-label="Clock" aria-describedby="clock-note">
+      <button type="button" data-clock="on" aria-pressed="true">Clock On</button>
+      <button type="button" data-clock="off" aria-pressed="false">No Clock</button>
+    </div>
+    <p id="clock-note">Each fix uses up time, and open tickets cost SLA and Security.</p>
     <p id="level-note">Level 1 shows fix buttons beside the shortcuts to avoid.</p>
     <p id="session-seed-note">Each shift assigns random LPIC-1 distros across the four blades.</p>
     <p id="progress-note"></p>

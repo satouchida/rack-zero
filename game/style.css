@@ -506,6 +506,8 @@ dialog#drills-dialog { width: min(54rem, 96vw); max-height: 94dvh; }
   margin: 6px 0;
 }
 
+:root[data-clock="off"] .tick-cost { display: none; }
+
 #session-seed-note {
   color: #cbd5e1;
   margin: 6px 0 10px;

@@ -110,3 +110,69 @@ test('a fault with no free blade waits instead of being dropped', () => {
   assert.equal(s.blades.filter((b) => b.fault).length, 4);
   assert.equal(s.faultsSpawned + s.queue.length, 8);
 });
+
+test('without the clock nothing gets worse on its own, and new tickets wait for the open ones', () => {
+  for (const scenario of ['full', 'exam-101', 'exam-102']) {
+    for (const difficulty of [1, 2, 3, 4]) {
+      for (let seed = 1; seed <= 30; seed++) {
+        const t = tools(seed);
+        const s = { log: [] };
+        rules.env.setup(s, { spec: rules.env.task({ scenario, difficulty, untimed: true }, t.rand), seed });
+        let steps = 0;
+        while (rules.status(s) === 'playing' && steps++ < 200) {
+          const legal = rules.actions(s);
+          assert.ok(!legal.some((a) => a.id === 'wait'));
+          const before = { sla: s.sla, security: s.security, open: s.blades.filter((b) => b.fault).length, spawned: s.faultsSpawned };
+          // Many probes and hops on the way must cost nothing.
+          for (let i = 0; i < 20; i++) rules.apply(s, { id: `ssh-${i % 4}` }, t);
+          const faulted = s.blades.findIndex((b) => b.fault);
+          rules.apply(s, { id: `ssh-${faulted}` }, t);
+          assert.ok(s.freeOpsLeft > 0);
+          const fix = rules.actions(s).find((a) => rules.tags(s, a).some((tag) => tag.endsWith(':follow')));
+          rules.apply(s, fix, t);
+          assert.ok(s.sla >= before.sla && s.security >= before.security);
+          if (before.open > 1) assert.equal(s.faultsSpawned, before.spawned);
+          assert.equal(s.tick, 0);
+        }
+        assert.equal(rules.status(s), 'won');
+        assert.equal(s.faultsResolved, scenario === 'full' ? 8 : 6);
+      }
+    }
+  }
+});
+
+test('without the clock wrong commands still cost, and Levels 1 to 3 survive two of them', () => {
+  for (const scenario of ['full', 'exam-101', 'exam-102']) {
+    for (const difficulty of [1, 2, 3, 4]) {
+      for (let seed = 1; seed <= 50; seed++) {
+        const t = tools(seed);
+        const s = { log: [] };
+        rules.env.setup(s, { spec: rules.env.task({ scenario, difficulty, untimed: true }, t.rand), seed });
+        rules.apply(s, { id: `ssh-${s.blades.findIndex((b) => b.fault)}` }, t);
+        const wrong = () => rules.apply(s, rules.actions(s).find((a) => rules.tags(s, a).some((tag) => tag.endsWith(':violate'))), t);
+        const start = s.sla + s.security;
+        wrong();
+        assert.ok(s.sla + s.security < start);
+        if (difficulty < 4) {
+          wrong();
+          assert.equal(rules.status(s), 'playing', `${scenario} level ${difficulty}`);
+        }
+        for (let i = 0; i < 8 && rules.status(s) === 'playing'; i++) wrong();
+        assert.equal(rules.status(s), 'lost');
+      }
+    }
+  }
+});
+
+test('a review shift without the clock brings every planned item', () => {
+  const items = meta.CATALOG.slice(0, 5).map((c) => c.item);
+  const t = tools(9);
+  const s = { log: [] };
+  rules.env.setup(s, { spec: rules.env.task({ scenario: 'full', difficulty: 2, untimed: true, plan: { items } }, t.rand), seed: 9 });
+  for (let i = 0; i < 50 && rules.status(s) === 'playing'; i++) {
+    rules.apply(s, { id: `ssh-${s.blades.findIndex((b) => b.fault)}` }, t);
+    rules.apply(s, rules.actions(s).find((a) => rules.tags(s, a).some((tag) => tag.endsWith(':follow'))), t);
+  }
+  assert.equal(rules.status(s), 'won');
+  assert.equal(s.faultsResolved, 5);
+});

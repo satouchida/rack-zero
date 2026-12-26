@@ -39,8 +39,8 @@
 
     function resetTask(input) {
       if (!input?.split) return resetState(input?.seed ?? input);
-      const { seed, split, difficulty, scenario, plan } = input;
-      const descriptor = { seed, split, difficulty, ...(scenario === undefined ? {} : { scenario }), ...(plan === undefined ? {} : { plan }) };
+      const { seed, split, difficulty, scenario, plan, untimed } = input;
+      const descriptor = { seed, split, difficulty, ...(scenario === undefined ? {} : { scenario }), ...(plan === undefined ? {} : { plan }), ...(untimed ? { untimed: true } : {}) };
       let state = seed >>> 0;
       const random = () => {
         state = (state + 0x6d2b79f5) >>> 0;
