@@ -17,7 +17,7 @@ Manage four live server blades (`gw-01`, `app-02`, `db-03`, `vault-04`) through 
   - **Stage 1: 101-500** (`K1`–`K4`: masking a systemd unit, multi-distro package repair, signals, disk space held by deleted open files)
   - **Stage 2: 102-500** (`K5`–`K8`: admin groups, NTP and TLS, IPv4 default gateway, SUID audit)
   - **Full Shift** (`K1`–`K8` across a 6-tick night shift)
-- **Three Difficulty Levels** (Ready screen or `?level=1|2|3`): Level 1 shows fix buttons. Levels 2 and 3 remove them, and Learning Mode and the tutorial stop giving the fix command, so you have to type it yourself.
+- **Four Difficulty Levels** (Ready screen or `?level=1|2|3|4`): Level 1 shows fix buttons. Levels 2, 3 and 4 (Pro) remove them, and Learning Mode and the tutorial stop giving the fix command, so you have to type it yourself.
 - **Beginner-Friendly Learning Mode:** Toggle on from the Ready screen (**Learning Mode: On/Off**), the desktop HUD (**Learn: On/Off**), the Pause menu, URL `?learn=1`, or by typing `learn`, `learn on`, or `learn off` in the shell. Includes:
   - **Live LPIC-1 Concept & Distro Cheat Strip:** Explains the active fault in plain English and shows the probed blade's exact tools (`pkg`, `admin`, `log`).
   - **1-Click `Inspect:` and `Fix:` Command Chips:** Prefill the terminal input with the safe 0-tick diagnostic or, at Level 1, the 1-tick distro-matching fix (or `ssh <host>` when switching blades) so beginners build typing muscle memory.

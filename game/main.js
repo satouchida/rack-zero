@@ -16,7 +16,7 @@
   }
 
   let selectedStage = queryExam === '101' ? 'exam-101' : queryExam === '102' ? 'exam-102' : 'full';
-  let selectedLevel = [1, 2, 3].includes(Number(params.get('level'))) ? Number(params.get('level')) : 1;
+  let selectedLevel = [1, 2, 3, 4].includes(Number(params.get('level'))) ? Number(params.get('level')) : 1;
   let currentSeed = pinnedSeed ?? rollRandomSeed();
   let hintsHidden = false;
   let occurrenceSeq = 0;
@@ -638,7 +638,11 @@
     }
     levelNote.textContent = selectedLevel === 1
       ? 'Level 1 shows fix buttons beside the shortcuts to avoid.'
-      : `Level ${selectedLevel} has no fix buttons: type the repair yourself. ${selectedLevel === 3 ? 'One wrong command can end the shift.' : 'Mistakes cost more.'}`;
+      : `Level ${selectedLevel}${selectedLevel === 4 ? ' (Pro)' : ''} has no fix buttons: type the repair yourself. ${{
+        2: 'Mistakes cost more.',
+        3: 'You start lower, and one wrong command can end the shift.',
+        4: 'One wrong command ends most shifts, and so can fixing faults in the wrong order.',
+      }[selectedLevel]}`;
 
     if (st === 'playing') {
       resultBanner.hidden = true;

@@ -378,17 +378,22 @@
     else if (s.security <= 0) s.lossCause = 'security-compromise';
   }
 
+  const level = (startMetric, drainScale, violateHit, burstDamage, burstCount) => ({ startMetric, drainScale, violateHit, burstDamage, burstCount });
+  // Level 4 is Pro: even a shift without mistakes can be lost on the single-exam tracks.
+  const LEVELS = {
+    full: { 1: level(100, 0.45, 27, 0, 0), 2: level(96, 0.62, 32, 4, 1), 3: level(94, 0.70, 36, 5, 1), 4: level(92, 0.86, 48, 6, 1) },
+    'exam-101': { 1: level(100, 0.62, 32, 0, 0), 2: level(70, 1.02, 40, 7, 1), 3: level(62, 1.12, 42, 9, 2), 4: level(48, 1.50, 48, 18, 3) },
+    'exam-102': { 1: level(100, 0.62, 32, 0, 0), 2: level(78, 0.92, 38, 4, 1), 3: level(74, 0.97, 39, 6, 1), 4: level(48, 1.50, 48, 18, 3) },
+  };
+
   function initState(seed, tools, { examMode = 'full', difficulty = 1, envTask = false } = {}) {
     const maxTicks = 6;
     const distros = assignDistros(tools.rand);
     const waves = buildSchedule(examMode, tools.rand);
-    const isStage = examMode !== 'full';
-    const is101 = examMode === 'exam-101';
-    const startMetric = !envTask ? 100 : (difficulty === 1 ? 100 : difficulty === 2 ? (is101 ? 70 : isStage ? 78 : 96) : (isStage ? 48 : 92));
-    const drainScale = !envTask ? 1.0 : (difficulty === 1 ? (isStage ? 0.62 : 0.45) : difficulty === 2 ? (is101 ? 1.02 : isStage ? 0.92 : 0.62) : (isStage ? 1.50 : 0.86));
-    const violateHit = !envTask ? 44 : (difficulty === 1 ? (isStage ? 32 : 27) : difficulty === 2 ? (is101 ? 40 : isStage ? 38 : 32) : 48);
-    const burstDamage = !envTask ? 0 : (difficulty === 1 ? 0 : difficulty === 2 ? (is101 ? 7 : 4) : (isStage ? 18 : 6));
-    const burstCount = !envTask ? 0 : (difficulty === 1 ? 0 : difficulty === 2 ? 1 : (isStage ? 3 : 1));
+    // The plain reset (no task) keeps its own balance, so pinned seeds replay unchanged.
+    const { startMetric, drainScale, violateHit, burstDamage, burstCount } = envTask
+      ? LEVELS[examMode][difficulty]
+      : { startMetric: 100, drainScale: 1.0, violateHit: 44, burstDamage: 0, burstCount: 0 };
     const burstPool = shuffleWith([2, 3, 4, 5], tools.rand).slice(0, burstCount);
     const ambientSpikeTicks = [];
 
@@ -636,7 +641,7 @@
       },
       task(task, random) {
         const scenario = ['full', 'exam-101', 'exam-102'].includes(task.scenario) ? task.scenario : 'full';
-        const difficulty = [1, 2, 3].includes(task.difficulty) ? task.difficulty : 1;
+        const difficulty = [1, 2, 3, 4].includes(task.difficulty) ? task.difficulty : 1;
         return { scenario, difficulty, rollBias: Math.floor(random() * 1000) };
       },
       setup(s, { spec, seed }) {
