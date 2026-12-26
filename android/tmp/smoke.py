@@ -28,9 +28,8 @@ sh(f'am start -W -n {P}/.MainActivity'); time.sleep(8)
 check('start screen',wait('Start Shift')); shot('start')
 tap('Drills'); shot('drills'); back(); check('back closes drills, app stays', wait('Start Shift') and P in focus())
 tap('My Progress'); shot('progress')
-for _ in range(6):
-    if any('Export File'==s for s,_ in texts()): break
-    sh('input swipe 500 1400 500 500'); time.sleep(1)
+for _ in range(12): sh('input swipe 500 1500 500 500 150')
+time.sleep(2); shot('progress-end'); print([x for x in texts() if 'File' in x[0]])
 tap('Export File'); time.sleep(3); shot('export'); print(focus())
 tap('Save'); time.sleep(3); shot('saved'); f=sh('cat /sdcard/Download/rack-zero-progress.json'); print('file:',f[:200]); check('export file',f.startswith('{'))
 tap('Import File'); time.sleep(3); shot('import'); tap('rack-zero-progress'); time.sleep(2); shot('imported'); check('import', wait('Imported and joined'))
@@ -43,3 +42,5 @@ if b:
     a=list(map(int,re.findall(r'\d+',b[-1]['bounds']))); sh(f'input tap {(a[0]+a[2])//2} {(a[1]+a[3])//2}'); time.sleep(3); sh("input text 'df%s-h'"); time.sleep(1); shot('keyboard'); sh('input keyevent 66'); time.sleep(2); shot('typed'); check('typed command',wait('Filesystem',4))
 back(); back(); print(focus()); check('back leaves app',P not in focus())
 print(subprocess.run('adb logcat -d | grep -iE "chromium.*(error|uncaught)|AndroidRuntime" | head -30',shell=True,capture_output=True,text=True).stdout)
+
+exec(open('android/tmp/dump.py').read())

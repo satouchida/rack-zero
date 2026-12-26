@@ -26,3 +26,5 @@ emu('fold'); sh('input keyevent 224'); sh('wm dismiss-keyguard'); time.sleep(2)
 if P not in focus(): sh(f'am start -n {P}/.MainActivity'); time.sleep(3)
 shot('cover-question'); check('fold keeps the question',wait('Question 1 of 20',4))
 print(subprocess.run('adb logcat -d | grep -iE "chromium.*(error|uncaught)|AndroidRuntime" | head -30',shell=True,capture_output=True,text=True).stdout)
+
+exec(open('android/tmp/dump.py').read())
