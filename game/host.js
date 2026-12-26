@@ -61,7 +61,7 @@
         '/etc/hosts': file(0o644), '/etc/os-release': file(0o644), '/etc/sudoers': file(0o440, 1700),
         '/etc/nsswitch.conf': file(0o644, 90, { text: 'passwd: files systemd\ngroup:  files systemd\nhosts:  files dns' }),
         '/etc/resolv.conf': file(0o644, 60, { text: 'nameserver 10.0.0.53\nsearch rack' }),
-        '/etc/ssh/sshd_config': file(0o600, 3200, { text: 'Port 22\nPermitRootLogin prohibit-password\nPasswordAuthentication no' }),
+        '/etc/ssh/sshd_config': file(deb ? 0o644 : 0o600, 3200, { text: 'Port 22\nPermitRootLogin prohibit-password\nPasswordAuthentication no' }),
         '/etc/cron.d/db-maint': file(0o644, 80, { text: '# m h dom mon dow user  command\n*/5 * * * * postgres /usr/local/bin/rotate.sh' }),
         '/usr/bin/passwd': file(0o4755, 64000), '/usr/bin/sudo': file(b.distroFamily === 'rhel' ? 0o4111 : 0o4755, 277000), '/usr/bin/su': file(0o4755, 55000),
         [binPath(n)]: file(0o755, 1843200),
@@ -95,6 +95,14 @@
 
   const worker = (h) => h.procs.find((p) => p.role === 'worker');
 
+  // A child of systemd logs the first line, under the start of the program's name in brackets.
+  const execFailed = (n, what) => {
+    const service = `${n.pkg}.service`;
+    return [`(${n.pkg.slice(0, 8)})[${n.ppid + 3}]: ${service}: ${what}`,
+      `systemd[1]: ${service}: Main process exited, code=exited, status=203/EXEC`,
+      `systemd[1]: ${service}: Failed with result 'exit-code'.`];
+  };
+
   const BREAK = {
     socket(h, n) {
       h.units[`${n.unit}.service`] = unit(`${n.unit} (retired)`, 'failed', false, { trigger: `${n.unit}.socket` });
@@ -115,14 +123,14 @@
       h.pkg.file = 'modified';
       stopService(h, n);
       Object.assign(h.units[`${n.pkg}.service`], { active: 'failed', pid: 0 });
-      h.journal.push(`systemd[1]: ${n.pkg}.service: Failed to execute ${binPath(n)}: Exec format error`);
+      h.journal.push(...execFailed(n, `Failed to execute ${binPath(n)}: Exec format error`));
     },
     'lost-file'(h, n) {
       h.pkg.file = 'missing';
       delete h.files[binPath(n)];
       stopService(h, n);
       Object.assign(h.units[`${n.pkg}.service`], { active: 'failed', pid: 0 });
-      h.journal.push(`systemd[1]: ${n.pkg}.service: Failed to execute ${binPath(n)}: No such file or directory`);
+      h.journal.push(...execFailed(n, `Failed to locate executable ${binPath(n)}: No such file or directory`));
     },
     'not-installed'(h, n) {
       h.pkg = { installed: false, file: 'missing' };
@@ -161,13 +169,13 @@
     },
     group(h, n, b) {
       h.groups[b.adminGroup] = [];
-      h.journal.push(`sudo[2301]: ${n.user} : user NOT in sudoers ; TTY=pts/0 ; COMMAND=/usr/bin/systemctl`);
+      h.journal.push(`sudo[2301]: ${n.user} : user NOT in sudoers ; TTY=pts/0 ; PWD=/home/${n.user} ; USER=root ; COMMAND=/usr/bin/systemctl`);
     },
     'no-user'(h, n, b) {
       delete h.users[n.user];
       h.groups[b.adminGroup] = [];
       h.groups.backup = [];
-      h.journal.push(`sshd[2288]: Invalid user ${n.user} from ${n.gw}`);
+      h.journal.push(`sshd[2288]: Invalid user ${n.user} from ${n.gw} port 51514`);
     },
     locked(h, n, b) {
       h.users[n.user].locked = true;
@@ -176,7 +184,7 @@
     },
     'two-groups'(h, n, b) {
       h.groups[b.adminGroup] = [];
-      h.journal.push(`sudo[2301]: ${n.user} : user NOT in sudoers ; TTY=pts/0 ; COMMAND=/usr/bin/ls /srv/${n.group2}`);
+      h.journal.push(`sudo[2301]: ${n.user} : user NOT in sudoers ; TTY=pts/0 ; PWD=/home/${n.user} ; USER=root ; COMMAND=/usr/bin/ls /srv/${n.group2}`);
     },
     slow(h, n, b) {
       h.drift = -n.drift;

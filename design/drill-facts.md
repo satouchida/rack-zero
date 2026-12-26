@@ -7,7 +7,7 @@
 
 ## Facts checked on 2026-12-26
 
-Claude read all 176 drills again and looked up the main fact of each topic in LPI's Learning Materials 5.0 (the two PDFs), then in manual pages where the PDFs say nothing. The lookup used keyword searches, so side remarks in the explanations were not all looked up one by one. The manual pages come from the Ubuntu 24.04 packages. No person who knows the exam has read the drills yet.
+Claude read all 176 drills again and looked up the main fact of each topic in LPI's Learning Materials 5.0 (the two PDFs), then in manual pages where the PDFs say nothing. The lookup used keyword searches. A second pass on the same day looked up about 100 side remarks from the explanations in the manual pages and found no wrong one. A lookup finds the option or the word, so it does not prove every sentence. A few remarks, such as the 128 partitions of GPT and `nc -z`, had no page in the set. The manual pages come from the Ubuntu 24.04 packages. No person who knows the exam has read the drills yet.
 
 Corrected after the check:
 
@@ -36,10 +36,21 @@ Other sources:
 
 The accepted forms of `ss`, `lsof`, `dig`, `ip`, `lspci`, `lpr`, `cancel`, `rpm`, `ssh`, `ssh-keygen`, `nice`, `renice`, `pkill`, `killall`, `ps`, `at`, `fuser`, `chage`, `passwd` and `getent` were given to the real programs on Ubuntu. Not every form was tried. Where a printer, a DNS server or a package was missing, only the syntax was tested.
 
-## Not confirmed
+Points that were open after the first pass, and are now settled:
 
-- GRUB Legacy on Red Hat: that `menu.lst` is a link to `grub.conf`. The Red Hat page names `grub.conf` but not the link.
-- GOK as an on-screen keyboard and Emacspeak as speech for Emacs. No page that was read describes them.
-- That Btrfs differs from ext4 exactly as the drill says, that UEFI firmware normally cannot read XFS, and that port 9100 is for raw printer data. These are general knowledge.
-- `dnf`, `yum`, `hwclock`, `timedatectl` and `nmcli device wifi connect` were compared with their manuals or the PDFs, but not run on a real system.
-- How close the wording and the difficulty are to the real exam.
+| Point | Result | Source |
+|---|---|---|
+| Red Hat: `menu.lst` is a link to `grub.conf` | True for RHEL 6 and Fedora in 2006. Red Hat Linux in 2001 had no link, so the drill now says "later ones". | [bug 591903](https://bugzilla.redhat.com/show_bug.cgi?id=591903), [bug 47119](https://bugzilla.redhat.com/show_bug.cgi?id=47119) |
+| GOK is an on-screen keyboard | True | [GNU directory](https://ftp.gwdg.de/pub/gnu/www/directory/all/GOK.html) |
+| Emacspeak is a speech system | True | [Debian accessibility](https://www.debian.org/devel/debian-accessibility/software.en.html) |
+| Btrfs has subvolumes, snapshots, compression and data checksums | True | [kernel.org](https://docs.kernel.org/filesystems/btrfs.html) |
+| ext4 has no compression, and checksums only for metadata | True. That it has no snapshots follows from its feature list, which names none. | chattr(1), ext4(5) |
+| UEFI firmware and XFS | The standard asks for FAT. The drill now says that instead of "cannot read". | [EFI system partition](https://en.wikipedia.org/wiki/EFI_system_partition) |
+| Port 9100 is for raw printer data | True | [CUPS](https://www.cups.org/doc/network.html) |
+| `nmcli device wifi connect NAME password WORD` | True | nmcli-examples(7) |
+| `yum` and `dnf` with `provides` and `whatprovides` | Accepted by the real `dnf` of Rocky 9, which then had no network for the search | run in the Rocky 9 image |
+| `hwclock -w` and `--systohc` | Accepted by the real program, which found no hardware clock here | run on Ubuntu 24.04 |
+
+## Not settled
+
+- **How close the wording and the difficulty are to the real exam.** LPI does not publish its questions, so no search can settle this. A person who has taken the exam would have to judge it.
