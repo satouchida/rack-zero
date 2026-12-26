@@ -2,8 +2,10 @@ package io.github.satouchida.rackzero;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
@@ -41,6 +43,7 @@ public class MainActivity extends Activity {
     // Google reserves this host for app files. Saved progress belongs to this address, so never change it.
     private static final String HOST = "appassets.androidplatform.net";
     private static final String START = "https://" + HOST + "/index.html";
+    private static final int OLDEST_WEB_VIEW = 120; // the first with the nested CSS that the game uses
     private static final int PICK_FILE = 1;
     private static final int SAVE_FILE = 2;
 
@@ -88,6 +91,16 @@ public class MainActivity extends Activity {
         windowInfo.addWindowLayoutInfoListener(this, this::runOnUiThread, foldListener);
         web.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> tellPageAboutCrease());
         web.loadUrl(START);
+        askForUpdateIfTooOld();
+    }
+
+    /** The game needs a recent web view. Phones update it from the Play Store, but not always. */
+    private void askForUpdateIfTooOld() {
+        PackageInfo info = WebView.getCurrentWebViewPackage();
+        if (info == null || info.versionName == null) return;
+        String major = info.versionName.split("\\.")[0];
+        if (!major.matches("\\d{1,4}") || Integer.parseInt(major) >= OLDEST_WEB_VIEW) return;
+        new AlertDialog.Builder(this).setMessage(R.string.old_web_view).setPositiveButton(android.R.string.ok, null).show();
     }
 
     /** Keeps the game between the status bar, the navigation bar, the camera hole and the keyboard. */

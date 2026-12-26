@@ -65,10 +65,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 36]
-        profile: [pixel_6]
-        script: [smoke]
         include:
+          - {api: 30, profile: pixel_6, script: old}
           - {api: 36, profile: '7.6in Foldable', script: fold}
     steps:
       - uses: actions/checkout@v7

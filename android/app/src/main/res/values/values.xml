@@ -3,6 +3,7 @@
     <string name="app_name">Rack Zero</string>
     <string name="saved">Progress saved</string>
     <string name="not_saved">Progress was not saved. Please try again.</string>
+    <string name="old_web_view">The game needs a newer web view. Update Android System WebView in the Play Store, then open the game again.</string>
     <color name="background">#070D18</color>
     <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
