@@ -666,6 +666,7 @@
 
   // Which ticket of the shift is open on this blade.
   const ticketIndex = (S, blade) => S.incidents.findLastIndex((x) => x.blade === blade.id && !x.resolved);
+  document.getElementById('btn-exam').addEventListener('click', () => { window.location.href = 'exam.html'; });
   function syncReadyProgress(S) {
     const data = store.load();
     const due = PROGRESS.dueItems(data, ITEMS, PROGRESS.dayOf()).length;
@@ -676,6 +677,8 @@
     const weak = PROGRESS.weakest(PROGRESS.objectiveMap(data, CATALOG)).map((o) => `${o.id} ${o.name}`);
     const drills = drillsDue(data);
     document.getElementById('btn-drills').textContent = drills ? `Drills (${drills} due)` : 'Drills';
+    const questions = PROGRESS.dueQuestions(data, PROGRESS.dayOf()).length;
+    document.getElementById('btn-exam').textContent = questions ? `Exam Mode (${questions} due)` : 'Exam Mode';
     progressNote.hidden = !weak.length;
     const waiting = [due && `${due} ${due === 1 ? 'fault' : 'faults'}`, drills && `${drills} ${drills === 1 ? 'drill' : 'drills'}`].filter(Boolean).join(' and ');
     progressNote.textContent = `${waiting ? `Due for review: ${waiting}.` : 'Nothing is due for review today.'} Weakest: ${weak.join(', ')}.`;
