@@ -371,3 +371,25 @@ test('the same fault needs a different command from shift to shift', () => {
     assert.ok(cmds.size >= 3, `${rule}: ${cmds.size} commands`);
   }
 });
+
+// Expected values and their sources: design/distro-facts.md.
+test('accounts, sudo and cron follow each distro', () => {
+  const expected = {
+    'ubuntu-24.04': { rule: /^%sudo\s/m, set: ' P ', home: 'drwxr-x---', bare: false, cron: 'cron' },
+    'debian-12': { rule: /^%sudo\s/m, set: ' P ', home: 'drwxr-xr-x', bare: false, cron: 'cron' },
+    'rocky-9': { rule: /^%wheel\s/m, set: ' PS ', home: 'drwx------', bare: true, cron: 'crond' },
+    'fedora-41': { rule: /^%wheel\s/m, set: ' P ', home: 'drwx------', bare: true, cron: 'crond' },
+    'opensuse-15.6': { rule: /^# Defaults targetpw[\s\S]*^%wheel\s/m, set: ' P ', home: 'drwx------', bare: true, cron: 'cron' },
+  };
+  for (const [distro, want] of Object.entries(expected)) {
+    const state = stateFor(null, distro);
+    const out = (cmd) => { const r = runOn(state, cmd); return r.out ?? r.text ?? ''; };
+    assert.match(out('cat /etc/sudoers'), want.rule, distro);
+    assert.ok(out('passwd -S root').includes(want.set), distro);
+    out('useradd -m newone');
+    assert.ok(out('ls -ld /home/newone').startsWith(want.home), `${distro}: ${out('ls -ld /home/newone')}`);
+    out('useradd second');
+    assert.equal(out('ls -ld /home/second').startsWith('d'), want.bare, distro);
+    assert.match(out(`systemctl status ${want.cron}`), /active/, distro);
+  }
+});

@@ -56,8 +56,8 @@
       osLike: 'fedora',
       pkgTool: 'dnf / rpm',
       adminGroup: 'wheel',
-      authLog: '/var/log/secure',
-      sysLog: '/var/log/messages',
+      authLog: 'journalctl -u sshd',
+      sysLog: 'journalctl',
       firewall: 'firewall-cmd',
       bootCmd: 'grub2-mkconfig',
       promptStyle: 'rhel',
@@ -454,6 +454,19 @@
     return shuffleWith(pool, rand);
   }
 
+  // K2 is one objective on Debian systems and another on RPM systems, so its items name the family: "K2.deb/corrupt".
+  function objectivesOf(rule, id, family) {
+    if (rule === 'K2') return [family === 'deb' ? '102.4' : '102.5'];
+    return INCIDENTS[rule].find((x) => x.id === id).topic.split('/');
+  }
+  const pkgFamily = (family) => (family === 'deb' ? 'deb' : 'rpm');
+  const itemId = (rule, id, family) => `${rule}${rule === 'K2' ? `.${pkgFamily(family)}` : ''}/${id}`;
+  const ruleOf = (item) => item.split(/[./]/)[0];
+
+  // Everything the game can practise, in the form the progress store uses.
+  const CATALOG = Object.entries(INCIDENTS).flatMap(([rule, list]) => (rule === 'K2' ? ['deb', 'rpm'] : ['']).flatMap((family) => (
+    list.map((x) => ({ item: itemId(rule, x.id, family), objectives: objectivesOf(rule, x.id, family) })))));
+
   // Six keeps a review as forgiving as a normal shift: Levels 2 and 3 still survive one wrong fix in 9 of 10.
   const REVIEW_SIZE = 6;
 
@@ -461,21 +474,20 @@
   // `order` ranks the incidents of a normal shift, most urgent first. Without a plan, only the seed decides.
   function cleanPlan(plan) {
     const known = (list) => (Array.isArray(list) ? list : []).filter((x, i, all) => {
-      const [rule, id] = String(x).split('/');
-      return all.indexOf(x) === i && Object.hasOwn(INCIDENTS, rule) && INCIDENTS[rule].some((inc) => inc.id === id);
+      return all.indexOf(x) === i && CATALOG.some((c) => c.item === x);
     });
     return { items: known(plan?.items).slice(0, REVIEW_SIZE), order: known(plan?.order) };
   }
 
   function buildSchedule(examMode, rand, plan) {
     const urgentFirst = (rules) => {
-      const rank = (rule) => { const at = plan.order.findIndex((x) => x.startsWith(`${rule}/`)); return at < 0 ? Infinity : at; };
+      const rank = (rule) => { const at = plan.order.findIndex((x) => ruleOf(x) === rule); return at < 0 ? Infinity : at; };
       return plan.order.length ? [...rules].sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) - rank(b))) : rules;
     };
     let r101 = urgentFirst(shuffleWith(EXAM_101_RULES, rand));
     let r102 = urgentFirst(shuffleWith(EXAM_102_RULES, rand));
     if (plan.items.length) {
-      const rules = plan.items.map((x) => x.split('/')[0]);
+      const rules = plan.items.map(ruleOf);
       return rules.flatMap((_, i) => (i % 2 ? [] : [{ tick: i / 2, rules: rules.slice(i, i + 2) }]));
     }
     if (examMode === 'full' && plan.order.length) {
@@ -523,16 +535,20 @@
     if (wave) shuffleWith([0, 1, 2, 3], tools.rand);
     if (wave) s.queue.push(...wave.rules);
     const free = wave ? freeIdx : [0, 1, 2, 3].filter((i) => !s.blades[i].fault);
-    for (const idx of free) {
-      if (!s.queue.length) return;
+    while (free.length && s.queue.length) {
       const ruleId = s.queue.shift();
-      const b = s.blades[idx];
       const round = s.incidents.length + 1;
       const seen = s.incidents.filter((x) => x.rule === ruleId).length;
       const pool = INCIDENTS[ruleId];
+      const planned = [...s.plan.items, ...s.plan.order].filter((x) => ruleOf(x) === ruleId);
+      const item = planned[seen % planned.length];
+      // A package fault goes to a blade of the family to practise, if one is free.
+      const wanted = item?.match(/\.(\w+)\//)?.[1];
+      const at = Math.max(0, wanted ? free.findIndex((i) => pkgFamily(s.blades[i].distroFamily) === wanted) : 0);
+      const [idx] = free.splice(at, 1);
+      const b = s.blades[idx];
       b.fault = ruleId;
-      const planned = [...s.plan.items, ...s.plan.order].filter((x) => x.startsWith(`${ruleId}/`)).map((x) => x.split('/')[1]);
-      b.incident = planned.length ? planned[seen % planned.length] : pool[(hash(s.shiftSeed, ruleId) + seen) % pool.length].id;
+      b.incident = item ? item.split('/')[1] : pool[(hash(s.shiftSeed, ruleId) + seen) % pool.length].id;
       b.n = rollNames(s.shiftSeed, idx, round);
       delete b.host;
       b.diagProbed = false;
@@ -889,16 +905,7 @@
     return out;
   }
 
-  // K2 is one objective on Debian systems and another on RPM systems.
-  function objectivesOf(rule, id, family) {
-    if (rule === 'K2' && family) return [family === 'deb' ? '102.4' : '102.5'];
-    return INCIDENTS[rule].find((x) => x.id === id).topic.split('/');
-  }
-
-  // Everything the game can practise, in the form the progress store uses.
-  const CATALOG = Object.entries(INCIDENTS).flatMap(([rule, list]) => list.map((x) => ({ item: `${rule}/${x.id}`, objectives: objectivesOf(rule, x.id) })));
-
-  window.RACK_ZERO_META = { CATALOG, REVIEW_SIZE, objectivesOf, DISTROS, FAULT_CATALOG, BLADE_META, INCIDENTS, LISTENERS, DEFAULT_NAMES, namesOf, rollNames, incidentOf, describeAction, fixCommand, symptomOf, plannedFaults };
+  window.RACK_ZERO_META = { CATALOG, REVIEW_SIZE, objectivesOf, itemId, DISTROS, FAULT_CATALOG, BLADE_META, INCIDENTS, LISTENERS, DEFAULT_NAMES, namesOf, rollNames, incidentOf, describeAction, fixCommand, symptomOf, plannedFaults };
   window.GAME_RULES = {
     init(seed, tools) {
       return initState(seed, tools, { examMode: 'full', difficulty: 1 });

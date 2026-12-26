@@ -153,7 +153,7 @@
     failedTries.set(index, tries);
   }
 
-  const itemOf = (x) => `${x.rule}/${x.incident}`;
+  const itemOf = (x) => META.itemId(x.rule, x.incident, x.family);
   const neededHelp = (i) => Boolean(hintsShown.get(i) || failedTries.get(i)?.some((t) => t.harmful));
 
   // Level 1 shows the fix on a button, so a fix there is practice, not proof.

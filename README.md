@@ -11,8 +11,9 @@ Manage four live server blades (`gw-01`, `app-02`, `db-03`, `vault-04`) through 
 - **Varied faults:** each fault code has three or four incidents with different causes, and names, PIDs, addresses and time zones change every shift. The ticket gives only the symptom.
 - **Randomized Multi-Distro Shells Per Session:** Every new shift randomly assigns LPIC-1 Linux distributions across the 4 blades:
   - **Ubuntu 24.04 LTS** & **Debian 12 Bookworm** (`apt`/`dpkg`, `sudo`; `/var/log/auth.log` on Ubuntu, `journalctl` on Debian 12)
-  - **Rocky Linux 9** & **Fedora Server 41** (`dnf`/`rpm`, `wheel`, `/var/log/secure`)
+  - **Rocky Linux 9** & **Fedora Server 41** (`dnf`/`rpm`, `wheel`; `/var/log/secure` on Rocky, `journalctl` on Fedora)
   - **openSUSE Leap 15.6** (`zypper`/`rpm`, `wheel`, `/var/log/messages`)
+  - What each distro does by default, with sources and the points still unconfirmed, is in `design/distro-facts.md`. The rack's openSUSE blades turn on the `wheel` rule for sudo, which a fresh openSUSE leaves off.
   - Pin any deterministic run with `?seed=<N>`, switch stage tracks with `?exam=101`, `?exam=102`, or `?exam=full`, or launch directly into beginner Learning Mode with `?learn=1`.
 - **Exam-Split Study Stages:**
   - **Stage 1: 101-500** (`K1`–`K4`: services and what starts them, multi-distro packages, signals and priorities, full disks and inodes)

@@ -14,8 +14,8 @@ const items = meta.CATALOG.map((c) => c.item);
 const DAY = 20000;
 
 const play = (data, item, outcome, day) => {
-  const [rule, id] = item.split('/');
-  return P.record(data, { item, objectives: meta.objectivesOf(rule, id, 'deb'), outcome, hints: outcome === 'helped' ? 2 : 0 }, day);
+  const { objectives } = meta.CATALOG.find((c) => c.item === item);
+  return P.record(data, { item, objectives, outcome, hints: outcome === 'helped' ? 2 : 0 }, day);
 };
 
 function tools(seed) {
@@ -45,7 +45,7 @@ function finish({ s, t }) {
     const id = fix?.id ?? (at >= 0 && at !== s.selectedBlade ? `ssh-${at}` : at >= 0 && !s.blades[at].osProbed ? 'probe-host' : 'wait');
     rules.apply(s, legal.find((a) => a.id === id), t);
   }
-  return { status: rules.status(s), seen: s.incidents.map((x) => `${x.rule}/${x.incident}`) };
+  return { status: rules.status(s), seen: s.incidents.map((x) => meta.itemId(x.rule, x.incident, x.family)) };
 }
 
 test('unaided fixes come back after 1, 3, 7 and then 21 days', () => {
@@ -92,7 +92,8 @@ test('a topic missed today comes first tomorrow, even after a good retry today',
         const order = P.orderFor(data, items, DAY + 1, seed);
         assert.equal(order[0], missed);
         const { s } = shift(seed, { scenario, plan: { order } });
-        assert.equal(`${s.incidents[0].rule}/${s.incidents[0].incident}`, missed);
+        const [x] = s.incidents;
+        assert.equal(meta.itemId(x.rule, x.incident, x.family), missed);
       }
     }
   }
@@ -113,7 +114,10 @@ test('a review brings exactly the chosen faults, each once, and can be won', () 
       for (const scenario of ['full', 'exam-101']) {
         const { status, seen } = finish(shift(from + 1, { scenario, difficulty: 3, plan: { items: chosen } }));
         assert.equal(status, 'won');
-        assert.deepEqual(plain(seen).sort(), [...chosen].sort());
+        // A package fault can move to the other family when every blade of its own is busy. The first one never does.
+        const names = (list) => plain(list).map((i) => i.replace(/\.\w+/, '')).sort();
+        assert.equal(seen[0], chosen[0]);
+        assert.deepEqual(names(seen), names(chosen));
       }
     }
   }
@@ -133,6 +137,16 @@ test('weights add up to 60 for each exam, and every fault maps to a listed objec
   }
   for (const c of meta.CATALOG) for (const id of c.objectives) assert.ok(P.OBJECTIVES.some((o) => o.id === id), id);
   assert.deepEqual(plain(meta.objectivesOf('K2', 'corrupt', 'suse')), ['102.5']);
+});
+
+test('Debian and RPM package practice count separately', () => {
+  let data = P.empty();
+  for (const item of items.filter((i) => i.startsWith('K2.deb/'))) {
+    for (const day of [DAY, DAY + 1, DAY + 4]) data = play(data, item, 'unaided', day);
+  }
+  const rows = P.objectiveMap(data, meta.CATALOG);
+  assert.equal(rows.find((o) => o.id === '102.4').status, 'strong');
+  assert.equal(rows.find((o) => o.id === '102.5').status, 'new');
 });
 
 test('the objective map shows what is missing, untried, weak and strong', () => {

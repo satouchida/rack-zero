@@ -79,14 +79,14 @@
             <th scope="row">Ubuntu / Debian</th>
             <td><code>apt</code> / <code>dpkg</code></td>
             <td><code>sudo</code></td>
-            <td><code>auth.log</code></td>
+            <td><code>auth.log</code> (Ubuntu)</td>
             <td><code>ufw</code></td>
           </tr>
           <tr>
             <th scope="row">Rocky / Fedora</th>
             <td><code>dnf</code> / <code>rpm</code></td>
             <td><code>wheel</code></td>
-            <td><code>secure</code></td>
+            <td><code>secure</code> (Rocky)</td>
             <td><code>firewall-cmd</code></td>
           </tr>
           <tr>
@@ -99,7 +99,7 @@
         </tbody>
       </table>
     </div>
-    <p class="guide-note">Tracks: Stage 1 covers 101-500 (K1–K4). Stage 2 covers 102-500 (K5–K8). Debian 12 has no <code>auth.log</code> by default, so use <code>journalctl</code> there. Terminal tips: Tab completes, Up/Down recalls history, <code>tutorial</code> runs the walkthrough, and <code>learn</code> toggles Learning Mode.</p>
+    <p class="guide-note">Tracks: Stage 1 covers 101-500 (K1–K4). Stage 2 covers 102-500 (K5–K8). Debian 12 and Fedora do not install a syslog service by default, so use <code>journalctl</code> there. Debian does not install <code>ufw</code> by default either. A fresh openSUSE lets anyone use <code>sudo</code> with the root password. Its <code>wheel</code> rule is off until an admin turns it on in <code>/etc/sudoers</code>, as this rack did. Terminal tips: Tab completes, Up/Down recalls history, <code>tutorial</code> runs the walkthrough, and <code>learn</code> toggles Learning Mode.</p>
     <form method="dialog" class="menu-actions">
       <button id="tut-guide-close" value="close" autofocus>Back to Shift</button>
     </form>
