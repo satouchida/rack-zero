@@ -435,6 +435,21 @@ button[aria-pressed="true"] {
   color: #7dd3fc;
 }
 
+#debrief-list p, #debrief-list ul { margin: 2px 0; }
+#debrief-list ul { padding-left: 18px; }
+#debrief-list .typed { color: #fde047; }
+
+dialog#progress-dialog { width: min(44rem, 94vw); }
+#progress-title:focus { outline: none; }
+#progress-dialog h3 { margin: 12px 0 4px; font-size: 16px; }
+#progress-dialog p, #progress-dialog ol { margin: 4px 0; }
+#objective-map .guide-table { margin-bottom: 10px; }
+#objective-map .guide-table :is(th, td) { padding: 4px 6px; position: static; }
+#objective-map meter { width: 100%; min-width: 60px; }
+#objective-map tr[data-status="none"] :is(td, th) { color: #94a3b8; }
+#objective-map tr[data-status="strong"] td:last-child { color: #86efac; }
+#objective-map tr[data-status="learning"] td:last-child { color: #fde047; }
+
 .result-actions, .toggles, .menu-actions, .ready-actions {
   display: flex;
   flex-wrap: wrap;
@@ -615,7 +630,7 @@ button[aria-pressed="true"] {
   color: #fef08a;
 }
 
-[data-ga-run-ready], #menu, #tutorial-guide {
+[data-ga-run-ready], #menu, #tutorial-guide, #progress-dialog {
   position: fixed;
   inset: 50% auto auto 50%;
   transform: translate(-50%, -50%);

@@ -39,8 +39,8 @@
 
     function resetTask(input) {
       if (!input?.split) return resetState(input?.seed ?? input);
-      const { seed, split, difficulty, scenario } = input;
-      const descriptor = { seed, split, difficulty, ...(scenario === undefined ? {} : { scenario }) };
+      const { seed, split, difficulty, scenario, plan } = input;
+      const descriptor = { seed, split, difficulty, ...(scenario === undefined ? {} : { scenario }), ...(plan === undefined ? {} : { plan }) };
       let state = seed >>> 0;
       const random = () => {
         state = (state + 0x6d2b79f5) >>> 0;
@@ -506,7 +506,7 @@
     }
     translate();
 
-    const allowed = '[data-ga-ui="start"], [data-ga-ui="pause"], [data-ga-ui="resume"], [data-ga-ui="reset"], [data-ga-locale-switch], [data-stage-mode], [data-new-seed], [data-ga-tutorial], [data-ga-learn], #mute, #sound, .toggles';
+    const allowed = '[data-ga-ui="start"], [data-ga-ui="pause"], [data-ga-ui="resume"], [data-ga-ui="reset"], [data-ga-locale-switch], [data-stage-mode], [data-new-seed], [data-ga-tutorial], [data-ga-learn], [data-ga-review], [data-ga-progress], #progress-dialog, #mute, #sound, .toggles';
     function gate(event) {
       const state = root.dataset.gaState;
       const control = event.target.closest?.(allowed);

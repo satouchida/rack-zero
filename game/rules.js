@@ -454,9 +454,35 @@
     return shuffleWith(pool, rand);
   }
 
-  function buildSchedule(examMode, rand) {
-    const r101 = shuffleWith(EXAM_101_RULES, rand);
-    const r102 = shuffleWith(EXAM_102_RULES, rand);
+  // Six keeps a review as forgiving as a normal shift: Levels 2 and 3 still survive one wrong fix in 9 of 10.
+  const REVIEW_SIZE = 6;
+
+  // A plan comes from the player's saved progress. `items` asks for exactly these incidents (a review).
+  // `order` ranks the incidents of a normal shift, most urgent first. Without a plan, only the seed decides.
+  function cleanPlan(plan) {
+    const known = (list) => (Array.isArray(list) ? list : []).filter((x, i, all) => {
+      const [rule, id] = String(x).split('/');
+      return all.indexOf(x) === i && Object.hasOwn(INCIDENTS, rule) && INCIDENTS[rule].some((inc) => inc.id === id);
+    });
+    return { items: known(plan?.items).slice(0, REVIEW_SIZE), order: known(plan?.order) };
+  }
+
+  function buildSchedule(examMode, rand, plan) {
+    const urgentFirst = (rules) => {
+      const rank = (rule) => { const at = plan.order.findIndex((x) => x.startsWith(`${rule}/`)); return at < 0 ? Infinity : at; };
+      return plan.order.length ? [...rules].sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) - rank(b))) : rules;
+    };
+    let r101 = urgentFirst(shuffleWith(EXAM_101_RULES, rand));
+    let r102 = urgentFirst(shuffleWith(EXAM_102_RULES, rand));
+    if (plan.items.length) {
+      const rules = plan.items.map((x) => x.split('/')[0]);
+      return rules.flatMap((_, i) => (i % 2 ? [] : [{ tick: i / 2, rules: rules.slice(i, i + 2) }]));
+    }
+    if (examMode === 'full' && plan.order.length) {
+      const all = urgentFirst([...r101, ...r102]);
+      r101 = all.slice(0, 4);
+      r102 = all.slice(4);
+    }
     if (examMode === 'exam-101') {
       return [
         { tick: 0, rules: [r101[0], r101[1]] },
@@ -505,13 +531,14 @@
       const seen = s.incidents.filter((x) => x.rule === ruleId).length;
       const pool = INCIDENTS[ruleId];
       b.fault = ruleId;
-      b.incident = pool[(hash(s.shiftSeed, ruleId) + seen) % pool.length].id;
+      const planned = [...s.plan.items, ...s.plan.order].filter((x) => x.startsWith(`${ruleId}/`)).map((x) => x.split('/')[1]);
+      b.incident = planned.length ? planned[seen % planned.length] : pool[(hash(s.shiftSeed, ruleId) + seen) % pool.length].id;
       b.n = rollNames(s.shiftSeed, idx, round);
       delete b.host;
       b.diagProbed = false;
       s.faultsSpawned += 1;
       if (!s.rulesSeen.includes(ruleId)) s.rulesSeen.push(ruleId);
-      s.incidents.push({ rule: ruleId, incident: b.incident, blade: b.id, symptom: symptomOf(b), cmd: fixCommand(b), resolved: false });
+      s.incidents.push({ rule: ruleId, incident: b.incident, family: b.distroFamily, blade: b.id, symptom: symptomOf(b), cmd: fixCommand(b), resolved: false });
       tools.log(`${b.id}: ${symptomOf(b)} [${ruleId}]`, 'alert');
     }
   }
@@ -624,13 +651,14 @@
     'exam-102': { 1: level(100, 0.62, 32, 0, 0), 2: level(96, 0.66, 32, 2, 1), 3: level(92, 0.74, 34, 4, 1), 4: level(48, 1.50, 48, 18, 3) },
   };
 
-  function initState(seed, tools, { examMode = 'full', difficulty = 1, envTask = false } = {}) {
-    const maxTicks = examMode === 'full' ? 11 : 8;
+  function initState(seed, tools, { examMode = 'full', difficulty = 1, envTask = false, plan: rawPlan } = {}) {
+    const plan = cleanPlan(rawPlan);
+    const maxTicks = plan.items.length ? plan.items.length + 3 : examMode === 'full' ? 11 : 8;
     const distros = assignDistros(tools.rand);
-    const waves = buildSchedule(examMode, tools.rand);
+    const waves = buildSchedule(examMode, tools.rand, plan);
     // The plain reset (no task) keeps its own balance, so pinned seeds replay unchanged.
     const { startMetric, drainScale, violateHit, burstDamage, burstCount } = envTask
-      ? LEVELS[examMode][difficulty]
+      ? LEVELS[plan.items.length ? 'full' : examMode][difficulty]
       : { startMetric: 100, drainScale: 1.0, violateHit: 44, burstDamage: 0, burstCount: 0 };
     const burstPool = shuffleWith([2, 3, 4, 5], tools.rand).slice(0, burstCount);
     const ambientSpikeTicks = [];
@@ -666,6 +694,7 @@
       examMode,
       difficulty,
       shiftSeed,
+      plan,
       queue: [],
       incidents: [],
       tick: 0,
@@ -860,7 +889,16 @@
     return out;
   }
 
-  window.RACK_ZERO_META = { DISTROS, FAULT_CATALOG, BLADE_META, INCIDENTS, LISTENERS, DEFAULT_NAMES, namesOf, rollNames, incidentOf, describeAction, fixCommand, symptomOf, plannedFaults };
+  // K2 is one objective on Debian systems and another on RPM systems.
+  function objectivesOf(rule, id, family) {
+    if (rule === 'K2' && family) return [family === 'deb' ? '102.4' : '102.5'];
+    return INCIDENTS[rule].find((x) => x.id === id).topic.split('/');
+  }
+
+  // Everything the game can practise, in the form the progress store uses.
+  const CATALOG = Object.entries(INCIDENTS).flatMap(([rule, list]) => list.map((x) => ({ item: `${rule}/${x.id}`, objectives: objectivesOf(rule, x.id) })));
+
+  window.RACK_ZERO_META = { CATALOG, REVIEW_SIZE, objectivesOf, DISTROS, FAULT_CATALOG, BLADE_META, INCIDENTS, LISTENERS, DEFAULT_NAMES, namesOf, rollNames, incidentOf, describeAction, fixCommand, symptomOf, plannedFaults };
   window.GAME_RULES = {
     init(seed, tools) {
       return initState(seed, tools, { examMode: 'full', difficulty: 1 });
@@ -890,7 +928,7 @@
       task(task, random) {
         const scenario = ['full', 'exam-101', 'exam-102'].includes(task.scenario) ? task.scenario : 'full';
         const difficulty = [1, 2, 3, 4].includes(task.difficulty) ? task.difficulty : 1;
-        return { scenario, difficulty, rollBias: Math.floor(random() * 1000) };
+        return { scenario, difficulty, rollBias: Math.floor(random() * 1000), ...(task.plan ? { plan: cleanPlan(task.plan) } : {}) };
       },
       setup(s, { spec, seed }) {
         const localSeed = ((seed >>> 0) ^ ((spec.rollBias || 0) * 2654435761)) >>> 0;
@@ -909,7 +947,7 @@
           log: (text, kind) => { s.log.push({ t: s.tick ?? 0, text, kind: kind || 'info' }); },
         };
         s._rng = rngState;
-        const fresh = initState(seed, tools, { examMode: spec.scenario, difficulty: spec.difficulty, envTask: true });
+        const fresh = initState(seed, tools, { examMode: spec.scenario, difficulty: spec.difficulty, envTask: true, plan: spec.plan });
         Object.assign(s, fresh);
       },
       verify,
