@@ -29,6 +29,8 @@
     return e;
   };
   const button = (text, onclick, attrs = {}) => el('button', { type: 'button', onclick, ...attrs }, text);
+  const big = (name, detail, onclick, attrs) => el('button', { type: 'button', onclick, ...attrs }, el('strong', {}, name), ' ', el('span', {}, detail));
+  const steps = () => el('progress', { class: 'steps', max: run.list.length, value: run.at + 1, 'aria-hidden': 'true' });
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const newSeed = () => Math.floor(Math.random() * 2 ** 31);
   const isExam = () => Boolean(X.KINDS[run.kind]);
@@ -90,7 +92,7 @@
     const past = [...data.exams].reverse().slice(0, 5);
     // Two pages, side by side on an open foldable and below each other everywhere else.
     show([el('div', { class: 'page' },
-      heading,
+      el('div', { class: 'head' }, heading, el('a', { class: 'home', href: 'index.html' }, 'Back to the Game')),
       el('p', {}, 'Practise questions like those in the LPIC-1 exams. No shift, no rack, no terminal.'),
       open && el('section', { class: 'card' },
         el('h2', {}, `Open: ${X.KINDS[open.kind].name}, exam ${open.exam}`),
@@ -101,8 +103,8 @@
         el('h2', {}, 'Take an exam'),
         el('p', { class: 'note' }, 'Each objective gets as many questions as its weight, like in the real exam. You see the answers at the end.'),
         el('div', { class: 'row' },
-          button('Mock Exam: 60 questions, 90 min', () => start('mock'), { class: open ? '' : 'is-main' }),
-          button('Short Exam: 20 questions, 30 min', () => start('short'))))),
+          big('Mock Exam', '60 questions, 90 min', () => start('mock'), { class: open ? '' : 'is-main' }),
+          big('Short Exam', '20 questions, 30 min', () => start('short'), {})))),
     el('div', { class: 'page' },
       el('section', { class: 'card' },
         el('h2', {}, 'Practise'),
@@ -115,8 +117,7 @@
         el('ul', {}, past.map((x) => el('li', {}, `${new Date(x.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}: ${X.KINDS[x.kind].name} ${x.exam}, ${x.right} of ${x.total} right in ${plural(x.minutes, 'minute')}`)))),
       !store.isSaving() && el('p', {}, 'This browser is not saving progress. Reviews and open exams are lost when you close the page.'),
       el('h2', {}, 'About the questions'),
-      el('p', { class: 'note' }, 'All questions are our own, written from the public LPIC-1 objectives. None are from the real exam, and nobody who writes the exam has reviewed them. The number of questions and the time follow lpi.org.'),
-      el('p', {}, el('a', { class: 'home', href: 'index.html' }, 'Back to the Game')))], { focus: heading });
+      el('p', { class: 'note' }, 'All questions are our own, written from the public LPIC-1 objectives. None are from the real exam, and nobody who writes the exam has reviewed them. The number of questions and the time follow lpi.org.'))], { focus: heading });
   }
 
   function practice(list) {
@@ -213,12 +214,12 @@
         flag.setAttribute('aria-pressed', String(flagged()));
       }, { 'aria-pressed': String(flagged()) });
       clock = el('p', { class: 'clock', role: 'timer', 'aria-live': 'off', 'aria-label': 'Time left' });
-      top = el('div', { class: 'top' }, el('p', {}, `Question ${run.at + 1} of ${run.list.length}`), clock);
+      top = el('div', { class: 'top' }, el('p', {}, `Question ${run.at + 1} of ${run.list.length}`), clock, steps());
       buttons = [button('Back', () => go(run.at - 1), { disabled: run.at === 0 }), flag, button('All', overview, { 'aria-label': 'All questions' }), button(last ? 'Finish' : 'Next', forward, { class: 'is-main' })];
     } else {
       skipBtn = button('Show Answer', reveal);
       mainBtn = button('Check', check, { class: 'is-main' });
-      top = el('div', { class: 'top' }, el('p', {}, `Question ${run.at + 1} of ${run.list.length}`), el('p', { class: 'note' }, `${q.objective} ${NAMES.get(q.objective).name}`));
+      top = el('div', { class: 'top' }, el('p', {}, `Question ${run.at + 1} of ${run.list.length}`), el('p', { class: 'note' }, `${q.objective} ${NAMES.get(q.objective).name}`), steps());
       buttons = [button('Stop', () => (run.checked ? finish() : home())), skipBtn, mainBtn];
     }
     show([top, form, el('nav', { class: 'bar', 'aria-label': 'Question' }, el('div', {}, buttons))], { bar: true, focus: legend });
