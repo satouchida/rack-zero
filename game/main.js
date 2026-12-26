@@ -1357,6 +1357,12 @@
   document.getElementById('drills-dialog').addEventListener('close', () => syncReadyProgress(K.S));
 
   document.getElementById('export-progress').addEventListener('click', () => {
+    // The Android app saves files itself, because its web view cannot download them.
+    if (window.RackZeroApp) {
+      window.RackZeroApp.saveFile('rack-zero-progress.json', store.exportText());
+      progressStatus.textContent = 'Choose where to save rack-zero-progress.json.';
+      return;
+    }
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([store.exportText()], { type: 'application/json' }));
     link.download = 'rack-zero-progress.json';

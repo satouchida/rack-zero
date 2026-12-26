@@ -1,0 +1,59 @@
+name: Android APK
+
+# Builds the game as an Android app. Every run keeps the APK as an artifact.
+# On main, the APK is also published as a release, so a phone can download it from one fixed link:
+# https://github.com/satouchida/rack-zero/releases/latest/download/rack-zero.apk
+
+on:
+  push:
+    branches: [main]
+    paths: ['game/**', 'android/**', '.github/workflows/android.yml']
+  pull_request:
+    paths: ['game/**', 'android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Build the APK
+        working-directory: android
+        # The run number becomes the app's version. If this file is ever renamed, the count starts
+        # again at 1 and phones refuse the "older" APK, so add an offset then.
+        run: |
+          ./gradlew --no-daemon lintRelease assembleRelease -PbuildNumber=${{ github.run_number }}
+          cp app/build/outputs/apk/release/app-release.apk ../rack-zero.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rack-zero-apk
+          path: rack-zero.apk
+          if-no-files-found: error
+
+  release:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: rack-zero-apk
+      - name: Publish the APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "android-${{ github.run_number }}" rack-zero.apk \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "Android app 1.0.${{ github.run_number }}" \
+            --notes "Open rack-zero.apk on an Android phone to install or update. Progress is kept when you update."
