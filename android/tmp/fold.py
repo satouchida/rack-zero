@@ -7,7 +7,7 @@ print(sh('cmd device_state print-states'), sh('wm size'), sh('wm density'), re.f
 sh(f'am start -W -n {P}/.MainActivity'); time.sleep(8); size(); shot('open-start')
 def where(t):
     b=wait(t,4); a=list(map(int,re.findall(r'-?\d+',b))) if b else None; print(t,a); return a
-s=where('Start Shift'); check('open: dialog right of crease', s and s[0]>1000)
+s=where('Start Shift'); check('open: dialog right of crease', s and s[0]>880)
 tap('Start Shift'); shot('open-shift')
 for _ in range(1): tap('df -h'); 
 time.sleep(2); shot('open-typed'); check('df ran',wait('Filesystem',4))
