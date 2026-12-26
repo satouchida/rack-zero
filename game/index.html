@@ -44,7 +44,9 @@
     </p>
     <p id="result-summary"></p>
     <div class="result-actions">
-      <button id="retry" data-ga-ui="retry" type="button">New Shift / Retry</button>
+      <button id="retry" data-ga-ui="retry" type="button">New Shift</button>
+      <button id="retry-missed" type="button" hidden>Retry Missed</button>
+      <button type="button" data-ga-progress>My Progress</button>
       <button id="end-reset" type="button" hidden>Back to Ready</button>
     </div>
     <ul id="debrief-list"></ul>
@@ -77,14 +79,14 @@
             <th scope="row">Ubuntu / Debian</th>
             <td><code>apt</code> / <code>dpkg</code></td>
             <td><code>sudo</code></td>
-            <td><code>auth.log</code></td>
+            <td><code>auth.log</code> (Ubuntu)</td>
             <td><code>ufw</code></td>
           </tr>
           <tr>
             <th scope="row">Rocky / Fedora</th>
             <td><code>dnf</code> / <code>rpm</code></td>
             <td><code>wheel</code></td>
-            <td><code>secure</code></td>
+            <td><code>secure</code> (Rocky)</td>
             <td><code>firewall-cmd</code></td>
           </tr>
           <tr>
@@ -97,7 +99,7 @@
         </tbody>
       </table>
     </div>
-    <p class="guide-note">Tracks: Stage 1 covers 101-500 (K1–K4). Stage 2 covers 102-500 (K5–K8). Debian 12 has no <code>auth.log</code> by default, so use <code>journalctl</code> there. Terminal tips: Tab completes, Up/Down recalls history, <code>tutorial</code> runs the walkthrough, and <code>learn</code> toggles Learning Mode.</p>
+    <p class="guide-note">Tracks: Stage 1 covers 101-500 (K1–K4). Stage 2 covers 102-500 (K5–K8). Debian 12 and Fedora do not install a syslog service by default, so use <code>journalctl</code> there. Debian does not install <code>ufw</code> by default either. A fresh openSUSE lets anyone use <code>sudo</code> with the root password. Its <code>wheel</code> rule is off until an admin turns it on in <code>/etc/sudoers</code>, as this rack did. Terminal tips: Tab completes, Up/Down recalls history, <code>tutorial</code> runs the walkthrough, and <code>learn</code> toggles Learning Mode.</p>
     <form method="dialog" class="menu-actions">
       <button id="tut-guide-close" value="close" autofocus>Back to Shift</button>
     </form>
@@ -187,6 +189,7 @@
       <button type="button" data-stage-mode="exam-101" aria-pressed="false">Stage 1: 101-500</button>
       <button type="button" data-stage-mode="exam-102" aria-pressed="false">Stage 2: 102-500</button>
       <button type="button" data-stage-mode="full" aria-pressed="true">Full Shift</button>
+      <button type="button" data-ga-review aria-pressed="false" hidden>Review Due</button>
       <button type="button" data-new-seed="1">New Random Distros</button>
     </div>
     <div class="toggles" role="group" aria-label="Difficulty level" aria-describedby="level-note">
@@ -197,11 +200,34 @@
     </div>
     <p id="level-note">Level 1 shows fix buttons beside the shortcuts to avoid.</p>
     <p id="session-seed-note">Each shift assigns random LPIC-1 distros across the four blades.</p>
+    <p id="progress-note"></p>
     <div class="ready-actions">
       <button type="button" data-ga-ui="start">Start Shift</button>
       <button type="button" id="btn-ready-learn" data-ga-learn="toggle" aria-pressed="false">Learning Mode: Off</button>
       <button type="button" id="btn-ready-tutorial" data-ga-tutorial="start">Tutorial</button>
+      <button type="button" data-ga-progress>My Progress</button>
     </div>
+  </dialog>
+
+  <dialog id="progress-dialog" class="ga-panel" closedby="any" aria-labelledby="progress-title">
+    <h2 id="progress-title" tabindex="-1" autofocus>My Progress</h2>
+    <p id="progress-summary"></p>
+    <h3>Weakest objectives</h3>
+    <ol id="weakest-list"></ol>
+    <h3>Objective map</h3>
+    <p class="guide-note">Weight is how much of the exam LPI gives an objective. Each exam adds up to 60. An objective is strong when you have fixed all of its faults on your own, on three separate review days.</p>
+    <div id="objective-map"></div>
+    <h3>Back up</h3>
+    <p class="guide-note">Progress is kept only in this browser. Save a file to keep it safe or to move it to another device.</p>
+    <div class="menu-actions">
+      <button type="button" id="export-progress">Export File</button>
+      <button type="button" id="import-progress">Import File</button>
+      <input id="import-file" type="file" accept=".json,application/json" aria-label="Progress file" hidden />
+    </div>
+    <p id="progress-status" role="status"></p>
+    <form method="dialog" class="menu-actions">
+      <button value="close">Close</button>
+    </form>
   </dialog>
 
   <dialog id="menu" class="ga-panel" aria-labelledby="menu-title" hidden>
@@ -217,6 +243,7 @@
   <script src="rules.js"></script>
   <script src="host.js"></script>
   <script src="shell-parser.js"></script>
+  <script src="progress.js"></script>
   <script src="audio.js"></script>
   <script src="main.js"></script>
 </body>

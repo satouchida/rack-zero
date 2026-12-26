@@ -30,9 +30,25 @@
   // From Level 2 up, the player has to work out and type the fix: no fix buttons, no fix commands.
   const suggestsFixes = () => (K.S.difficulty || 1) === 1;
 
-  const applySessionReset = (seed, scenario) => K.api.reset({ seed, split: 'showcase', difficulty: selectedLevel, scenario });
+  const PROGRESS = window.RackProgress;
+  const store = PROGRESS.store(() => window.localStorage);
+  const ITEMS = META.CATALOG.map((c) => c.item);
+  let plannedDay = PROGRESS.dayOf();
+  // The incidents of a review shift. Empty for a normal shift.
+  let reviewItems = [];
 
-  applySessionReset(currentSeed, selectedStage);
+  // Saved progress decides what comes first. A pinned ?seed= link stays the same shift for everyone.
+  function shiftPlan() {
+    plannedDay = PROGRESS.dayOf();
+    if (reviewItems.length) return { items: reviewItems };
+    const data = store.load();
+    if (pinnedSeed || !Object.keys(data.items).length) return undefined;
+    return { order: PROGRESS.orderFor(data, ITEMS, plannedDay, currentSeed) };
+  }
+
+  const applySessionReset = () => K.api.reset({ seed: currentSeed, split: 'showcase', difficulty: selectedLevel, scenario: selectedStage, plan: shiftPlan() });
+
+  applySessionReset();
   window.__GA__ = K.api;
 
   const canvas = document.getElementById('stage');
@@ -51,6 +67,11 @@
   const resultSummary = document.getElementById('result-summary');
   const debriefList = document.getElementById('debrief-list');
   const retryBtn = document.getElementById('retry');
+  const retryMissedBtn = document.getElementById('retry-missed');
+  const reviewBtn = document.querySelector('[data-ga-review]');
+  const progressNote = document.getElementById('progress-note');
+  const progressDialog = document.getElementById('progress-dialog');
+  const progressStatus = document.getElementById('progress-status');
   const consoleEl = document.getElementById('console');
   const ticketText = document.getElementById('ticket-text');
   const ticketActions = document.getElementById('ticket-actions');
@@ -119,6 +140,65 @@
   let learnInspectCmd = 'cat /etc/os-release';
   // Hints shown so far, by the ticket's place in the shift. Kept outside the rules: hints cost nothing.
   const hintsShown = new Map();
+  // What the player typed that did not work, by ticket: [{ typed, why, harmful }].
+  const failedTries = new Map();
+  const savedTickets = new Set();
+
+  function noteFailure(index, typed, why, harmful = false) {
+    if (index < 0 || !typed) return;
+    const tries = failedTries.get(index) || [];
+    const same = tries.find((t) => t.typed === typed);
+    if (same) same.harmful ||= harmful;
+    else tries.push({ typed, why, harmful });
+    failedTries.set(index, tries);
+  }
+
+  const itemOf = (x) => META.itemId(x.rule, x.incident, x.family);
+  const neededHelp = (i) => Boolean(hintsShown.get(i) || failedTries.get(i)?.some((t) => t.harmful));
+
+  // Level 1 shows the fix on a button, so a fix there is practice, not proof.
+  function outcomeOf(S, i) {
+    if (!S.incidents[i].resolved) return 'missed';
+    return neededHelp(i) || suggestsFixes() ? 'helped' : 'unaided';
+  }
+
+  // A closed ticket is saved at once. Tickets still open when the shift ends count as missed.
+  function saveTickets() {
+    const S = K.S;
+    const ended = K.api.status() !== 'playing';
+    S.incidents.forEach((x, i) => {
+      if (savedTickets.has(i) || !(x.resolved || ended)) return;
+      savedTickets.add(i);
+      store.record({ item: itemOf(x), objectives: META.objectivesOf(x.rule, x.incident, x.family), outcome: outcomeOf(S, i), hints: hintsShown.get(i) || 0 });
+    });
+  }
+
+  function backWhen(item) {
+    const days = (store.load().items[item]?.due ?? 0) - PROGRESS.dayOf();
+    return days <= 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
+  }
+
+  function debriefItem(S, x, i) {
+    const lesson = HOST.lessonById(x.rule, x.incident);
+    const el = (tag, ...parts) => { const e = document.createElement(tag); e.append(...parts); return e; };
+    const outcome = outcomeOf(S, i);
+    const result = outcome === 'missed' ? 'Not fixed.' : outcome === 'unaided' ? 'Fixed on your own.' : 'Fixed with help.';
+    const li = el('li', el('strong', `${x.resolved ? '✓' : '✗'} ${lesson.title} (${x.blade}, objective ${META.objectivesOf(x.rule, x.incident, x.family).join(' and ')})`));
+    li.className = x.resolved ? 'is-fixed' : 'is-open';
+    li.append(el('p', `${result} Next review: ${backWhen(itemOf(x))}.`));
+    const tries = failedTries.get(i) || [];
+    if (tries.length) {
+      li.append(el('p', 'What did not work:'), el('ul', ...tries.slice(-5).map((t) => {
+        const typed = el('code', t.typed);
+        typed.className = 'typed';
+        return el('li', typed, `: ${t.why}`);
+      })));
+    }
+    li.append(el('p', `${lesson.why} One way that works: `, el('code', x.cmd)));
+    return li;
+  }
+
+  const retryItems = (S) => [...new Set(S.incidents.filter((x, i) => !x.resolved || neededHelp(i)).map(itemOf))].slice(0, META.REVIEW_SIZE);
 
   function nextOcc(tag) {
     occurrenceSeq += 1;
@@ -495,7 +575,7 @@
     const active = S.blades[S.selectedBlade];
 
     toggleHintsBtn.hidden = !suggestsFixes();
-    stageBadge.textContent = `L${S.difficulty || 1} · ${S.examMode === 'exam-101'
+    stageBadge.textContent = `L${S.difficulty || 1} · ${S.plan.items.length ? 'Review' : S.examMode === 'exam-101'
       ? '101-500'
       : S.examMode === 'exam-102'
         ? '102-500'
@@ -530,14 +610,15 @@
     }
 
     for (const btn of document.querySelectorAll('[data-stage-mode]')) {
-      btn.setAttribute('aria-pressed', btn.dataset.stageMode === selectedStage ? 'true' : 'false');
+      btn.setAttribute('aria-pressed', String(btn.dataset.stageMode === selectedStage && !S.plan.items.length));
     }
+    if (document.documentElement.dataset.gaState !== 'playing') syncReadyProgress(S);
 
     for (const btn of document.querySelectorAll('[data-level]')) {
       btn.setAttribute('aria-pressed', String(Number(btn.dataset.level) === selectedLevel));
     }
     levelNote.textContent = selectedLevel === 1
-      ? 'Level 1 shows fix buttons beside the shortcuts to avoid.'
+      ? 'Level 1 shows fix buttons beside the shortcuts to avoid, so its fixes count as practice with help.'
       : `Level ${selectedLevel}${selectedLevel === 4 ? ' (Pro)' : ''} has no fix buttons: type the repair yourself. ${{
         2: 'You can recover from one wrong command.',
         3: 'You can usually recover from one wrong command, but rarely from two.',
@@ -568,17 +649,10 @@
       }
       const unaided = S.incidents.filter((x, i) => x.resolved && !hintsShown.get(i)).length;
       resultSummary.textContent = `${stageBadge.textContent} · Fixed ${S.faultsResolved} of ${planned}, ${unaided} without hints · SLA ${S.sla}% · SEC ${S.security}%${st === 'won' && !certified ? ' · Fix every ticket to certify the rack.' : ''}`;
-      debriefList.replaceChildren(...S.incidents.map((x) => {
-        const lesson = HOST.lessonById(x.rule, x.incident);
-        const li = document.createElement('li');
-        li.className = x.resolved ? 'is-fixed' : 'is-open';
-        const head = document.createElement('strong');
-        head.textContent = `${x.resolved ? '✓' : '✗'} ${lesson.title} (${x.blade}, objective ${lesson.topic})`;
-        const cmd = document.createElement('code');
-        cmd.textContent = x.cmd;
-        li.append(head, ` ${lesson.why} `, cmd);
-        return li;
-      }));
+      debriefList.replaceChildren(...S.incidents.map((x, i) => debriefItem(S, x, i)));
+      const again = retryItems(S).length;
+      retryMissedBtn.hidden = !again;
+      retryMissedBtn.textContent = `Retry Missed (${again})`;
     }
 
     layoutHotspots();
@@ -589,6 +663,51 @@
 
   // Which ticket of the shift is open on this blade.
   const ticketIndex = (S, blade) => S.incidents.findLastIndex((x) => x.blade === blade.id && !x.resolved);
+  function syncReadyProgress(S) {
+    const data = store.load();
+    const due = PROGRESS.dueItems(data, ITEMS, PROGRESS.dayOf()).length;
+    const inReview = S.plan.items.length > 0;
+    reviewBtn.hidden = !due && !inReview;
+    reviewBtn.textContent = inReview ? `Review (${S.plan.items.length})` : `Review Due (${Math.min(due, META.REVIEW_SIZE)})`;
+    reviewBtn.setAttribute('aria-pressed', String(inReview));
+    const weak = PROGRESS.weakest(PROGRESS.objectiveMap(data, META.CATALOG)).map((o) => `${o.id} ${o.name}`);
+    progressNote.hidden = !weak.length;
+    progressNote.textContent = `${due ? `Due for review: ${due}.` : 'Nothing is due for review today.'} Weakest: ${weak.join(', ')}.`;
+  }
+
+  function renderProgress() {
+    const el = (tag, text, attrs = {}) => { const e = document.createElement(tag); e.textContent = text; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+    const data = store.load();
+    const today = PROGRESS.dayOf();
+    const rows = PROGRESS.objectiveMap(data, META.CATALOG);
+    const covered = rows.filter((o) => o.items);
+    const weight = (list) => list.reduce((sum, o) => sum + o.weight, 0);
+    document.getElementById('progress-summary').textContent = `Due for review: ${PROGRESS.dueItems(data, ITEMS, today).length}. The game has practice for ${covered.length} of ${rows.length} objectives so far, ${weight(covered)} of ${weight(rows)} exam weight points.${store.isSaving() ? '' : ' This browser is not saving progress. Export a file before you close the page.'}`;
+    const weak = PROGRESS.weakest(rows, 5);
+    document.getElementById('weakest-list').replaceChildren(...(weak.length
+      ? weak.map((o) => el('li', `${o.id} ${o.name} (weight ${o.weight}): ${o.unaided} of ${o.attempts} fixed on your own.`))
+      : [el('li', covered.some((o) => o.status !== 'new') ? 'None. Everything you have tried is strong.' : 'Play a shift to find out.')]));
+    const seen = (o) => { const ago = today - o.seen; return ago <= 0 ? 'today' : ago === 1 ? 'yesterday' : `${ago} days ago`; };
+    const status = { none: () => 'Not in the game yet', new: () => 'Not tried', strong: (o) => `Strong, seen ${seen(o)}`, learning: (o) => `Learning, seen ${seen(o)}` };
+    document.getElementById('objective-map').replaceChildren(...['101-500', '102-500'].map((exam) => {
+      const table = el('table', '', { class: 'guide-table' });
+      const head = el('tr', '');
+      head.append(...['Objective', 'Weight', 'Fixed alone', 'Mastery'].map((h) => el('th', h, { scope: 'col' })));
+      const body = el('tbody', '');
+      body.append(...rows.filter((o) => o.exam === exam).map((o) => {
+        const tr = el('tr', '', { 'data-status': o.status });
+        const mastery = el('td', status[o.status](o));
+        if (o.items) mastery.append(el('meter', '', { min: 0, max: 1, value: o.level, 'aria-label': `Mastery of ${o.id}` }));
+        tr.append(el('th', `${o.id} ${o.name}`, { scope: 'row' }), el('td', o.weight), el('td', o.attempts ? `${o.unaided} of ${o.attempts}` : '–'), mastery);
+        return tr;
+      }));
+      const thead = el('thead', '');
+      thead.append(head);
+      table.append(el('caption', `Exam ${exam}`), thead, body);
+      return table;
+    }));
+  }
+
   const hintsUsedFor = (S) => hintsShown.get(ticketIndex(S, S.blades[S.selectedBlade])) || 0;
 
   // From Level 2 up the ladder stops at the syntax with blanks. Only Level 1 ends with the whole command.
@@ -845,8 +964,13 @@
     syncUI();
   }
 
-  function triggerAction(actionId, deferAudio = false, preLog = null, typedReason = null) {
+  function triggerAction(actionId, deferAudio = false, preLog = null, typedReason = null, typed = null) {
     const isViolate = K.api.actionTags(actionId).some((t) => t.endsWith(':violate'));
+    if (isViolate) {
+      const blade = K.S.blades[K.S.selectedBlade];
+      const label = typed ?? K.api.legalActions().find((a) => a.id === actionId)?.label;
+      noteFailure(ticketIndex(K.S, blade), label, typedReason || HOST.lessonOf(blade)?.harm || '', true);
+    }
     if (learnMode && learnShieldOn && isViolate && K.api.status() === 'playing') {
       const guardKey = `${K.S.tick}:${K.S.selectedBlade}:${actionId}:${typedReason || ''}`;
       if (learnShieldArmedKey !== guardKey) {
@@ -1055,10 +1179,12 @@
     if (parsed.kind === 'action') {
       // The parser already changed the simulated host. A fix closes the ticket; anything else leaves it open.
       const preLog = parsed.text ? { text: parsed.text, cls: parsed.bad ? 'is-err' : 'is-ok' } : null;
-      triggerAction(parsed.actionId, false, preLog, parsed.reason);
+      triggerAction(parsed.actionId, false, preLog, parsed.reason, raw.trim());
       return;
     }
+    const ticket = ticketIndex(S, active);
     if (parsed.kind === 'unsupported') {
+      noteFailure(ticket, raw.trim(), 'This lab does not simulate that command, so it may still be right on a real server.');
       appendLine(`[LAB] ${parsed.out}`, 'is-warn');
       if (learnMode) {
         learnExplainMsg = 'That command is not simulated in this lab. No penalty.';
@@ -1074,7 +1200,10 @@
     if (parsed.kind === 'info') {
       const note = parsed.still ? '[LAB] Something changed, but the ticket is still open.' : parsed.out.split('\n')[0];
       appendLine(parsed.out);
-      if (parsed.still) appendLine(note, 'is-warn');
+      if (parsed.still) {
+        appendLine(note, 'is-warn');
+        noteFailure(ticket, raw.trim(), 'It changed something, but the ticket stayed open.');
+      }
       if (learnMode) {
         learnExplainMsg = note.replace('[LAB] ', '');
         learnExplainWarn = false;
@@ -1087,6 +1216,7 @@
       return;
     }
     appendLine(parsed.out, parsed.exitCode === 0 ? 'is-ok' : 'is-err');
+    if (parsed.exitCode !== 0) noteFailure(ticket, raw.trim(), parsed.out.split('\n')[0]);
     if (learnMode) {
       learnExplainMsg = `${parsed.out.split('\n')[0]} Try man <command> for help.`;
       learnExplainWarn = true;
@@ -1160,8 +1290,9 @@
     muteBtn.textContent = next ? 'Sound: Off' : 'Sound: On';
   });
 
-  retryBtn.addEventListener('click', () => {
+  function startAgain(items) {
     AUDIO.unlock();
+    reviewItems = items;
     if (!pinnedSeed) currentSeed = rollRandomSeed();
     probeConfirmed = false;
     delete terminalStatus.dataset.gaConfirmed;
@@ -1172,44 +1303,86 @@
     learnShieldArmedKey = '';
     learnExplainMsg = learnMode ? 'New shift started in Learning Mode. Check /etc/os-release first.' : '';
     learnExplainWarn = false;
-    applySessionReset(currentSeed, selectedStage);
+    applySessionReset();
     tutStartResolved = K.S.faultsResolved;
     terminalOutput.replaceChildren();
-    appendLine(`New shift #${currentSeed}. Inspect blade OS first.`, 'is-ok');
+    appendLine(items.length ? `Review shift: ${items.length} ${items.length === 1 ? 'fault' : 'faults'} to fix again. Inspect blade OS first.` : `New shift #${currentSeed}. Inspect blade OS first.`, 'is-ok');
     const occ = nextOcc('retry');
     terminalStatus.textContent = 'New shift ready. Inspect OS via cat /etc/os-release.';
     terminalStatus.dataset.gaAudioOccurrence = occ;
     syncUI();
     AUDIO.playRetry(occ);
+  }
+
+  retryBtn.addEventListener('click', () => startAgain([]));
+  retryMissedBtn.addEventListener('click', () => startAgain(retryItems(K.S)));
+
+  // From the Ready screen: a fresh shift with the current choices.
+  function prepareShift(items = [], reroll = true) {
+    reviewItems = items;
+    if (reroll && !pinnedSeed) currentSeed = rollRandomSeed();
+    probeConfirmed = false;
+    delete terminalStatus.dataset.gaConfirmed;
+    applySessionReset();
+    syncUI();
+  }
+
+  const isReady = () => document.documentElement.dataset.gaState === 'ready';
+  document.getElementById('end-reset').addEventListener('click', () => prepareShift());
+  // A page left open overnight plans again, so what is due today comes first.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && isReady() && plannedDay !== PROGRESS.dayOf()) prepareShift();
+  });
+  reviewBtn.addEventListener('click', () => {
+    prepareShift(K.S.plan.items.length ? [] : PROGRESS.dueItems(store.load(), ITEMS, PROGRESS.dayOf()).slice(0, META.REVIEW_SIZE));
+  });
+
+  for (const btn of document.querySelectorAll('[data-ga-progress]')) {
+    btn.addEventListener('click', () => {
+      progressStatus.textContent = '';
+      renderProgress();
+      progressDialog.showModal();
+    });
+  }
+
+  document.getElementById('export-progress').addEventListener('click', () => {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([store.exportText()], { type: 'application/json' }));
+    link.download = 'rack-zero-progress.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    progressStatus.textContent = 'Saved as rack-zero-progress.json in your downloads.';
+  });
+
+  const importFile = document.getElementById('import-file');
+  document.getElementById('import-progress').addEventListener('click', () => importFile.click());
+  importFile.addEventListener('change', async () => {
+    const file = importFile.files[0];
+    importFile.value = '';
+    if (!file) return;
+    const ok = file.size < 1e6 && store.importText(await file.text().catch(() => ''));
+    renderProgress();
+    if (ok && isReady()) prepareShift(reviewItems, false);
+    progressStatus.textContent = ok ? 'Imported and joined with the progress in this browser.' : 'That file is not a Rack Zero progress file. Nothing changed.';
   });
 
   for (const btn of document.querySelectorAll('[data-stage-mode]')) {
     btn.addEventListener('click', () => {
       selectedStage = btn.dataset.stageMode;
-      if (!pinnedSeed) currentSeed = rollRandomSeed();
-      probeConfirmed = false;
-      delete terminalStatus.dataset.gaConfirmed;
-      applySessionReset(currentSeed, selectedStage);
-      syncUI();
+      prepareShift();
     });
   }
 
   for (const btn of document.querySelectorAll('[data-level]')) {
     btn.addEventListener('click', () => {
       selectedLevel = Number(btn.dataset.level);
-      probeConfirmed = false;
-      delete terminalStatus.dataset.gaConfirmed;
-      applySessionReset(currentSeed, selectedStage);
-      syncUI();
+      prepareShift(reviewItems, false);
     });
   }
 
   document.querySelector('[data-new-seed]')?.addEventListener('click', () => {
     currentSeed = rollRandomSeed();
-    probeConfirmed = false;
-    delete terminalStatus.dataset.gaConfirmed;
-    applySessionReset(currentSeed, selectedStage);
-    syncUI();
+    prepareShift(reviewItems, false);
   });
 
   document.querySelector('[data-ga-ui="start"]')?.addEventListener('click', () => {
@@ -1326,7 +1499,11 @@
       lifeLastAction = null;
       lastSyncKey = '';
       lastActionKey = '';
-      if (ev === 'reset') hintsShown.clear();
+      if (ev === 'reset') {
+        hintsShown.clear();
+        failedTries.clear();
+        savedTickets.clear();
+      }
       learnShieldArmedKey = '';
       learnExplainMsg = '';
       learnExplainWarn = false;
@@ -1338,6 +1515,7 @@
     } else if (ev === 'step') {
       lifeRevision += 1;
       lifeLastAction = act?.id ?? null;
+      saveTickets();
       syncUI();
     }
   });

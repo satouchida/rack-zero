@@ -331,7 +331,11 @@
       case '/etc/passwd': return Object.entries(h.users).map(([name, u]) => `${name}:x:${u.uid}:${u.uid}:${name}:${name === 'root' ? '/root' : `/home/${name}`}:${u.shell}`).join('\n');
       case '/etc/group': return Object.entries(h.groups).map(([g, m]) => `${g}:x:${g === 'root' ? 0 : gid(g)}:${m.join(',')}`).join('\n');
       case '/etc/shadow': return Object.entries(h.users).map(([name, u]) => `${name}:${u.uid === 65534 ? '*' : lockedHash(u)}:20435:0:99999:7:::`).join('\n');
-      case '/etc/sudoers': return `root    ALL=(ALL:ALL) ALL\n%${b.adminGroup}   ALL=(ALL:ALL) ALL`;
+      case '/etc/sudoers': return {
+        deb: 'root    ALL=(ALL:ALL) ALL\n%sudo   ALL=(ALL:ALL) ALL',
+        rhel: 'root    ALL=(ALL)       ALL\n%wheel  ALL=(ALL)       ALL',
+        suse: "# Changed for this rack, so that wheel decides who may use sudo:\n# Defaults targetpw   # ask for the password of the target user i.e. root\n# ALL   ALL=(ALL) ALL   # WARNING! Only use this together with 'Defaults targetpw'!\nroot    ALL=(ALL) ALL\n%wheel  ALL=(ALL) ALL",
+      }[b.distroFamily];
       default: return h.files[path].log ? journalLines(x).join('\n') : h.files[path].text ?? '(binary or empty file)';
     }
   }
@@ -350,8 +354,8 @@
     if (openFile(h, path)) return diag('(log text)');
     const missing = `${name}: ${path}: No such file or directory`;
     if (!/^\/var\/log\/(auth\.log|syslog|secure|messages)$/.test(path)) return fail(missing);
-    return fail(b.distroId === 'debian-12'
-      ? `${missing}\n(Debian 12 does not install rsyslog by default. Read the journal with journalctl.)`
+    return fail(!b.sysLog.startsWith('/')
+      ? `${missing}\n(${b.distroName} does not install a syslog service by default. Read the journal with journalctl.)`
       : `${missing}\n(${b.distroName} uses ${b.authLog}. journalctl works on every blade.)`);
   }
 
@@ -993,12 +997,21 @@
     const { opts, rest } = options(args, ['n', 'x', 'w', 'i']);
     const user = rest[0] || 'root';
     if (!has(x.h.users, user)) return fail(`passwd: user '${user}' does not exist`);
-    if (opts.S || opts.status) return diag(`${user} ${x.h.users[user].locked ? 'L' : 'P'} 2025-12-13 0 99999 7 -1`);
+    if (opts.S || opts.status) {
+      const { locked } = x.h.users[user];
+      // RHEL 9 has its own passwd. Fedora 41, SUSE, Debian and Ubuntu use the one from shadow-utils.
+      return diag(x.b.distroId === 'rocky-9'
+        ? `${user} ${locked ? 'LK' : 'PS'} 2025-12-13 0 99999 7 -1 (${locked ? 'Password locked.' : 'Password set, SHA512 crypt.'})`
+        : `${user} ${locked ? 'L' : 'P'} 2025-12-13 0 99999 7 -1`);
+    }
     if (opts.u || opts.unlock) return setLock(x, user, false, 'passwd: password changed.');
     if (opts.l || opts.lock) return setLock(x, user, true);
     if (opts.d || opts.delete) return damage(x, `A blank password lets anyone log in as ${user}.`);
     return notSimulated('Typing a new password');
   }
+
+  // RHEL and SUSE set HOME_MODE 0700, Ubuntu 0750. Debian 12 leaves useradd at 0755, but its adduser uses 0700.
+  const homeMode = (b, tool) => (b.distroId === 'ubuntu-24.04' ? 0o750 : b.distroId === 'debian-12' && tool === 'useradd' ? 0o755 : 0o700);
 
   function useradd(x, args, tool = 'useradd') {
     const { b, h } = x;
@@ -1015,7 +1028,7 @@
     }
     // useradd leaves the password unset, so nobody can log in with one yet. SSH keys still work.
     h.users[user] = { uid: 1005 + Object.keys(h.users).length, shell: opts.s ?? opts.shell ?? (b.distroFamily === 'deb' && tool === 'useradd' ? '/bin/sh' : '/bin/bash') };
-    if (tool === 'adduser' || opts.m || b.distroFamily === 'rhel') h.files[`/home/${user}`] = { mode: 0o700, size: 4096, dir: true, owner: user, group: user };
+    if (tool === 'adduser' || opts.m || b.distroFamily !== 'deb') h.files[`/home/${user}`] = { mode: homeMode(b, tool), size: 4096, dir: true, owner: user, group: user };
     return done();
   }
 

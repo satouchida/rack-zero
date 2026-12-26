@@ -11,8 +11,9 @@ Manage four live server blades (`gw-01`, `app-02`, `db-03`, `vault-04`) through 
 - **Varied faults:** each fault code has three or four incidents with different causes, and names, PIDs, addresses and time zones change every shift. The ticket gives only the symptom.
 - **Randomized Multi-Distro Shells Per Session:** Every new shift randomly assigns LPIC-1 Linux distributions across the 4 blades:
   - **Ubuntu 24.04 LTS** & **Debian 12 Bookworm** (`apt`/`dpkg`, `sudo`; `/var/log/auth.log` on Ubuntu, `journalctl` on Debian 12)
-  - **Rocky Linux 9** & **Fedora Server 41** (`dnf`/`rpm`, `wheel`, `/var/log/secure`)
+  - **Rocky Linux 9** & **Fedora Server 41** (`dnf`/`rpm`, `wheel`; `/var/log/secure` on Rocky, `journalctl` on Fedora)
   - **openSUSE Leap 15.6** (`zypper`/`rpm`, `wheel`, `/var/log/messages`)
+  - What each distro does by default, with sources and the points still unconfirmed, is in `design/distro-facts.md`. The rack's openSUSE blades turn on the `wheel` rule for sudo, which a fresh openSUSE leaves off.
   - Pin any deterministic run with `?seed=<N>`, switch stage tracks with `?exam=101`, `?exam=102`, or `?exam=full`, or launch directly into beginner Learning Mode with `?learn=1`.
 - **Exam-Split Study Stages:**
   - **Stage 1: 101-500** (`K1`–`K4`: services and what starts them, multi-distro packages, signals and priorities, full disks and inodes)
@@ -21,10 +22,15 @@ Manage four live server blades (`gw-01`, `app-02`, `db-03`, `vault-04`) through 
   - The rack is **certified** only when every ticket is fixed. Reaching the end with open tickets counts as survived, not certified.
 - **Four Difficulty Levels** (Ready screen or `?level=1|2|3|4`): Level 1 shows fix buttons. Levels 2, 3 and 4 (Pro) remove them, so you have to type the fix yourself.
 - **Hint ladder:** type `hint` or click **Hint** for the idea, then the tool, then the syntax with blanks. Only Level 1 ends with the full command. Hints cost nothing, and the debrief counts tickets fixed without them.
+- **Progress that sticks:** the browser keeps, for each fault and LPIC-1 objective, the attempts, fixes on your own, hints and last date. A fault you missed or needed help with comes back first the next day. One you fix on your own comes back after 1, 3, 7 and then 21 days. Level 1 shows the fix on a button, so its fixes count as practice with help.
+  - **Review Due** (Ready screen) plays only what is due, up to six faults. **Retry Missed** (debrief) plays only what you missed in that shift.
+  - **My Progress** shows your weakest objectives and a map of all 42 objectives with LPI's weights, including those the game does not cover yet.
+  - **Export File** and **Import File** move progress between browsers. Importing joins the two without counting anything twice. Nothing is sent to a server.
+  - A pinned `?seed=<N>` shift is recorded but not reordered, so the link stays the same for everyone.
 - **Beginner-Friendly Learning Mode:** Toggle on from the Ready screen (**Learning Mode: On/Off**), the desktop HUD (**Learn: On/Off**), the Pause menu, URL `?learn=1`, or by typing `learn`, `learn on`, or `learn off` in the shell. Includes:
   - **Live LPIC-1 Concept & Distro Cheat Strip:** Shows the hints you have opened and the probed blade's exact tools (`pkg`, `admin`, `log`).
   - **Practice Safety Net:** Intercepts a first misconception shortcut or wrong-distro command with **0 SLA/SEC loss**, explains why it fails on that distro, and allows repeating the command if you want to test the real exam penalty.
-  - **End-of-Shift Study Debrief:** Lists every ticket of the shift with its LPIC-1 objective, the reason the fix works and a command that fixes it (shown with Learning Mode on or off).
+  - **End-of-Shift Study Debrief:** Lists every ticket of the shift with its LPIC-1 objective, what you typed that did not work and why, the reason the fix works, a command that fixes it and the next review day (shown with Learning Mode on or off).
 - **Interactive 4-Step Guided Tutorial & Quick Guide:** Launch from the Ready screen (**Tutorial**), the top HUD (**Tutorial**), or by typing `tutorial` in the shell. Features live auto-advancing steps, clickable `Try: <cmd>` command chips, misconception coaching, and a native modal Quick Guide & Distro Chart (dismissible with `Esc` or backdrop click, with a responsive stacked distro table on small screens). Press `/` anytime while playing to focus the SSH terminal.
 
 ## Run Locally
@@ -53,7 +59,7 @@ node --test "tests/*.test.mjs"
 
 ## Project Layout
 
-- `game/` — Playable HTML5 Canvas + SSH terminal simulation (`index.html`, `main.js`, `rules.js`, `host.js`, `shell-parser.js`, `audio.js`, `ga-kernel.js`, `style.css`, `i18n/en.json`). `rules.js` decides which faults arrive, `host.js` models each server and holds the hints, `shell-parser.js` runs commands on it
+- `game/` — Playable HTML5 Canvas + SSH terminal simulation (`index.html`, `main.js`, `rules.js`, `host.js`, `shell-parser.js`, `progress.js`, `audio.js`, `ga-kernel.js`, `style.css`, `i18n/en.json`). `rules.js` decides which faults arrive, `host.js` models each server and holds the hints, `shell-parser.js` runs commands on it, `progress.js` keeps the saved progress and decides when a fault comes back
 - `tests/` — Command-checking tests (which commands fix, damage, or do nothing) and full-shift checks
 - `agents/informed.mjs` — Deterministic reference agent policy for RL & verification suites
 - `design/` — Domain knowledge map (`knowledge.json`), progression beats (`levels.json`), and public LPIC-1 / Linux man-page source excerpts (`sources/`)

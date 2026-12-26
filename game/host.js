@@ -15,6 +15,10 @@
   const binPath = (n) => `/usr/sbin/${n.pkg}`;
   const shadowMode = (b) => (b.distroFamily === 'rhel' ? 0 : 0o640);
 
+  // A fresh openSUSE Leap keeps its wheel rule commented out, and sudo asks everyone for the root password.
+  // The rack's blades follow SUSE's own guide instead, so wheel gives sudo rights. See design/distro-facts.md.
+  const wheelNote = (b) => (b.distroFamily === 'suse' ? ' (This rack turned on the wheel rule in /etc/sudoers. On a fresh openSUSE it is off, and sudo asks for the root password.)' : '');
+
   const file = (mode, size = 1200, extra = {}) => ({ mode, size, owner: 'root', group: 'root', ...extra });
   const dir = (mode = 0o755, extra = {}) => file(mode, 4096, { dir: true, ...extra });
   const unit = (desc, active, enabled, extra = {}) => ({ desc, active, enabled, masked: false, ...extra });
@@ -36,7 +40,7 @@
       units: {
         [`${n.pkg}.service`]: unit(n.pkg, 'active', true, { pid: n.ppid }),
         [sshUnit(b)]: unit('OpenSSH server daemon', 'active', true, { pid: 911 }),
-        [deb ? 'cron.service' : 'crond.service']: unit('Command scheduler', 'active', true, { pid: 640 }),
+        [b.distroFamily === 'rhel' ? 'crond.service' : 'cron.service']: unit('Command scheduler', 'active', true, { pid: 640 }),
         'systemd-journald.service': unit('Journal Service', 'active', true, { pid: 402 }),
         [timeUnit(b)]: unit('Network time client', 'active', true, { pid: 655 }),
         [deb ? 'ufw.service' : 'firewalld.service']: unit('Firewall', 'active', true),
@@ -59,7 +63,7 @@
         '/etc/resolv.conf': file(0o644, 60, { text: 'nameserver 10.0.0.53\nsearch rack' }),
         '/etc/ssh/sshd_config': file(0o600, 3200, { text: 'Port 22\nPermitRootLogin prohibit-password\nPasswordAuthentication no' }),
         '/etc/cron.d/db-maint': file(0o644, 80, { text: '# m h dom mon dow user  command\n*/5 * * * * postgres /usr/local/bin/rotate.sh' }),
-        '/usr/bin/passwd': file(0o4755, 64000), '/usr/bin/sudo': file(0o4755, 277000), '/usr/bin/su': file(0o4755, 55000),
+        '/usr/bin/passwd': file(0o4755, 64000), '/usr/bin/sudo': file(b.distroFamily === 'rhel' ? 0o4111 : 0o4755, 277000), '/usr/bin/su': file(0o4755, 55000),
         [binPath(n)]: file(0o755, 1843200),
         [helperPath(n)]: file(0o755, 16800),
         '/usr/local/bin/rotate.sh': file(0o755, 400, { text: '#!/bin/sh\nexec logrotate /etc/logrotate.conf' }),
@@ -388,15 +392,15 @@
     group: {
       title: 'Supplementary groups',
       hints: (n, b) => ['Sudo rights come from membership of the admin group.',
-        `id shows the current groups. On ${b.distroName}, the admin group is ${b.adminGroup}. usermod changes membership.`,
+        `id shows the current groups. On ${b.distroName}, the admin group is ${b.adminGroup}. usermod changes membership.${wheelNote(b)}`,
         'usermod -____ <group> <user>'],
-      why: () => 'usermod -aG adds a group and keeps the others. Without -a, -G replaces the whole list.',
+      why: () => 'usermod -aG adds a group and keeps the others. Without -a, -G replaces the whole list. The user gets the new group at the next login.',
       harm: () => 'Without -a, usermod -G replaces every supplementary group.',
     },
     'no-user': {
       title: 'New user',
       hints: (n, b) => ['Check whether the account exists before you change it.',
-        `getent passwd or id shows whether it exists. useradd creates one. The admin group here is ${b.adminGroup}.`,
+        `getent passwd or id shows whether it exists. useradd creates one. The admin group here is ${b.adminGroup}.${wheelNote(b)}`,
         'useradd -m -____ <group> <user>'],
       why: () => 'useradd -m creates a home directory, and -G sets the supplementary groups at the same time.',
       harm: () => 'nobody runs untrusted services, so it must never have admin rights.',
@@ -404,7 +408,7 @@
     locked: {
       title: 'Locked account',
       hints: (n, b) => ['There are two problems: the login, and the rights.',
-        `passwd -S shows whether an account is locked. usermod can unlock it. The admin group here is ${b.adminGroup}.`,
+        `passwd -S shows whether an account is locked. usermod can unlock it. The admin group here is ${b.adminGroup}.${wheelNote(b)}`,
         'usermod -____ <user>, then usermod -____ <group> <user>'],
       why: () => 'Unlocking restores the old password. Group membership is a separate setting.',
       harm: () => 'A blank password lets anyone log in to the account.',
@@ -412,7 +416,7 @@
     'two-groups': {
       title: 'Several groups',
       hints: (n, b) => ['The user needs two more groups, and must keep the ones it has.',
-        `id shows the current groups. usermod takes a comma-separated list. The admin group here is ${b.adminGroup}.`,
+        `id shows the current groups. usermod takes a comma-separated list. The admin group here is ${b.adminGroup}.${wheelNote(b)}`,
         'usermod -____ <group>,<group> <user>'],
       why: () => '-aG adds every group in the list and keeps the old ones.',
       harm: () => 'Without -a, usermod -G replaces every supplementary group.',
