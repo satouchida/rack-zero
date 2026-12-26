@@ -7,9 +7,9 @@
   { id: '101.1/unload-module', kind: 'command', ask: 'Unload the kernel module pcspkr, and any modules it needed that nothing else uses.',
     accept: ['modprobe -r pcspkr'], traps: [[/^rmmod/, 'rmmod removes only the one module. The task also asks to remove its unused dependencies.'], [/^modprobe pcspkr/, 'That loads the module.']],
     hints: ['One tool loads modules with their dependencies, and can also remove them.', 'modprobe -_ pcspkr'], why: 'modprobe handles dependencies in both directions. insmod and rmmod work on a single module only.' },
-  { id: '101.1/sysfs-udev', kind: 'choice', ask: 'You plug in a USB disk and /dev/sdb appears. Which part of the system created that device file?',
-    options: [['udev, which reacted to a kernel event', 'udev gets the event from the kernel, applies its rules and manages the files in /dev.'], ['modprobe', 'modprobe can load the driver, but it does not manage /dev.'], ['lsusb', 'lsusb only lists USB devices.'], ['/etc/fstab', 'fstab says where filesystems are mounted. It does not create devices.']],
-    hints: ['It works in user space and is told by the kernel about each new device.', 'Its rules are in /etc/udev/rules.d/.'], why: 'The kernel shows devices in /sys (sysfs) and announces changes. udev listens and keeps /dev up to date, using the rules in /usr/lib/udev/rules.d and /etc/udev/rules.d.' },
+  { id: '101.1/sysfs-udev', kind: 'choice', ask: 'You plug in a USB disk and /dev/sdb appears. Which part of the system reacts to the new device and manages its files in /dev?',
+    options: [['udev, which reacted to a kernel event', 'udev gets the event from the kernel, applies its rules and sets names, links and permissions in /dev.'], ['modprobe', 'modprobe can load the driver, but it does not manage /dev.'], ['lsusb', 'lsusb only lists USB devices.'], ['/etc/fstab', 'fstab says where filesystems are mounted. It does not create devices.']],
+    hints: ['It works in user space and is told by the kernel about each new device.', 'Its rules are in /etc/udev/rules.d/.'], why: 'The kernel shows devices in /sys (sysfs) and announces changes. udev listens and applies the rules in /usr/lib/udev/rules.d and /etc/udev/rules.d. The exam says that udev creates the files in /dev. On current systems the kernel makes the basic file, and udev adds links and permissions.' },
 
   // ---- 101.2 Booting (weight 3) ----
   { id: '101.2/boot-order', kind: 'choice', ask: 'Which order is right for a modern Linux boot?',
@@ -34,7 +34,7 @@
     hints: ['One classic tool takes a time and a message, and warns everybody who is logged in.', 'shutdown -r +__ "message"'], why: 'shutdown takes a time as +minutes or hh:mm. shutdown -c cancels it. wall sends a message without a shutdown.' },
   { id: '101.3/runlevels', kind: 'choice', ask: 'Which systemd target matches the SysVinit runlevel 3 on a Red Hat system?',
     options: [['multi-user.target', 'Runlevel 3 is many users and network without graphics.'], ['graphical.target', 'That matches runlevel 5.'], ['rescue.target', 'That matches runlevel 1, single user.'], ['reboot.target', 'That matches runlevel 6.']],
-    hints: ['Runlevel 3 has network and text logins, but no graphical login.', 'Runlevel 5 is the same with graphics.'], why: 'Runlevel 0 is poweroff.target, 1 is rescue.target, 3 is multi-user.target, 5 is graphical.target and 6 is reboot.target.' },
+    hints: ['Runlevel 3 has network and text logins, but no graphical login.', 'Runlevel 5 is the same with graphics.'], why: 'Runlevel 0 is poweroff.target, 1 is rescue.target, 2 to 4 are multi-user.target, 5 is graphical.target and 6 is reboot.target.' },
 
   // ---- 102.1 Disk layout (weight 2) ----
   { id: '102.1/esp', kind: 'choice', ask: 'A server boots with UEFI from a GPT disk. Which partition must exist for the boot loader, and with which filesystem?',
