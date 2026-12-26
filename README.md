@@ -57,6 +57,18 @@ If you have `game-anything` installed:
 npx ga serve .
 ```
 
+## Android App
+
+The **Android APK** workflow (`.github/workflows/android.yml`) packs `game/` into an Android app for Android 8 or later. The app works offline and has no internet permission.
+
+- **Foldables:** when open, a shift shows the rack on the left of the crease and the terminal on the right, and an exam shows the question on the left and the answers on the right. Half open like a laptop, the terminal or the answers lie below the crease. Folding does not end a shift or an exam. `game/fold.js` holds the rules.
+- **Install or update:** on the phone, open [the latest APK](https://github.com/satouchida/rack-zero/releases/latest/download/rack-zero.apk) and allow the browser to install apps when Android asks. Each change to the game on `main` publishes a new one.
+- **Pull requests:** the APK is under **Artifacts** on the workflow run.
+- **Progress:** the app keeps its own progress, and updating keeps it. Uninstalling deletes it. Use **Export File** and **Import File** in **My Progress** to move it between the browser and the app.
+- **Signing:** the key in `android/app/shared-signing.p12` is public, so that every build can update the last one. It does not prove who made an APK, so install only from this repository.
+
+To build it yourself with the Android SDK installed: `cd android && ./gradlew assembleRelease`.
+
 ## Tests
 
 Node 22 or later, no dependencies:
@@ -67,7 +79,8 @@ node --test "tests/*.test.mjs"
 
 ## Project Layout
 
-- `game/` — Playable HTML5 Canvas + SSH terminal simulation (`index.html`, `main.js`, `rules.js`, `host.js`, `shell-parser.js`, `progress.js`, `drills.js`, `drills-ui.js`, `sandbox.js`, `vi.js`, `drills/`, `audio.js`, `ga-kernel.js`, `style.css`, `i18n/en.json`) and the exam page (`exam.html`, `exam.css`, `exam-ui.js`, `exam.js`, `exam/`). `rules.js` decides which faults arrive, `host.js` models each server and holds the hints, `shell-parser.js` runs commands on it, `progress.js` keeps the saved progress and decides when a fault or drill comes back. `drills/` holds the drills as data, `drills.js` checks answers and picks what comes next, `sandbox.js` is the shell and `vi.js` the editor for them. `exam/` holds the exam questions as data, and `exam.js` builds exams, checks answers and adds up results
+- `game/` — Playable HTML5 Canvas + SSH terminal simulation (`index.html`, `main.js`, `rules.js`, `host.js`, `shell-parser.js`, `progress.js`, `drills.js`, `drills-ui.js`, `sandbox.js`, `vi.js`, `drills/`, `audio.js`, `ga-kernel.js`, `fold.js`, `style.css`, `i18n/en.json`) and the exam page (`exam.html`, `exam.css`, `exam-ui.js`, `exam.js`, `exam/`). `rules.js` decides which faults arrive, `host.js` models each server and holds the hints, `shell-parser.js` runs commands on it, `progress.js` keeps the saved progress and decides when a fault or drill comes back. `drills/` holds the drills as data, `drills.js` checks answers and picks what comes next, `sandbox.js` is the shell and `vi.js` the editor for them. `exam/` holds the exam questions as data, and `exam.js` builds exams, checks answers and adds up results
+- `android/` — Android app around `game/`: one screen with a web view, file saving and the Back button
 - `tests/` — Command-checking tests (which commands fix, damage, or do nothing), full-shift checks, and checks of every drill. The drill shell and editor are compared with the real bash, GNU tools and vim when those are installed
 - `agents/informed.mjs` — Deterministic reference agent policy for RL & verification suites
 - `design/` — Domain knowledge map (`knowledge.json`), progression beats (`levels.json`), and public LPIC-1 / Linux man-page source excerpts (`sources/`)

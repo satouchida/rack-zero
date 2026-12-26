@@ -173,3 +173,41 @@ details > div { padding: 0 1rem 0.75rem; }
   .option input[type="checkbox"] { border-radius: 4px; }
   .option input:checked { border-color: var(--accent); background: var(--accent); box-shadow: inset 0 0 0 3px var(--bg-elev); }
 }
+
+/* Open foldable, crease from top to bottom: question on the left page, answers and buttons on the right.
+   fold.js sets data-fold and the --fold values. */
+[data-fold="book"] {
+  --right: calc(var(--fold-end) + 1rem);
+  --left-size: calc(var(--fold-start) - var(--edge-l) - 1rem);
+
+  & main { max-inline-size: none; }
+  & main:not(.has-bar) {
+    display: grid;
+    grid-template-columns: var(--left-size) 1fr;
+    column-gap: calc(var(--right) - var(--fold-start) + 1rem);
+  }
+  & .page { min-inline-size: 0; }
+  & form { margin-inline-start: calc(var(--right) - var(--edge-l)); }
+  & .question { display: flow-root; }
+  & .question legend {
+    float: left;
+    inline-size: var(--left-size);
+    margin-inline-start: calc(var(--edge-l) - var(--right));
+  }
+  & .top p { max-inline-size: calc(var(--fold-rest) - 1rem - var(--edge-r)); }
+  & .bar { padding-inline-start: var(--right); }
+  & dialog {
+    margin-inline: calc(var(--fold-end) + 0.5rem) 0;
+    inline-size: calc(var(--fold-rest) - 1rem);
+    max-inline-size: none;
+  }
+}
+
+/* Half open like a laptop: the question stands above the crease, the answers lie below it. */
+[data-fold="table"] {
+  & .question legend { min-block-size: calc(var(--fold-end) - 5rem); }
+  & dialog {
+    margin-block: calc(var(--fold-end) + 0.5rem) 0;
+    max-block-size: calc(var(--fold-rest) - 1rem);
+  }
+}

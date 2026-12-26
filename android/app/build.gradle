@@ -1,0 +1,48 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace = 'io.github.satouchida.rackzero'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'io.github.satouchida.rackzero'
+        minSdk = 26
+        targetSdk = 36
+        // Android only installs an update when this number goes up. The workflow passes its run number.
+        versionCode = (findProperty('buildNumber') ?: '1').toInteger()
+        versionName = "1.0.${versionCode}"
+    }
+
+    // The game itself is not copied: the app packs game/ as it is.
+    sourceSets.main.assets.srcDir '../../game'
+
+    // This key is public on purpose. It only keeps the signature the same from build to build,
+    // so that a new APK installs over the old one without deleting the saved progress.
+    // It does not prove who made an APK. For an app store, use a private key instead.
+    signingConfigs {
+        shared {
+            storeFile = file('shared-signing.p12')
+            storePassword = 'rack-zero'
+            keyAlias = 'rack-zero'
+            keyPassword = 'rack-zero'
+        }
+    }
+
+    buildTypes {
+        debug { signingConfig = signingConfigs.shared }
+        release { signingConfig = signingConfigs.shared }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // Tells where the crease of a foldable is and whether the phone is half open.
+    implementation 'androidx.core:core:1.17.0'
+    implementation 'androidx.window:window-java:1.5.0'
+}

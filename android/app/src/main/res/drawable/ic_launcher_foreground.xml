@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Three server blades with status lights. The middle one has a fault. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#1E293B" android:strokeColor="#38BDF8" android:strokeWidth="2"
+        android:pathData="M32,33h44v12h-44z M32,48h44v12h-44z M32,63h44v12h-44z" />
+    <path android:fillColor="#4ADE80" android:pathData="M36,37h4v4h-4z M36,67h4v4h-4z" />
+    <path android:fillColor="#F59E0B" android:pathData="M36,52h4v4h-4z" />
+    <path android:fillColor="#64748B" android:pathData="M46,38h25v2h-25z M46,53h25v2h-25z M46,68h25v2h-25z" />
+</vector>
