@@ -21,7 +21,8 @@
     ['110.1', 3, 'Security checks'], ['110.2', 3, 'Host security'], ['110.3', 4, 'Encryption'],
   ].map(([id, weight, name]) => ({ id, weight, name, exam: Number(id.slice(0, 3)) <= 104 ? '101-500' : '102-500' }));
 
-  const empty = () => ({ app: 'rack-zero', version: VERSION, items: {}, objectives: {} });
+  const MAX_EXAMS = 20;
+  const empty = () => ({ app: 'rack-zero', version: VERSION, items: {}, objectives: {}, exams: [] });
 
   // Calendar days in the player's own time zone, so "tomorrow" means tomorrow and not 24 hours.
   const dayOf = (date = new Date()) => Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
@@ -61,11 +62,21 @@
     return 3 - Math.min(1 + today - x.due, 99) / 100;
   }
 
+  // Finished mock exams, oldest first. One exam is known by the time it ended.
+  const joinExams = (...lists) => [...new Map(lists.flat().map((x) => [x.at, x])).values()].sort((a, b) => a.at - b.at).slice(-MAX_EXAMS);
+  const addExam = (data, entry) => ({ ...data, exams: joinExams(data.exams, [entry]) });
+
   const isDue = (data, item, today) => Boolean(data.items[item]) && data.items[item].due <= today;
 
   function dueItems(data, items, today) {
     return items.filter((i) => isDue(data, i, today)).sort((a, b) => urgency(data, a, today) - urgency(data, b, today));
   }
+
+  // Exam questions that went wrong at some time. They come back until they were right on four review days.
+  const dueQuestions = (data, today) => dueItems(data, Object.keys(data.items).filter((id) => {
+    const x = data.items[id];
+    return id.startsWith('exam-') && x.unaided < x.attempts && x.step < INTERVALS.length;
+  }), today);
 
   // Every item, most urgent first. The seed decides between equals, so new items still vary.
   function orderFor(data, items, today, seed) {
@@ -105,6 +116,9 @@
         out.objectives[o.id] = { attempts: x.attempts, unaided: x.unaided, hints: x.hints, seen: x.seen };
       }
     }
+    const exams = Array.isArray(raw.exams) ? raw.exams.filter((x) => x && Number.isSafeInteger(x.at) && x.at > 0 && ['101', '102'].includes(x.exam)
+      && ['mock', 'short'].includes(x.kind) && [x.right, x.total, x.minutes].every(count) && x.total > 0 && x.right <= x.total) : [];
+    out.exams = joinExams(exams.map(({ at, exam, kind, right, total, minutes }) => ({ at, exam, kind, right, total, minutes })));
     return out;
   }
 
@@ -118,6 +132,7 @@
         out[part][key] = !x ? y : !y ? x : y.attempts > x.attempts || (y.attempts === x.attempts && y.seen > x.seen) ? y : x;
       }
     }
+    out.exams = joinExams(a.exams, b.exams);
     return out;
   }
 
@@ -156,6 +171,7 @@
       load,
       isSaving: () => saving,
       record: (entry, today = dayOf()) => save(record(load(), entry, today)),
+      addExam: (entry) => save(addExam(load(), entry)),
       importText(text) {
         const data = parse(text);
         if (!data) return false;
@@ -166,5 +182,5 @@
     };
   }
 
-  window.RackProgress = { OBJECTIVES, INTERVALS, dayOf, empty, record, urgency, isDue, dueItems, orderFor, objectiveMap, weakest, parse, merge, store, shared: store(() => window.localStorage) };
+  window.RackProgress = { OBJECTIVES, INTERVALS, dayOf, empty, record, addExam, urgency, isDue, dueItems, dueQuestions, orderFor, objectiveMap, weakest, parse, merge, store, shared: store(() => window.localStorage) };
 })();

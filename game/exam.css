@@ -1,0 +1,175 @@
+/* Exam mode: one narrow column that works on phones first. Colours follow the game. */
+:root {
+  color-scheme: dark;
+  --bg-deep: #070d18;
+  --bg-panel: #0f172a;
+  --bg-elev: #1e293b;
+  --border: #475569;
+  --accent: #38bdf8;
+  --good: #4ade80;
+  --bad: #fca5a5;
+  --flag: #fbbf24;
+  --text-main: #f8fafc;
+  --text-muted: #cbd5e1;
+  --bar: 4.5rem;
+  --edge-l: max(1rem, env(safe-area-inset-left, 0px));
+  --edge-r: max(1rem, env(safe-area-inset-right, 0px));
+}
+
+* { box-sizing: border-box; }
+
+html {
+  background: var(--bg-deep);
+  scroll-padding-top: 4rem;
+  scroll-padding-bottom: calc(var(--bar) + env(safe-area-inset-bottom, 0px));
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  color: var(--text-main);
+  font: 1.0625rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  overflow-wrap: break-word;
+  accent-color: var(--accent);
+}
+
+main {
+  max-inline-size: 44rem;
+  margin-inline: auto;
+  padding: max(1rem, env(safe-area-inset-top, 0px)) var(--edge-r) max(2rem, env(safe-area-inset-bottom, 0px)) var(--edge-l);
+}
+main:focus { outline: none; }
+main.has-bar { padding-block: 0 calc(var(--bar) + 2rem + env(safe-area-inset-bottom, 0px)); }
+
+h1, h2, h3 { line-height: 1.25; text-wrap: balance; }
+h1 { font-size: 1.6rem; margin: 0.5rem 0; }
+h2 { font-size: 1.2rem; margin: 1.75rem 0 0.5rem; }
+h1:focus, h2:focus { outline: none; }
+p { margin: 0.5rem 0; text-wrap: pretty; }
+a { color: var(--accent); }
+.note { color: var(--text-muted); font-size: 1rem; }
+.hidden-text { position: absolute; inline-size: 1px; block-size: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+button, select, input[type="text"], .home {
+  min-block-size: 3rem;
+  font: inherit;
+  color: var(--text-main);
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.5rem 1rem;
+}
+button { cursor: pointer; }
+button:disabled { opacity: 0.55; cursor: default; }
+.is-main { background: var(--accent); border-color: var(--accent); color: #04121d; font-weight: 700; }
+.home { display: inline-flex; align-items: center; text-decoration: none; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.is-main:focus-visible { outline-color: var(--text-main); }
+
+.row { display: flex; flex-wrap: wrap; gap: 0.625rem; margin: 0.75rem 0; }
+.row > button { flex: 1 1 10rem; }
+.row > select { flex: 3 1 14rem; min-inline-size: 0; max-inline-size: 100%; }
+.card { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 12px; padding: 0.25rem 1rem 0.75rem; margin: 1rem 0; }
+.card h2 { margin-top: 0.75rem; }
+
+/* Two choices side by side: which exam. */
+.choice { border: 0; margin: 0.75rem 0; padding: 0; }
+.choice legend { padding: 0; font-weight: 700; margin-bottom: 0.375rem; }
+.choice > div { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem; }
+
+/* Answer options: the whole card is the touch target. */
+.option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-block-size: 3.25rem;
+  padding: 0.625rem 0.875rem;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.option input { flex: none; inline-size: 1.375rem; block-size: 1.375rem; margin: 0; }
+.option span { min-inline-size: 0; overflow-wrap: anywhere; }
+.option:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.option:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.option input:focus-visible { outline: none; }
+.option[data-mark="right"] { border-color: var(--good); box-shadow: inset 0 0 0 1px var(--good); }
+.option[data-mark="wrong"] { border-color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); }
+.option b { margin-inline-start: auto; flex: none; font-size: 0.9375rem; }
+.options { display: grid; gap: 0.625rem; }
+
+.question { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+form { margin-block-start: 1rem; }
+/* A legend grows with its longest word, for example an IPv6 address, unless it may break anywhere. */
+.question legend { padding: 0; margin: 0 0 1rem; overflow-wrap: anywhere; font-size: 1.1875rem; font-weight: 600; line-height: 1.45; }
+.question input[type="text"] { inline-size: 100%; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.125rem; background: var(--bg-panel); }
+.feedback { margin: 1rem 0; padding: 0.25rem 1rem; border-inline-start: 4px solid var(--bad); background: var(--bg-panel); border-radius: 4px; }
+.feedback.is-right { border-color: var(--good); }
+code { font-family: ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 1rem;
+  background: var(--bg-deep);
+  border-block-end: 1px solid var(--border);
+  padding: max(0.5rem, env(safe-area-inset-top, 0px)) 0 0.5rem;
+}
+.top p { margin: 0; }
+.clock { font-variant-numeric: tabular-nums; font-weight: 700; }
+.clock[data-low="true"] { color: var(--flag); }
+
+.bar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 1;
+  background: var(--bg-panel);
+  border-block-start: 1px solid var(--border);
+  padding: 0.625rem var(--edge-r) max(0.625rem, env(safe-area-inset-bottom, 0px)) var(--edge-l);
+}
+.bar > div { display: flex; gap: 0.5rem; max-inline-size: 42rem; margin-inline: auto; }
+.bar button { flex: 1 1 auto; padding-inline: 0.5rem; }
+[aria-pressed="true"] { border-color: var(--flag); color: var(--flag); }
+
+/* All questions of the exam. */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.25rem, 1fr)); gap: 0.5rem; padding: 0; margin: 0.75rem 0; list-style: none; }
+.grid button { inline-size: 100%; padding: 0; border-style: dashed; }
+.grid button[data-done="true"] { background: #075985; border-style: solid; border-color: var(--accent); }
+.grid button[data-flag="true"] { box-shadow: inset 0 -5px 0 var(--flag); }
+.grid button[aria-current] { outline: 2px solid var(--text-main); outline-offset: 1px; }
+
+dialog {
+  inline-size: min(40rem, 100vw - 1.5rem);
+  max-block-size: calc(100dvh - 2rem);
+  color: inherit;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.5rem 1rem 1rem;
+}
+dialog h2 { margin-top: 0.5rem; }
+dialog:modal { overscroll-behavior: contain; }
+dialog::backdrop { background: rgb(2 6 23 / 0.75); overflow: hidden; overscroll-behavior: contain; }
+
+.score { font-size: 2.5rem; font-weight: 800; margin: 0.25rem 0; line-height: 1.1; }
+.score small { font-size: 1.0625rem; font-weight: 400; color: var(--text-muted); }
+.topics { list-style: none; padding: 0; margin: 0.5rem 0; }
+.topics li { display: grid; grid-template-columns: 1fr auto; gap: 0 1rem; padding: 0.5rem 0; }
+.topics meter { grid-column: 1 / -1; inline-size: 100%; block-size: 0.75rem; }
+details { border: 1px solid var(--border); border-radius: 8px; margin: 0.5rem 0; background: var(--bg-panel); }
+summary { padding: 0.75rem 1rem; cursor: pointer; min-block-size: 3rem; }
+details > div { padding: 0 1rem 0.75rem; }
+
+/* Older browsers without accent-color draw their own radio buttons and checkboxes. */
+@supports not (accent-color: red) {
+  .option input { appearance: none; border: 2px solid var(--text-muted); border-radius: 50%; }
+  .option input[type="checkbox"] { border-radius: 4px; }
+  .option input:checked { border-color: var(--accent); background: var(--accent); box-shadow: inset 0 0 0 3px var(--bg-elev); }
+}

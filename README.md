@@ -26,6 +26,10 @@ Manage four live server blades (`gw-01`, `app-02`, `db-03`, `vault-04`) through 
   - Shell tasks run in a small simulated shell, and `vi` tasks in a small simulated `vi`. Any route that gives the right result counts.
   - Regular expressions are tested on lines they must and must not find. Admin commands are typed, and facts such as printing or X11 are short questions.
   - Each drill has two hints, an answer and a short lesson. Common mistakes get their own explanation. Drills use the same reviews and objective map as the shifts.
+- **Exam Mode** (`game/exam.html`, also from the start screen): a page of its own for multiple-choice and typed questions, made for phones first. It has no shift, rack or terminal.
+  - **Mock Exam:** 60 questions in 90 minutes, one for each weight point of the chosen exam, with flags and an overview. Answers are shown only at the end. **Short Exam** is a third of that. An open exam can be continued after the page was closed, but its clock keeps running.
+  - **Practise** asks about one objective with the answer after each question. **Review Missed** brings questions back that went wrong.
+  - The 379 questions are our own. The result is an estimate, because LPI does not publish how right answers become points. Details, sources and limits are in `design/exam-mode.md`.
 - **Progress that sticks:** the browser keeps, for each fault and LPIC-1 objective, the attempts, fixes on your own, hints and last date. A fault you missed or needed help with comes back first the next day. One you fix on your own comes back after 1, 3, 7 and then 21 days. Level 1 shows the fix on a button, so its fixes count as practice with help.
   - **Review Due** (Ready screen) plays only what is due, up to six faults. **Retry Missed** (debrief) plays only what you missed in that shift.
   - **My Progress** shows your weakest objectives and a map of all 42 objectives with LPI's weights.
@@ -63,7 +67,7 @@ node --test "tests/*.test.mjs"
 
 ## Project Layout
 
-- `game/` — Playable HTML5 Canvas + SSH terminal simulation (`index.html`, `main.js`, `rules.js`, `host.js`, `shell-parser.js`, `progress.js`, `drills.js`, `drills-ui.js`, `sandbox.js`, `vi.js`, `drills/`, `audio.js`, `ga-kernel.js`, `style.css`, `i18n/en.json`). `rules.js` decides which faults arrive, `host.js` models each server and holds the hints, `shell-parser.js` runs commands on it, `progress.js` keeps the saved progress and decides when a fault or drill comes back. `drills/` holds the drills as data, `drills.js` checks answers and picks what comes next, `sandbox.js` is the shell and `vi.js` the editor for them
+- `game/` — Playable HTML5 Canvas + SSH terminal simulation (`index.html`, `main.js`, `rules.js`, `host.js`, `shell-parser.js`, `progress.js`, `drills.js`, `drills-ui.js`, `sandbox.js`, `vi.js`, `drills/`, `audio.js`, `ga-kernel.js`, `style.css`, `i18n/en.json`) and the exam page (`exam.html`, `exam.css`, `exam-ui.js`, `exam.js`, `exam/`). `rules.js` decides which faults arrive, `host.js` models each server and holds the hints, `shell-parser.js` runs commands on it, `progress.js` keeps the saved progress and decides when a fault or drill comes back. `drills/` holds the drills as data, `drills.js` checks answers and picks what comes next, `sandbox.js` is the shell and `vi.js` the editor for them. `exam/` holds the exam questions as data, and `exam.js` builds exams, checks answers and adds up results
 - `tests/` — Command-checking tests (which commands fix, damage, or do nothing), full-shift checks, and checks of every drill. The drill shell and editor are compared with the real bash, GNU tools and vim when those are installed
 - `agents/informed.mjs` — Deterministic reference agent policy for RL & verification suites
 - `design/` — Domain knowledge map (`knowledge.json`), progression beats (`levels.json`), and public LPIC-1 / Linux man-page source excerpts (`sources/`)
