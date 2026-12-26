@@ -1,0 +1,205 @@
+{
+  "id": "rack-zero",
+  "title": "Rack Zero: Night Shift",
+  "subtitle": "Diagnose randomized Linux distros and keep the rack online until dawn",
+  "domain": "Linux systems administration (LPIC-1 Exams 101-500 and 102-500)",
+  "knowledgeGoal": "Diagnose randomized Linux distributions and apply authentic LPIC-1 CLI remedies across systemd, packages, signals, storage, users, logs, CIDR routing, and host security.",
+  "genre": "systems operations simulation",
+  "entry": "game/index.html",
+  "version": "0.1.0",
+  "minutes": 8,
+  "platforms": ["desktop", "phone"],
+  "orientation": "any",
+  "viewport": { "width": 1280, "height": 720 },
+  "notext": { "textDriven": true },
+  "ux": {
+    "consequences": "reaction",
+    "numericMeters": false,
+    "turnLimits": false,
+    "loss": "event"
+  },
+  "look": {
+    "dimension": "2d",
+    "style": "crt-vector",
+    "stylisation": "High-contrast vector datacenter rack telemetry with crisp LED status bars, spinning cooling rotors, live IO waveforms, and phosphor SSH terminal framing.",
+    "palette": ["#070d18", "#0f172a", "#38bdf8", "#4ade80", "#f59e0b", "#ef4444"],
+    "camera": "Fixed front-elevation server rack bay above an interactive SSH console dock.",
+    "conceit": "Each server blade is a live hardware unit whose OS identity, cooling fans, fiber links, and fault alarms respond directly to typed Linux CLI commands."
+  },
+  "art": {
+    "line": "code",
+    "staging": {
+      "grounding": "not-applicable",
+      "reason": "Rack Zero renders mounted server rack blades, fan rotors, LED indicators, and fiber-optic packets with no grounded character actors."
+    }
+  },
+  "life": { "cast": "scene" },
+  "audio": { "mode": "on-start", "music": false, "line": "code" },
+  "i18n": {
+    "locales": ["en"],
+    "default": "en",
+    "dir": "game/i18n"
+  },
+  "onboarding": { "firstAction": "probe-host" },
+  "firstlook": {
+    "en": {
+      "about": "An interactive SSH terminal and server rack simulation teaching LPIC-1 101-500 and 102-500 commands across randomized Linux distributions.",
+      "goal": "Keep SLA Uptime and Security Integrity above 0% until dawn by diagnosing each blade's OS and running the matching LPIC-1 remediation.",
+      "firstAction": "Type cat /etc/os-release or click Probe OS & Telemetry on the active server blade.",
+      "confirmed": "The server blade revealed its randomized Linux distribution and active LPIC-1 fault telemetry.",
+      "nextAction": "Apply the matching LPIC-1 command for that fault and distro, or ssh to the next faulted blade."
+    }
+  },
+  "anim": {
+    "cases": [
+      {"id":"opening-probe","seed":1,"prefix":[],"action":"probe-host","target":{"selector":"#world","region":[0.06,0.66,0.88,0.09]},"nextAction":"act-k1-mask-nofail"},
+      {"id":"ending-win","seed":5,"prefix":["act-k3-graceful-stream","act-k1-mask-nofail","act-k6-ntp-sync","wait","act-k7-cidr-nss","ssh-1"],"action":"act-k4-fd-sgid","terminal":"won","target":{"selector":"#world","region":[0.06,0.66,0.88,0.09]}},
+      {"id":"ending-loss","seed":1,"prefix":["act-k1-disable-force"],"action":"act-k1-disable-force","terminal":"lost","target":{"selector":"#world","region":[0.06,0.66,0.88,0.09]}},
+      {"id":"cov-exam-101-ssh-0","seed":1,"prefix":["ssh-1"],"action":"ssh-0"},
+      {"id":"cov-exam-101-ssh-1","seed":1,"prefix":[],"action":"ssh-1"},
+      {"id":"cov-exam-101-ssh-2","seed":5,"prefix":[],"action":"ssh-2"},
+      {"id":"cov-exam-101-ssh-3","seed":5,"prefix":[],"action":"ssh-3"},
+      {"id":"cov-exam-101-act-k1-mask-nofail","seed":1,"prefix":[],"action":"act-k1-mask-nofail"},
+      {"id":"cov-exam-101-act-k3-graceful-stream","seed":5,"prefix":[],"action":"act-k3-graceful-stream"},
+      {"id":"cov-exam-101-act-k3-sigkill-badpipe","seed":5,"prefix":[],"action":"act-k3-sigkill-badpipe"},
+      {"id":"cov-exam-102-probe-host","seed":5,"prefix":["act-k3-graceful-stream","act-k1-mask-nofail"],"action":"probe-host"},
+      {"id":"cov-exam-102-ssh-0","seed":108,"prefix":["act-k1-mask-nofail","act-k3-graceful-stream","ssh-3"],"action":"ssh-0"},
+      {"id":"cov-exam-102-ssh-1","seed":1053,"prefix":["act-k1-mask-nofail","act-k3-graceful-stream"],"action":"ssh-1"},
+      {"id":"cov-exam-102-ssh-2","seed":407,"prefix":["act-k3-graceful-stream","act-k1-mask-nofail"],"action":"ssh-2"},
+      {"id":"cov-exam-102-ssh-3","seed":108,"prefix":["act-k1-mask-nofail","act-k3-graceful-stream"],"action":"ssh-3"},
+      {"id":"cov-exam-102-act-k7-cidr-nss","seed":1,"prefix":["act-k1-mask-nofail","wait"],"action":"act-k7-cidr-nss"},
+      {"id":"cov-exam-102-act-k7-outofsubnet","seed":1,"prefix":["act-k1-mask-nofail","wait"],"action":"act-k7-outofsubnet"},
+      {"id":"cov-exam-102-act-k6-ntp-sync","seed":5,"prefix":["act-k3-graceful-stream","act-k1-mask-nofail"],"action":"act-k6-ntp-sync"},
+      {"id":"cov-exam-102-act-k6-wronglog-notls","seed":5,"prefix":["act-k3-graceful-stream","act-k1-mask-nofail"],"action":"act-k6-wronglog-notls"},
+      {"id":"cov-final-audit-probe-host","seed":5,"prefix":["act-k3-graceful-stream","act-k1-mask-nofail","act-k6-ntp-sync","wait"],"action":"probe-host"},
+      {"id":"cov-final-audit-ssh-0","seed":5,"prefix":["act-k3-graceful-stream","act-k1-mask-nofail","act-k6-ntp-sync","wait","ssh-1"],"action":"ssh-0"},
+      {"id":"cov-final-audit-ssh-1","seed":5,"prefix":["act-k3-graceful-stream","act-k1-mask-nofail","act-k6-ntp-sync","wait"],"action":"ssh-1"},
+      {"id":"cov-final-audit-ssh-2","seed":6,"prefix":["act-k3-graceful-stream","act-k1-mask-nofail","act-k6-ntp-sync","wait"],"action":"ssh-2"},
+      {"id":"cov-final-audit-ssh-3","seed":26,"prefix":["act-k3-graceful-stream","wait","act-k6-ntp-sync","wait"],"action":"ssh-3"},
+      {"id":"cov-final-audit-act-k7-cidr-nss","seed":5,"prefix":["act-k3-graceful-stream","act-k1-mask-nofail","act-k6-ntp-sync","wait"],"action":"act-k7-cidr-nss"},
+      {"id":"cov-final-audit-act-k7-outofsubnet","seed":5,"prefix":["act-k3-graceful-stream","act-k1-mask-nofail","act-k6-ntp-sync","wait"],"action":"act-k7-outofsubnet","terminal":"lost"},
+      {"id":"cov-final-audit-act-k4-rm-777","seed":5,"prefix":["act-k3-graceful-stream","act-k1-mask-nofail","act-k6-ntp-sync","wait","act-k7-cidr-nss","ssh-1"],"action":"act-k4-rm-777","terminal":"lost"}
+    ]
+  },
+  "playtest": {
+    "episodes": 12,
+    "randomEpisodes": 40,
+    "idleEpisodes": 6,
+    "maxSteps": 80,
+    "minWinSteps": 6,
+    "rollouts": 4,
+    "rolloutDepth": 20
+  },
+  "inputWitness": {
+    "version": 2,
+    "cases": [
+      {
+        "id": "terminal-os-discovery",
+        "seed": 1,
+        "events": [
+          { "kind": "submit", "target": "#terminal-input", "text": "cat /etc/os-release" }
+        ],
+        "expect": { "source": "state", "path": ["turn"], "atLeast": 1 }
+      },
+      {
+        "id": "terminal-wait-tick",
+        "seed": 1,
+        "events": [
+          { "kind": "submit", "target": "#terminal-input", "text": "wait" }
+        ],
+        "expect": { "source": "state", "path": ["tick"], "atLeast": 1 }
+      }
+    ]
+  },
+  "baselines": {
+    "informed": "agents/informed.mjs"
+  },
+  "env": {
+    "version": 1,
+    "observationSpace": {
+      "type": "object",
+      "required": ["tick", "maxTicks", "sla", "security", "selectedBlade", "freeOpsLeft", "phase", "activeHasFault", "activeDistro", "blades"],
+      "properties": {
+        "tick": { "type": "integer", "minimum": 0, "maximum": 16 },
+        "maxTicks": { "type": "integer", "minimum": 6, "maximum": 20 },
+        "sla": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "security": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "selectedBlade": { "type": "integer", "minimum": 0, "maximum": 16 },
+        "freeOpsLeft": { "type": "integer", "minimum": 0, "maximum": 20 },
+        "phase": { "enum": ["exam-101", "exam-102", "final-audit"] },
+        "activeHasFault": { "type": "boolean" },
+        "activeDistro": { "enum": ["unknown", "deb", "rhel", "suse"] },
+        "blades": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "required": ["id", "hasFault", "symptomCategory", "osProbed", "diagProbed", "distroFamily", "faultCode"],
+            "properties": {
+              "id": { "type": "string" },
+              "hasFault": { "type": "boolean" },
+              "symptomCategory": { "type": "string" },
+              "osProbed": { "type": "boolean" },
+              "diagProbed": { "type": "boolean" },
+              "distroFamily": { "enum": ["unknown", "deb", "rhel", "suse"] },
+              "faultCode": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "actionSpace": {
+      "probe-host": {},
+      "ssh-0": {},
+      "ssh-1": {},
+      "ssh-2": {},
+      "ssh-3": {},
+      "act-k1-mask-nofail": {},
+      "act-k1-disable-force": {},
+      "act-pkg-deb": {},
+      "act-pkg-rhel": {},
+      "act-pkg-suse": {},
+      "act-k3-graceful-stream": {},
+      "act-k3-sigkill-badpipe": {},
+      "act-k4-fd-sgid": {},
+      "act-k4-rm-777": {},
+      "act-k5-deb-sudo": {},
+      "act-k5-rpm-wheel": {},
+      "act-k5-wipe-groups": {},
+      "act-k6-ntp-sync": {},
+      "act-k6-wronglog-notls": {},
+      "act-k7-cidr-nss": {},
+      "act-k7-outofsubnet": {},
+      "act-k8-harden-deb": {},
+      "act-k8-harden-rpm": {},
+      "act-k8-disable-fw": {},
+      "wait": {}
+    },
+    "tasks": {
+      "splits": {
+        "train": { "from": 100000, "to": 199999 },
+        "validation": { "from": 200000, "to": 249999 },
+        "heldout": { "from": 400000, "to": 499999 },
+        "unseen": { "from": 500000, "to": 549999 },
+        "showcase": { "from": 700000, "to": 709999 }
+      },
+      "difficulties": [1, 2, 3],
+      "defaultDifficulty": 2,
+      "scenarios": ["full", "exam-101", "exam-102"]
+    },
+    "capabilities": [
+      {
+        "id": "multi-distro-linux-triage",
+        "description": "Probe randomized server OS distributions and apply matching LPIC-1 101-500 and 102-500 remediations under SLA and security pressure.",
+        "eval": {
+          "split": "heldout",
+          "scenario": "full",
+          "difficulties": [1, 2, 3],
+          "metrics": ["success", "score", "sla", "security", "faultsResolved"]
+        },
+        "leakCheck": "Vary unspawned wave schedules, surge ticks, RNG, seed, and unprobed blade distros while preserving public observation and legal actions."
+      }
+    ]
+  }
+}

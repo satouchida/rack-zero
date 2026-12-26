@@ -1,0 +1,11 @@
+{
+  "title": "Rack Zero: Night Shift",
+  "subtitle": "Keep Linux blades online until dawn.",
+  "goal": "Probe the host OS, then run LPIC-1 fixes.",
+  "hud.sla": "SLA",
+  "hud.security": "Security",
+  "hud.tick": "Tick",
+  "hud.stage": "Track",
+  "result.won": "DAWN REACHED — RACK CERTIFIED",
+  "result.lost": "RACK TRIPPED — POSTMORTEM"
+}

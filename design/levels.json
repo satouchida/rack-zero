@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "turnPressure": {
+    "turnPath": ["tick"],
+    "pressurePath": ["pressure"],
+    "checkpoints": [
+      { "turn": 0, "intendedDifficulty": 1 },
+      { "turn": 2, "intendedDifficulty": 2 },
+      { "turn": 4, "intendedDifficulty": 3 }
+    ]
+  },
+  "beats": [
+    {
+      "id": "exam-101",
+      "kind": "teach",
+      "intendedDifficulty": 1,
+      "rules": ["K1", "K2", "K3", "K4"],
+      "newConcepts": ["distro-discovery", "lpic-101-cli"],
+      "goal": "Probe blade OS distributions and stabilize Exam 101-500 architecture, package, signal, and filesystem faults."
+    },
+    {
+      "id": "exam-102",
+      "kind": "practise",
+      "intendedDifficulty": 2,
+      "rules": ["K5", "K6", "K7", "K8"],
+      "newConcepts": ["lpic-102-cli", "cidr-security"],
+      "goal": "Triage Exam 102-500 user/cron, NTP/log, CIDR/NSS routing, and firewall/SUID incidents across randomized distros."
+    },
+    {
+      "id": "final-audit",
+      "kind": "test",
+      "intendedDifficulty": 3,
+      "rules": ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8"],
+      "newConcepts": ["cross-distro-cascade"],
+      "goal": "Hold rack SLA and Security Integrity above zero through the dawn cross-distro audit wave."
+    }
+  ]
+}

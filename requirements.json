@@ -1,0 +1,148 @@
+{
+  "version": 1,
+  "requirements": [
+    {
+      "id": "R1",
+      "text": "Teach LPIC-1 systems administration knowledge through real operational simulation rules rather than a passive quiz.",
+      "source": "user",
+      "quote": "learn LPIC-1 knowledge",
+      "check": {
+        "kind": "play"
+      }
+    },
+    {
+      "id": "R2",
+      "text": "Provide an interactive virtual Linux terminal where players type actual commands, flags, pipes, and redirections.",
+      "source": "user",
+      "quote": "typing in to actual terminal",
+      "check": {
+        "kind": "play"
+      }
+    },
+    {
+      "id": "R3",
+      "text": "Simulate distinct Linux distributions covered in LPIC-1 (Ubuntu, Debian, Rocky Linux, Fedora, openSUSE) with accurate package, group, log, and firewall behavior.",
+      "source": "user",
+      "quote": "virtual linux shell be from different distro covered in LPIC-1",
+      "check": {
+        "kind": "play"
+      }
+    },
+    {
+      "id": "R4",
+      "text": "Split playable stages cleanly into Exam 101-500 (Topics 101-104), Exam 102-500 (Topics 105-110), and Full Certification Shift.",
+      "source": "user",
+      "quote": "split the game stage based on 101-500 and 102-500",
+      "check": {
+        "kind": "play"
+      }
+    },
+    {
+      "id": "R5",
+      "text": "Randomly assign LPIC-1 Linux distributions across server blades whenever a new session starts while preserving seeded deterministic replay.",
+      "source": "user",
+      "quote": "linux distro randomly assigned to each session",
+      "check": {
+        "kind": "state",
+        "seed": 1,
+        "script": [
+          "probe-host"
+        ],
+        "expect": "Array.isArray(s.blades) && s.blades.length === 4 && s.blades[0].osProbed === true && typeof s.blades[0].distroFamily === 'string'"
+      }
+    },
+    {
+      "id": "R6",
+      "text": "K1 (101.2-101.3): Mask conflicting systemd units and set nofail on optional fstab mounts instead of relying on disable.",
+      "source": "domain",
+      "check": {
+        "kind": "play"
+      }
+    },
+    {
+      "id": "R7",
+      "text": "K2 (102.4-102.5): Identify the blade distribution and use matching apt/dpkg, dnf/rpm, or zypper package tools.",
+      "source": "domain",
+      "check": {
+        "kind": "play"
+      }
+    },
+    {
+      "id": "R8",
+      "text": "K3 (103.4-103.5): Use SIGHUP/SIGTERM, PPID zombie reaping, >log 2>&1 redirection order, and sudo tee instead of SIGKILL or misplaced >.",
+      "source": "domain",
+      "check": {
+        "kind": "play"
+      }
+    },
+    {
+      "id": "R9",
+      "text": "K4 (104.1-104.5): Diagnose df -i inode saturation, truncate open deleted logs found via lsof +L1, and enforce 2770/1777/0600 permissions.",
+      "source": "domain",
+      "check": {
+        "kind": "play"
+      }
+    },
+    {
+      "id": "R10",
+      "text": "K5 (105.1 & 107.1-107.2): Append groups with usermod -aG sudo|wheel matching the host distro and preserve the 6th USER column in /etc/cron.d.",
+      "source": "domain",
+      "check": {
+        "kind": "play"
+      }
+    },
+    {
+      "id": "R11",
+      "text": "K6 (108.1-108.2): Read distro-specific auth/syslog files or journalctl and fix TLS/auth drift with NTP synchronization.",
+      "source": "domain",
+      "check": {
+        "kind": "play"
+      }
+    },
+    {
+      "id": "R12",
+      "text": "K7 (109.1-109.4): Set IPv4 default gateways within the local CIDR subnet and diagnose /etc/hosts vs DNS ordering via getent hosts.",
+      "source": "domain",
+      "check": {
+        "kind": "play"
+      }
+    },
+    {
+      "id": "R13",
+      "text": "K8 (110.1-110.3): Move 127.0.0.1 listeners onto cluster NICs behind ufw/firewall-cmd port rules and strip unauthorized SUID bits.",
+      "source": "domain",
+      "check": {
+        "kind": "play"
+      }
+    },
+    {
+      "id": "R14",
+      "text": "Add tutorial for this game",
+      "source": "user",
+      "quote": "Add tutorial for this game",
+      "check": {
+        "kind": "play"
+      }
+    }
+  ],
+  "frozen": true,
+  "userWords": "Create the game to learn LPIC-1 knowledge using Game-Anything in Native mode. Learn important linux commands covered in LPIC-1 through typing in to actual terminal. Let virtual linux shell be from different distro covered in LPIC-1, split the game stage based on 101-500 and 102-500, and let linux distro randomly assigned to each session when the game session is started.\n\n[polish round 2]\nAdd tutorial for this game",
+  "ruleSources": [
+    {
+      "id": "lpic1-v5-objectives",
+      "publisher": "Linux Professional Institute (LPI)",
+      "url": "https://www.lpi.org/our-certifications/exam-101-500-102-500-objectives/",
+      "version": "5.0",
+      "summary": "Official LPIC-1 Exam 101-500 (Topics 101-104) and Exam 102-500 (Topics 105-110) objectives covering systemd, multi-distro packages, streams, signals, filesystems, permissions, users, cron, logging, NTP, IPv4 routing, DNS/NSS, and host security.",
+      "scope": "public"
+    },
+    {
+      "id": "linux-man-pages",
+      "publisher": "The Linux man-pages project",
+      "url": "https://man7.org/linux/man-pages/dir_all_alphabetic.html",
+      "version": "6.09",
+      "summary": "Authoritative behavioral specifications for signal(7), kill(2), df(1), lsof(8), chmod(2), systemd.unit(5), bash(1), usermod(8), ip-route(8), and ss(8).",
+      "scope": "public"
+    }
+  ]
+}

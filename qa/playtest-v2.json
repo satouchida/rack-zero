@@ -1,0 +1,49 @@
+{
+  "session": {
+    "id": "f37409d4-f8d9-427f-8075-122b6ccb92d0",
+    "buildDigest": "sha256:c30faf98f7bbb70b178b91c156c1f7e9799d7a4a6ca0eaf9258619039adf33f4"
+  },
+  "packId": "dd0dd3a3-a4e8-448f-8479-59e99da2eb98",
+  "player": "independent-qa-reviewer-r2",
+  "source": "agent",
+  "reachedEnding": true,
+  "firstPlay": {
+    "goal": "Keep the four Linux server blades (GW-01, APP-02, DB-03, VAULT-04) online through Tick 6/6 by probing each host's Linux distribution and executing distro-matched LPIC-1 fixes while keeping SLA and SEC above 0%.",
+    "firstAction": "Clicked Start Shift to dismiss the track-selection dialog, then tapped Probe Host beneath GW-01 (ALERT: proc-io), revealing ROCKY 9 and FAULT: K3 with terminal diagnostic details.",
+    "result": "Won on Route A (DAWN REACHED — RACK CERTIFIED at Tick 6/6, Fixed: 6, SLA 31%, SEC 31%) after probing all four blades (Rocky 9, openSUSE 15.6, Ubuntu 24.04, Debian 12) and resolving 6 LPIC-1 faults; physically verified New Shift / Retry cleanly reset to Tick 0/6; also verified intended failure on Route B (RACK TRIPPED — POSTMORTEM at Tick 2/6, SLA 0%, SEC 68%) via repeated kill -9 / Bad > misconceptions.",
+    "startShot": "qa/blind/play-8roRUY/1.png",
+    "resultShot": "qa/blind/play-8roRUY/2.png"
+  },
+  "issues": [
+    {
+      "severity": "P3",
+      "repro": "Open the Interactive Tutorial coach on desktop (1280x800).",
+      "consequence": "The floating tutorial coach card sits directly over the lower 4-blade rack switcher bar while open, partially obscuring those lower tiles (main blade cards and SSH buttons above remain fully clickable).",
+      "evidence": "qa/blind/play-8roRUY/1.png"
+    },
+    {
+      "severity": "P3",
+      "repro": "Click Quick Guide from the tutorial coach while the coach card is visible.",
+      "consequence": "The left and right edges of the coach card peek slightly behind the bottom of the Quick Guide modal, though Quick Guide remains completely legible and dismissible via Back to Shift.",
+      "evidence": "qa/blind/play-8roRUY/1.png"
+    }
+  ],
+  "observations": {
+    "aroundFiveSeconds": "The Ready modal and visible 4-blade rack clearly communicate the operational goal ('Keep Linux blades online until dawn. Probe the host OS, then run LPIC-1 fixes.'), track selectors (Stage 1: 101-500, Stage 2: 102-500, Full Shift), Start Shift, Tutorial, and animated amber/cyan blade telemetry.",
+    "bySixtySeconds": "Starting the shift and probing GW-01 pulsed the blade green, identified ROCKY 9 and FAULT: K3 (WAL worker + Z child + >2&1 stream leak), and presented a consequential choice between SIGTERM + 2>&1 and kill -9 / Bad >.",
+    "resultAndRetry": "Route A reached DAWN REACHED — RACK CERTIFIED (won) at Tick 6/6 with a distinct green canvas banner and certified ring; Route B reached RACK TRIPPED — POSTMORTEM (lost) at Tick 2/6 with crimson rack tint, red LEDs, and SLA 0% postmortem modal. New Shift / Retry immediately reset Tick to 0/6, SLA/SEC to 100%, and all blades to UNPROBED.",
+    "retestSummary": "Re-verified on frozen build sha256:c30faf98f7bbb70b178b91c156c1f7e9799d7a4a6ca0eaf9258619039adf33f4 with zero console/page errors; interactive tutorial, Quick Guide, Tab completion, command history, and both K6/K7 typed CLI remediations now work smoothly."
+  },
+  "pending": [],
+  "isolated": true,
+  "pack": {
+    "game": "rack-zero",
+    "version": "0.1.0",
+    "entry": "game/index.html",
+    "digest": "sha256:c30faf98f7bbb70b178b91c156c1f7e9799d7a4a6ca0eaf9258619039adf33f4",
+    "runtimeDigest": "938893f8ab2040640980fca53430ef4eb7e81a2fd6561ef2cdd80bb8f3226e54",
+    "packId": "dd0dd3a3-a4e8-448f-8479-59e99da2eb98",
+    "pipelineVersion": 2
+  },
+  "shotPathsRelativeTo": "game package root"
+}

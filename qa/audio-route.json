@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "mode": "on-start",
+  "mute": "#mute",
+  "scenes": [
+    {
+      "seed": 5,
+      "steps": [
+        { "event": "start", "selector": "[data-ga-ui=\"start\"]", "impact": "#terminal-status", "role": "ack", "cue": "open" },
+        { "event": "success", "selector": "[data-ga-action=\"act-k3-graceful-stream\"]", "impact": "#terminal-status", "role": "contact", "cue": "fix-ok" },
+        { "selector": "[data-ga-action=\"act-k1-mask-nofail\"]" },
+        { "selector": "[data-ga-action=\"act-k6-ntp-sync\"]" },
+        { "selector": "[data-ga-action=\"wait\"]" },
+        { "selector": "[data-ga-action=\"act-k7-cidr-nss\"]" },
+        { "selector": "[data-ga-action=\"ssh-1\"]" },
+        { "event": "win", "selector": "[data-ga-action=\"act-k4-fd-sgid\"]", "impact": "#result-banner", "role": "win", "cue": "dawn-win" },
+        { "event": "retry", "selector": "#retry", "impact": "#terminal-status", "role": "ack", "cue": "shift-retry" }
+      ]
+    },
+    {
+      "seed": 1,
+      "steps": [
+        { "event": "start", "selector": "[data-ga-ui=\"start\"]", "impact": "#terminal-status", "role": "ack", "cue": "open" },
+        { "event": "costly", "selector": "[data-ga-action=\"act-k1-disable-force\"]", "impact": "#terminal-status", "role": "mistake", "cue": "fault-cost" },
+        { "event": "loss", "selector": "[data-ga-action=\"act-k1-disable-force\"]", "impact": "#result-banner", "role": "loss", "cue": "rack-trip" },
+        { "event": "retry", "selector": "#retry", "impact": "#terminal-status", "role": "ack", "cue": "shift-retry" }
+      ]
+    }
+  ]
+}

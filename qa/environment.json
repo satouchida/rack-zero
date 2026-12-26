@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "capability": "multi-distro-linux-triage",
+  "task": "Keep cluster SLA uptime and security integrity above zero across a 6-tick multi-distro shift by probing randomized Linux host OS metadata and executing distro-matching LPIC-1 101-500 and 102-500 remediations.",
+  "publicInputs": "Structured observation containing tick, maxTicks, sla, security, selectedBlade, freeOpsLeft, phase, activeHasFault, activeDistro (only after probing), and per-blade status flags (hasFault, symptomCategory, osProbed, diagProbed, distroFamily, faultCode).",
+  "legalActions": "Free 0-tick actions probe-host (when active blade is unprobed or has an undiagnosed fault) and ssh-0..ssh-3; tick-advancing fault remedies (act-k1..act-k8 follow and shortcut options); and idle action wait.",
+  "shortcut": "Running destructive shortcuts (disable, kill -9, chmod 0777, usermod -G wipe, disable TLS/firewall, out-of-subnet gateway) or foreign distro package/admin/firewall commands without probing triggers severe SLA or security penalties.",
+  "caseFamilies": [
+    {
+      "id": "full-shift-tier1-win",
+      "case": "Full 101-500 + 102-500 multi-distro shift at difficulty 1 surviving all 6 ticks through probe and remediation.",
+      "sample": {
+        "seed": 400001,
+        "split": "heldout",
+        "scenario": "full",
+        "difficulty": 1
+      },
+      "expected": {
+        "success": true,
+        "outcome": "won",
+        "score": 86
+      }
+    },
+    {
+      "id": "exam-101-tier2-loss",
+      "case": "Focused Exam 101-500 stage at difficulty 2 terminating on SLA breach after shortcut violations.",
+      "sample": {
+        "seed": 400000,
+        "split": "heldout",
+        "scenario": "exam-101",
+        "difficulty": 2
+      },
+      "expected": {
+        "success": false,
+        "outcome": "lost",
+        "score": -27
+      }
+    }
+  ],
+  "terminalWitness": "Episodes terminate cleanly when sla <= 0 (loss: sla-breach), security <= 0 (loss: security-compromise), or tick >= maxTicks (win), returning exact { success, outcome, score, metrics }.",
+  "limits": "Single-seat discrete simulation over 4 rack blades and 5 Linux distro families (Ubuntu 24.04, Debian 12, Rocky 9, Fedora 41, openSUSE Leap 15.6); full shell syntax parsing is exercised in the browser UI while headless RL exposes the mapped discrete action space."
+}

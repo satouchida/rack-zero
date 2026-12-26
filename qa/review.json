@@ -1,0 +1,242 @@
+{
+  "session": {
+    "id": "b2e36440-b8e7-49b0-9a01-4f4dae12f6eb",
+    "buildDigest": "sha256:c30faf98f7bbb70b178b91c156c1f7e9799d7a4a6ca0eaf9258619039adf33f4",
+    "requirements": {
+      "R1": "2ee7f7ecfab4f1a07f7ff666b37774e0da114349acf76462b4f91f80a558da35",
+      "R2": "5781e4b8987bd833379686a5b08425aa1d178eac26e9215a4e88543d49e4c5d9",
+      "R3": "f0c57db71bf49b45b1768b71cd32a85421c7e75f0f6977302fb87fe95d10cf0f",
+      "R4": "1b9cf66b0cf608b01d3ff0218bf3449fe76fe59b3924cf3fc4f55ec76f7c335c",
+      "R6": "8aec09da8d291000c74471832c15af3a7c12f94ead661a1e1c3a62be4b4c37ae",
+      "R7": "8fdc655c975ce4358ce61dc969ba45025c0bbc3357b70df1b34213265abf597e",
+      "R8": "b6ec34ad15fd9577a55fc4a165c82097d559ffa5b521ce3382e19f8af2f3f176",
+      "R9": "3adb9593a94f22087c2edba0ddab8090f137da0d9b5d7857f56ce3949dc0af4f",
+      "R10": "49ba81e517ae4acc73375911787ab07fcee214bc009f911ca741590aa74a37c8",
+      "R11": "bdf82b849e939212496d4eabd83aeb82f30fd6cf072b6e86c0818f4566addcda",
+      "R12": "0f7bfdd5eed566c0e7e5568c638b6daaa678dab7de09a863e833f1188b3bcea4",
+      "R13": "af94bb1a32c1a1645fa75e8217b148d69d165f3b8e20652ce6d445af282a9132",
+      "R14": "3d32f0d2e294d5c05d1192e77c96a60b657984daa1614144873b86b2201f8b65"
+    }
+  },
+  "builder": "antigravity-builder",
+  "reviewer": "independent-qa-reviewer-r2",
+  "verdicts": [
+    {
+      "id": "R1",
+      "status": "built",
+      "evidence": "qa/shots/review/r2b-r1-opening.png",
+      "note": "Verified in live Playwright play (seed 5 Route A win at Tick 6/6 and Route B misconception SLA 0% loss at Tick 2/6) plus refreshed env-verification.json (gameVersion 0.1.0, buildDigest sha256:c30faf98f7bbb70b178b91c156c1f7e9799d7a4a6ca0eaf9258619039adf33f4, suites.env PASS across 36 tasks, difficulty windows passed, 0 leaks, 7 default steps + 27 heldout routes matched) and env-card.md.",
+      "evidenceDigest": "14bbcdd4b196b402f60c32e7bffb5fe69343c0cf2e9ae036dd3a7da947e7b4bb"
+    },
+    {
+      "id": "R2",
+      "status": "built",
+      "evidence": "qa/shots/review/r2b-r2-r8-k3.png",
+      "note": "Interactive virtual Linux terminal verified end-to-end across ALL 8 LPIC-1 fault families (K1-K8) including pipes (ps aux | grep Z), redirections (app >app.log 2>&1, : > /proc/1842/fd/4), compound commands (&&), read-only 0-tick diagnostics (cat /etc/os-release, timedatectl, ip route, getent hosts, tail /var/log/auth.log), Tab autocomplete, ArrowUp history, help, and tutorial.",
+      "evidenceDigest": "4ffeaada2872116b4fea60a719ed1aa7ec866fd60eb28c804256ddbda30ed5fa"
+    },
+    {
+      "id": "R3",
+      "status": "built",
+      "evidence": "qa/shots/review/r2b-r3-r10-k5.png",
+      "note": "All five LPIC-1 distributions verified live (Ubuntu 24.04 LTS, Debian 12 Bookworm, Rocky Linux 9, Fedora Server 41, openSUSE Leap 15.6) with authentic host prompts, /etc/os-release output, and accurate deb/rhel/suse package (apt/dnf/zypper), admin group (sudo vs wheel), auth log (/var/log/auth.log vs /var/log/secure), and firewall (ufw vs firewall-cmd) mechanics.",
+      "evidenceDigest": "62431cb36d84a4ba48df3761ad3548b0f448e5efcd09d11cfcb187325202c8e1"
+    },
+    {
+      "id": "R4",
+      "status": "built",
+      "evidence": "qa/shots/review/r2b-r4-r6-k1.png",
+      "note": "Stage selector splits playable tracks cleanly into Stage 1: 101-500 (HUD badge '101-500', K1-K4 faults verified in r2b-r4-r6-k1.png), Stage 2: 102-500 (HUD badge '102-500', K5-K8 faults verified in r2b-r11-k6-cli.png & r2b-r12-k7-cli.png), and Full Shift (K1-K8 across 6 ticks, also verified in env-verification.json).",
+      "evidenceDigest": "604db3314f3b1b491da564ba2f49ce786f9727cd634bf5eaa365d31cdff32b34"
+    },
+    {
+      "id": "R6",
+      "status": "built",
+      "evidence": "qa/shots/review/r2b-r4-r6-k1.png",
+      "note": "Verified K1 live on seed 1 Stage 1 (gw-01, openSUSE 15.6): typing 'systemctl mask legacy-sync.service && mount -a' logged 'Masked unit -> /dev/null and remounted fstab with nofail. [OK] gw-01 [K1] stabilized cleanly.' (resolved=1, SLA 100%, SEC 98%). Action tags verified: act-k1-mask-nofail=K1:follow, act-k1-disable-force=K1:violate.",
+      "evidenceDigest": "604db3314f3b1b491da564ba2f49ce786f9727cd634bf5eaa365d31cdff32b34"
+    },
+    {
+      "id": "R7",
+      "status": "built",
+      "evidence": "qa/shots/review/r2b-r7-k2.png",
+      "note": "Verified K2 live on seed 5 Full Shift (vault-04, Debian 12 DEB): typing 'apt install --reinstall worker-daemon' resolved K2 cleanly ('vault-04 [K2] resolved cleanly!'). Action tags verified: act-pkg-deb=K2:follow, act-pkg-rhel=K2:violate, act-pkg-suse=K2:violate on DEB.",
+      "evidenceDigest": "f01d65c550213b9c0661dbd2d39634ea909a86fdb39ddf03cd9b1464d0218db6"
+    },
+    {
+      "id": "R8",
+      "status": "built",
+      "evidence": "qa/shots/review/r2b-r2-r8-k3.png",
+      "note": "Verified K3 live on seed 5 Full Shift (gw-01, Rocky 9): ran 'ps aux | grep Z' and typed 'kill -15 1842 && app >app.log 2>&1', logging 'Graceful signal flushed WAL / reaped PPID & captured stdout+stderr cleanly. [OK] gw-01 [K3] stabilized cleanly.' (resolved=1, SLA 100%, SEC 96%). Tags verified: act-k3-graceful-stream=K3:follow, act-k3-sigkill-badpipe=K3:violate.",
+      "evidenceDigest": "4ffeaada2872116b4fea60a719ed1aa7ec866fd60eb28c804256ddbda30ed5fa"
+    },
+    {
+      "id": "R9",
+      "status": "built",
+      "evidence": "qa/shots/review/r2b-r9-k4.png",
+      "note": "Verified K4 live on seed 5 Full Shift (app-02, openSUSE 15.6): typing ': > /proc/1842/fd/4 && chmod 2770 /srv/team' logged 'Truncated open FD and enforced SGID/sticky/private permissions. [OK] app-02 [K4] stabilized cleanly.' (resolved=1). Tags verified: act-k4-fd-sgid=K4:follow, act-k4-rm-777=K4:violate.",
+      "evidenceDigest": "49cfcd6f0b4a98790778b6bda79ac4b167797cde562c94f758f257801f3517c4"
+    },
+    {
+      "id": "R10",
+      "status": "built",
+      "evidence": "qa/shots/review/r2b-r3-r10-k5.png",
+      "note": "Verified K5 live on seed 1 Stage 2 (vault-04, Fedora 41 RHEL): typing 'usermod -aG wheel opsbot' resolved K5 cleanly ('vault-04 [K5] resolved cleanly!'). Also verified 'sudo -aG + cron' on Ubuntu 24.04 in seed 5 win run. Tags verified on RHEL: act-k5-rpm-wheel=K5:follow, act-k5-deb-sudo=K5:violate, act-k5-wipe-groups=K5:violate.",
+      "evidenceDigest": "62431cb36d84a4ba48df3761ad3548b0f448e5efcd09d11cfcb187325202c8e1"
+    },
+    {
+      "id": "R11",
+      "status": "built",
+      "evidence": "qa/shots/review/r2b-r11-k6-cli.png",
+      "note": "CLI precedence fix verified live on seed 1 Stage 2 (db-03, Debian 12): 'tail /var/log/auth.log' and 'timedatectl' both execute as 0-tick read-only diagnostics ('TLS cert not yet valid! System clock +4h skewed; NTP inactive'), while typing 'timedatectl set-ntp true' AND separately typing 'chronyc makestep' both resolve K6 cleanly ('Enabled NTP synchronization and synced TLS clock. [OK] db-03 [K6] stabilized cleanly.', resolved=1, tick=1). Tutorial Step 3 Try: chip ('timedatectl set-ntp true') also executes and auto-advances to Step 4. Tags: act-k6-ntp-sync=K6:follow, act-k6-wronglog-notls=K6:violate.",
+      "evidenceDigest": "d42cf6d8bd2def65c74f2b1bfa9bb39791d03c07f4d3d5ed9ca7ba3d8a96db97"
+    },
+    {
+      "id": "R12",
+      "status": "built",
+      "evidence": "qa/shots/review/r2b-r12-k7-cli.png",
+      "note": "CLI precedence fix verified live on seed 1 Stage 2 (app-02, Ubuntu 24.04): 'getent hosts db-internal' and 'ip route' execute as 0-tick diagnostics showing /26 bounds (.1-.62), bad .65 gateway, and stale /etc/hosts; typing 'ip route replace default via 10.20.4.65' triggers K7 misconception ('Misconception! 10.20.4.65 is outside 10.20.4.0/26 (.1-.62)!', violations=1, SLA 100->58); typing 'ip route replace default via 10.20.4.1' resolves K7 cleanly ('Replaced default gateway inside /26 subnet and cleaned /etc/hosts. [OK] app-02 [K7] stabilized cleanly.'). Tutorial Step 3 Try: chip ('ip route replace default via 10.20.4.1') also executes and auto-advances to Step 4. Tags: act-k7-cidr-nss=K7:follow, act-k7-outofsubnet=K7:violate.",
+      "evidenceDigest": "d652431b04154da11d3fc77b7825d57e8971a424ca1aad4296f21cf019314fee"
+    },
+    {
+      "id": "R13",
+      "status": "built",
+      "evidence": "qa/shots/review/r2b-r13-k8.png",
+      "note": "Verified K8 live on seed 1 Stage 2 (gw-01, openSUSE 15.6 SUSE): typing 'firewall-cmd --add-port=8443/tcp --permanent && firewall-cmd --reload && chmod u-s /usr/local/bin/helper' logged 'Hardened socket bind, firewall port, and stripped rogue SUID bit. [OK] gw-01 [K8] stabilized cleanly.' (resolved=1, SLA 100%, SEC 98%). Tags verified on SUSE: act-k8-harden-rpm=K8:follow, act-k8-harden-deb=K8:violate, act-k8-disable-fw=K8:violate.",
+      "evidenceDigest": "13332d742aaca936191d9ac9587f4b3f50d7b4054e5bd1f44065b9934ba4da6f"
+    },
+    {
+      "id": "R14",
+      "status": "built",
+      "evidence": "qa/shots/review/r2b-r14-tutorial-k7-step4.png",
+      "note": "Verified live on desktop (1280x800) and phone (390x844, qa/shots/review/r2b-r14-mobile.png, zero horizontal overflow): Ready dialog '#btn-ready-tutorial', HUD 'Tutorial' button, terminal 'tutorial' command with Tab completion and help mention, all 4 live auto-advancing steps -> Complete, Quick Guide modal with LPIC-1 distro table (qa/shots/review/r2b-r14-guide.png), Step 3 misconception coaching warning, Back/Next/Close controls, and now verified that Tutorial Step 3 Try: chips resolve BOTH K6 ('timedatectl set-ntp true') and K7 ('ip route replace default via 10.20.4.1') cleanly via Enter and auto-advance to Step 4/4.",
+      "evidenceDigest": "1faa6bf57c03b4b59351b11ce2778cb8e618afdd22e23dd95bb345afc7f75737"
+    }
+  ],
+  "tagAudit": [
+    {
+      "rule": "K1",
+      "ok": true,
+      "note": "Audited via window.__GA__.actionTags on seed 1 gw-01 (openSUSE 15.6): act-k1-mask-nofail=['K1:follow'], act-k1-disable-force=['K1:violate'], ssh-* and wait=[]."
+    },
+    {
+      "rule": "K2",
+      "ok": true,
+      "note": "Audited on seed 5 vault-04 (Debian 12 DEB): act-pkg-deb=['K2:follow'], act-pkg-rhel=['K2:violate'], act-pkg-suse=['K2:violate'], ssh-* and wait=[]."
+    },
+    {
+      "rule": "K3",
+      "ok": true,
+      "note": "Audited on seed 5 gw-01 (Rocky 9): act-k3-graceful-stream=['K3:follow'], act-k3-sigkill-badpipe=['K3:violate'], ssh-* and wait=[]."
+    },
+    {
+      "rule": "K4",
+      "ok": true,
+      "note": "Audited on seed 5 app-02 (openSUSE 15.6): act-k4-fd-sgid=['K4:follow'], act-k4-rm-777=['K4:violate'], ssh-* and wait=[]."
+    },
+    {
+      "rule": "K5",
+      "ok": true,
+      "note": "Audited on seed 1 vault-04 (Fedora 41 RHEL): act-k5-rpm-wheel=['K5:follow'], act-k5-deb-sudo=['K5:violate'], act-k5-wipe-groups=['K5:violate'], ssh-* and wait=[]."
+    },
+    {
+      "rule": "K6",
+      "ok": true,
+      "note": "Audited on seed 1 db-03 (Debian 12): act-k6-ntp-sync=['K6:follow'], act-k6-wronglog-notls=['K6:violate'], ssh-* and wait=[]."
+    },
+    {
+      "rule": "K7",
+      "ok": true,
+      "note": "Audited on seed 1 app-02 (Ubuntu 24.04): act-k7-cidr-nss=['K7:follow'], act-k7-outofsubnet=['K7:violate'], ssh-* and wait=[]."
+    },
+    {
+      "rule": "K8",
+      "ok": true,
+      "note": "Audited on seed 1 gw-01 (openSUSE 15.6 SUSE): act-k8-harden-rpm=['K8:follow'], act-k8-harden-deb=['K8:violate'], act-k8-disable-fw=['K8:violate'], ssh-* and wait=[]."
+    }
+  ],
+  "accuracy": [
+    {
+      "rule": "K1",
+      "ok": true,
+      "note": "Honest boundary='simplified'; accurately distinguishes systemctl mask (/dev/null) vs disable and fstab nofail + mount -a per LPIC-1 101.2-101.3."
+    },
+    {
+      "rule": "K2",
+      "ok": true,
+      "note": "Honest boundary='simplified'; accurately maps Debian/Ubuntu (dpkg/apt), Rocky/Fedora (rpm/dnf), and openSUSE (rpm/zypper) per LPIC-1 102.4-102.5."
+    },
+    {
+      "rule": "K3",
+      "ok": true,
+      "note": "Honest boundary='simplified'; accurately models SIGHUP/SIGTERM vs SIGKILL, zombie PPID reaping, left-to-right >log 2>&1, and sudo tee per signal(7)/kill(2)/bash(1)."
+    },
+    {
+      "rule": "K4",
+      "ok": true,
+      "note": "Honest boundary='simplified'; accurately models df -i inode exhaustion, lsof +L1 unlinked open FD truncation, and 2770/1777/0600 vs 0777 per df(1)/lsof(8)/chmod(2)."
+    },
+    {
+      "rule": "K5",
+      "ok": true,
+      "note": "Honest boundary='simplified'; accurately models usermod -aG vs -G overwrite, sudo (DEB) vs wheel (RHEL/SUSE), and 6-field /etc/cron.d USER column per LPIC-1 105.1/107.1-107.2."
+    },
+    {
+      "rule": "K6",
+      "ok": true,
+      "note": "Honest boundary='simplified'; accurately models /var/log/auth.log vs /var/log/secure + journalctl and NTP time sync for TLS per LPIC-1 108.1-108.2."
+    },
+    {
+      "rule": "K7",
+      "ok": true,
+      "note": "Honest boundary='simplified'; accurately models /26 host bounds (.1-.62 vs out-of-subnet .65) and /etc/nsswitch.conf getent hosts vs dig per LPIC-1 109.1-109.4."
+    },
+    {
+      "rule": "K8",
+      "ok": true,
+      "note": "Honest boundary='simplified'; accurately models ss -tulnp 127.0.0.1 vs external bind, ufw vs firewall-cmd, and chmod u-s SUID stripping per LPIC-1 110.1-110.3."
+    }
+  ],
+  "motionReview": {
+    "status": "assessed",
+    "ratings": {
+      "motion": 4,
+      "feel": 4,
+      "ceremonies": 4,
+      "pull": 4
+    },
+    "evidence": [
+      {
+        "clip": "qa/video/win-desktop.webm",
+        "atSeconds": 3,
+        "note": "Confirmed refreshed qa/video/recording.json matches buildDigest sha256:c30faf98f7bbb70b178b91c156c1f7e9799d7a4a6ca0eaf9258619039adf33f4. Opening shows crisp four-blade LED telemetry, spinning cooling rotors, and immediate GW-01 probe response."
+      },
+      {
+        "clip": "qa/video/win-desktop.webm",
+        "atSeconds": 22.9,
+        "note": "Final-audit ceremony candidate shows clear green confirmation pulse and updated OS/fault readouts across all four probed blades."
+      },
+      {
+        "clip": "qa/video/win-desktop.webm",
+        "atSeconds": 28.82,
+        "note": "Victory ending renders green SHIFT COMPLETE — RACK CERTIFIED canvas banner, green center certification ring, and DAWN REACHED post-shift summary."
+      },
+      {
+        "clip": "qa/video/win-phone.webm",
+        "atSeconds": 28.82,
+        "note": "Phone 390x844 win clip preserves responsive 2x2 blade grid, readable actions, quick-command chips, and crisp green victory ceremony."
+      },
+      {
+        "clip": "qa/video/loss-desktop.webm",
+        "atSeconds": 24.91,
+        "note": "Desktop loss clip shows escalating amber alerts ending in crimson RACK TRIPPED — POSTMORTEM canvas banner, red trip ring, and SLA 0% cause badge."
+      },
+      {
+        "clip": "qa/video/loss-phone.webm",
+        "atSeconds": 24.9,
+        "note": "Phone 390x844 loss clip mirrors the red postmortem ceremony cleanly. Recording is silent (audio=false); qa/audio-route.json declares cues for owner listening."
+      }
+    ]
+  },
+  "summary": "All 13 reviewable requirements (R1-R4, R6-R14) are now verified built on frozen build sha256:c30faf98f7bbb70b178b91c156c1f7e9799d7a4a6ca0eaf9258619039adf33f4 with zero console errors, accurate K1-K8 knowledge tags, and passing RL environment verification. The CLI parser precedence fix cleanly restored typed K6 ('timedatectl set-ntp true', 'chronyc makestep') and K7 ('ip route replace default via 10.20.4.1' / '.65' misconception) remediation alongside 0-tick diagnostics and Tutorial Step 3 Try: chip execution."
+}

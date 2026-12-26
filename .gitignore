@@ -1,0 +1,14 @@
+# Heavy generated QA media & transient harness caches
+qa/shots/
+qa/subsets/
+qa/video/
+qa/experience/
+qa/blind/
+qa/audio/
+qa/play-experience.json
+qa/sessions/review-*
+qa/sessions/blind-*
+.ga-tmp/
+node_modules/
+*.log
+.DS_Store

@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en" data-ga-turn="turn">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Rack Zero: Night Shift</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="world" data-ga-world data-ga-art-stage>
+    <canvas id="stage"></canvas>
+    <div id="hotspots" aria-label="Rack hardware controls"></div>
+  </div>
+
+  <header id="hud" data-ga-hud>
+    <div class="hud-top">
+      <div class="hud-brand">
+        <h1 data-ga-copy="title">Rack Zero: Night Shift</h1>
+        <p id="subtitle" data-ga-copy="subtitle">Keep Linux blades online until dawn.</p>
+      </div>
+      <div class="hud-actions">
+        <button id="btn-tutorial" data-ga-tutorial="toggle" type="button" aria-expanded="false">Tutorial</button>
+        <button id="mute" data-ga-audio="mute" type="button" aria-pressed="false">Sound: On</button>
+        <button id="pause" type="button">Pause</button>
+      </div>
+    </div>
+    <div class="hud-bottom">
+      <p id="goal" data-ga-goal>Probe the host OS, then run LPIC-1 fixes.</p>
+      <div class="hud-meters">
+        <span id="stage-badge" class="badge badge-stage">Full Shift</span>
+        <span id="clock-badge" class="badge">Tick 0/6</span>
+        <span id="sla-badge" class="badge">SLA 100%</span>
+        <span id="sec-badge" class="badge">SEC 100%</span>
+      </div>
+    </div>
+  </header>
+
+  <section id="result-banner" hidden aria-live="polite">
+    <h2 id="result-title">Shift Complete</h2>
+    <p id="loss-cause" data-ga-cause="" hidden>
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2L1 21h22L12 2zm1 14h-2v-2h2v2zm0-4h-2V8h2v4z"/></svg>
+      <span id="loss-cause-text"></span>
+    </p>
+    <p id="result-summary"></p>
+    <div class="result-actions">
+      <button id="retry" data-ga-ui="retry" type="button">New Shift / Retry</button>
+      <button id="end-reset" type="button" hidden>Back to Ready</button>
+    </div>
+    <ul id="debrief-list"></ul>
+    <section data-ga-history-container hidden></section>
+  </section>
+
+  <aside id="tutorial-coach" aria-label="Interactive LPIC-1 Tutorial" aria-live="polite" hidden>
+    <div class="tut-head">
+      <div class="tut-heading">
+        <span id="tut-step" class="badge badge-stage">Step 1/4</span>
+        <strong id="tut-title">Discover the Blade OS</strong>
+      </div>
+      <div class="tut-nav">
+        <button id="tut-prev" type="button">Back</button>
+        <button id="tut-next" type="button">Next</button>
+        <button id="tut-guide-btn" type="button">Quick Guide</button>
+        <button id="tut-close" type="button">Close</button>
+      </div>
+    </div>
+    <div class="tut-body-row">
+      <p id="tut-body">Run cat /etc/os-release or click Probe Host to see the OS.</p>
+      <button id="tut-try-cmd" type="button" class="tut-cmd-chip">Try: cat /etc/os-release</button>
+    </div>
+    <p id="tut-feedback" hidden></p>
+  </aside>
+
+  <dialog id="tutorial-guide" class="ga-panel" aria-label="LPIC-1 Quick Guide" hidden>
+    <h2>Rack Zero Quick Guide</h2>
+    <ol class="guide-steps">
+      <li><strong>Probe OS (0 ticks):</strong> Type <code>cat /etc/os-release</code> or click the active blade to reveal its Linux distro and fault.</li>
+      <li><strong>Diagnose (0 ticks):</strong> Run read-only tools like <code>ps aux</code>, <code>df -i</code>, <code>lsof +L1</code>, <code>ip route</code>, or <code>ss -tulnp</code>.</li>
+      <li><strong>Apply Distro Fix (1 tick):</strong> Type the LPIC-1 fix or click the matching card. Unsafe shortcuts drain SLA and Security.</li>
+      <li><strong>Switch Blades:</strong> Type <code>ssh app-02</code> or click another blade. Reach Tick 6/6 with SLA and Security above 0%.</li>
+    </ol>
+    <table class="guide-table" aria-label="LPIC-1 Distro Reference">
+      <thead>
+        <tr><th>Distro</th><th>Packages</th><th>Admin</th><th>Auth Log</th><th>Firewall</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Ubuntu / Debian</td><td><code>apt</code> / <code>dpkg</code></td><td><code>sudo</code></td><td><code>auth.log</code></td><td><code>ufw</code></td></tr>
+        <tr><td>Rocky / Fedora</td><td><code>dnf</code> / <code>rpm</code></td><td><code>wheel</code></td><td><code>secure</code></td><td><code>firewall-cmd</code></td></tr>
+        <tr><td>openSUSE Leap</td><td><code>zypper</code> / <code>rpm</code></td><td><code>wheel</code></td><td><code>messages</code></td><td><code>firewall-cmd</code></td></tr>
+      </tbody>
+    </table>
+    <p class="guide-note">Tracks: Stage 1 covers 101-500 (K1–K4). Stage 2 covers 102-500 (K5–K8). Terminal tips: Tab completes, Up/Down recalls history, and <code>tutorial</code> reopens this coach.</p>
+    <div class="menu-actions">
+      <button id="tut-guide-close" type="button">Back to Shift</button>
+    </div>
+  </dialog>
+
+  <section id="terminal-dock" aria-label="Interactive Linux SSH Terminal">
+    <div id="terminal-header">
+      <div class="term-meta">
+        <span id="active-host-badge" class="term-pill">Host: gw-01</span>
+        <span id="active-distro-badge" class="term-pill">OS: UNPROBED</span>
+        <span id="terminal-status" data-ga-feedback data-ga-audio-occurrence="init-0" role="status" aria-live="polite">Ready on gw-01. Type cat /etc/os-release or help.</span>
+      </div>
+      <div class="term-tools">
+        <button id="toggle-hints" type="button" aria-pressed="false">Hide Hints</button>
+      </div>
+    </div>
+    <div id="terminal-output" aria-label="Terminal scrollback"></div>
+    <form id="terminal-form" autocomplete="off">
+      <label id="terminal-prompt" for="terminal-input">root@gw-01:~#</label>
+      <input id="terminal-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Type LPIC-1 command (Tab, help)..." aria-label="Linux terminal command input" />
+      <button id="btn-tab" type="button" aria-label="Tab autocomplete">Tab</button>
+      <button id="btn-run" type="submit">Run</button>
+    </form>
+    <div id="quick-tokens" aria-label="Quick terminal commands">
+      <button type="button" class="tok-btn" data-cmd="cat /etc/os-release">os-release</button>
+      <button type="button" class="tok-btn" data-cmd="ps aux">ps aux</button>
+      <button type="button" class="tok-btn" data-cmd="df -i">df -i</button>
+      <button type="button" class="tok-btn" data-cmd="ip route">ip route</button>
+    </div>
+  </section>
+
+  <dialog data-ga-run-ready class="ga-panel" open>
+    <h2>Rack Zero: Night Shift</h2>
+    <p data-ga-goal>Probe the host OS, then run LPIC-1 fixes.</p>
+    <p id="rules">Pick an exam track and start.</p>
+    <div class="toggles" role="group" aria-label="LPIC-1 Exam Stage Selection">
+      <button type="button" data-stage-mode="exam-101" aria-pressed="false">Stage 1: 101-500</button>
+      <button type="button" data-stage-mode="exam-102" aria-pressed="false">Stage 2: 102-500</button>
+      <button type="button" data-stage-mode="full" aria-pressed="true">Full Shift</button>
+      <button type="button" data-new-seed="1">New Random Distros</button>
+    </div>
+    <p id="session-seed-note">Each shift assigns random LPIC-1 distros across the four blades.</p>
+    <div class="ready-actions">
+      <button type="button" data-ga-ui="start">Start Shift</button>
+      <button type="button" id="btn-ready-tutorial" data-ga-tutorial="start">Tutorial</button>
+    </div>
+  </dialog>
+
+  <dialog id="menu" class="ga-panel" hidden>
+    <h2>Shift Paused</h2>
+    <div class="menu-actions">
+      <button type="button" data-ga-ui="resume">Resume</button>
+      <button type="button" data-ga-ui="reset">Restart Shift</button>
+    </div>
+  </dialog>
+
+  <script src="ga-kernel.js"></script>
+  <script src="rules.js"></script>
+  <script src="shell-parser.js"></script>
+  <script src="audio.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>

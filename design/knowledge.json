@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "goal": "Diagnose randomized Linux distributions and resolve LPIC-1 101-500 and 102-500 server failures using authentic CLI semantics instead of destructive shortcuts.",
+  "player": "LPIC-1 certification candidates and Linux operators practicing command-line troubleshooting under uptime and security pressure.",
+  "rules": [
+    {
+      "id": "K1",
+      "kind": "skill",
+      "statement": "Mask rogue systemd units with systemctl mask (/dev/null) to block socket or dependency activation, and mark optional fstab mounts nofail.",
+      "misconception": "Running systemctl disable stops a unit permanently even when sockets or dependencies require it.",
+      "boundary": "simplified",
+      "boundaryNote": "Models install-symlink vs /dev/null mask semantics and fstab nofail decoupling across a discrete 1-tick unit check.",
+      "sourceId": "lpic1-v5-objectives",
+      "section": "Section 101.2-101.3: systemd Units, Boot & Mount Dependencies",
+      "dependsOn": [],
+      "mechanic": "Faulted units marked K1 respawn every tick after disable, whereas systemctl mask or fstab nofail + mount -a clears the stall.",
+      "verification": "act-k1-mask-nofail clears K1 fault while act-k1-disable-force keeps K1 active and drains SLA."
+    },
+    {
+      "id": "K2",
+      "kind": "skill",
+      "statement": "Probe the host Linux distribution via /etc/os-release or hostnamectl and run its native package tool (dpkg/apt for DEB, rpm/dnf for RHEL/Fedora, zypper for openSUSE).",
+      "misconception": "Package commands like apt or dnf work identically on every Linux server regardless of distribution family.",
+      "boundary": "simplified",
+      "boundaryNote": "Captures family-level command compatibility across Ubuntu/Debian (deb), Rocky/Fedora (rhel), and openSUSE (suse).",
+      "sourceId": "lpic1-v5-objectives",
+      "section": "Section 102.4-102.5: Debian & RPM/SUSE Package Management",
+      "dependsOn": [],
+      "mechanic": "Matching the host distro family repairs broken package state cleanly; running a foreign family tool triggers command-not-found stderr and SLA penalty.",
+      "verification": "act-pkg-<family> matching blade distroFamily resolves K2; mismatched package family triggers K2:violate."
+    },
+    {
+      "id": "K3",
+      "kind": "skill",
+      "statement": "Use SIGHUP (1) or SIGTERM (15) to reload or flush stateful services cleanly, reap zombie children via their PPID, redirect streams left-to-right (>log 2>&1), and write privileged configs with sudo tee.",
+      "misconception": "SIGKILL (9) cleanly stops any process including zombies, and 2>&1 >log or sudo echo > /etc/conf behaves identically.",
+      "boundary": "simplified",
+      "boundaryNote": "Models WAL flush vs dirty SIGKILL corruption, PPID reaping, left-to-right FD duplication, and shell privilege boundary.",
+      "sourceId": "linux-man-pages",
+      "section": "signal(7) and kill(2)",
+      "dependsOn": [],
+      "mechanic": "Graceful signal/stream commands recover the service; SIGKILL or reversed redirection corrupts WAL/leaks stderr and triggers K3:violate.",
+      "verification": "act-k3-graceful-stream resolves K3 while act-k3-sigkill-badpipe triggers K3:violate."
+    },
+    {
+      "id": "K4",
+      "kind": "skill",
+      "statement": "Diagnose inode exhaustion (df -i), reclaim space from unlinked open daemon logs (lsof +L1) via truncation or SIGHUP reopen, and apply least-privilege POSIX modes (2770 SGID, 1777 sticky, 0600).",
+      "misconception": "Deleting an active log file with rm frees disk space immediately, and chmod 0777 safely resolves permission denied errors.",
+      "boundary": "simplified",
+      "boundaryNote": "Models inode exhaustion vs block space, open-FD space retention after unlink, and octal SGID/sticky/private key enforcement.",
+      "sourceId": "linux-man-pages",
+      "section": "df(1), lsof(8), and chmod(2)",
+      "dependsOn": [],
+      "mechanic": "Truncating open unlinked logs and applying 2770/1777/0600 restores service cleanly; rm on open FD or chmod 0777 drains SLA and Security.",
+      "verification": "act-k4-fd-sgid resolves K4 while act-k4-rm-777 triggers K4:violate."
+    },
+    {
+      "id": "K5",
+      "kind": "skill",
+      "statement": "Append supplementary groups with usermod -aG targeting the distro admin group (sudo on DEB, wheel on RHEL/Fedora/SUSE) and supply all six fields including USER in /etc/cron.d.",
+      "misconception": "usermod -G adds a group without erasing existing ones, and all distros grant sudo via the same group name.",
+      "boundary": "simplified",
+      "boundaryNote": "Models -aG vs -G overwrite behavior, sudo vs wheel group divergence, and 6-column system cron syntax.",
+      "sourceId": "lpic1-v5-objectives",
+      "section": "Section 105.1 & 107.1-107.2: Shells, User Accounts, Groups & Cron",
+      "dependsOn": [],
+      "mechanic": "Matching distro admin group with -aG restores automation; omitting -a or naming the wrong distro group breaks access and triggers K5:violate.",
+      "verification": "act-k5-deb-sudo / act-k5-rpm-wheel matching blade family resolves K5; mismatch or wipe triggers K5:violate."
+    },
+    {
+      "id": "K6",
+      "kind": "skill",
+      "statement": "Read distro-appropriate authentication/system logs (/var/log/auth.log vs /var/log/secure or journalctl) and restore accurate clock sync via NTP (timedatectl set-ntp true / chronyc).",
+      "misconception": "Authentication logs always live at /var/log/auth.log, and TLS clock-skew errors are fixed by disabling certificate checks.",
+      "boundary": "simplified",
+      "boundaryNote": "Models DEB vs RHEL/SUSE syslog path conventions and NTP time validation for cluster TLS handshakes.",
+      "sourceId": "lpic1-v5-objectives",
+      "section": "Section 108.1-108.2: System Logging & NTP Time Synchronization",
+      "dependsOn": [],
+      "mechanic": "Enabling NTP restores TLS auth cleanly; bypassing verification or chasing non-existent log paths exposes tokens and drains Security.",
+      "verification": "act-k6-ntp-sync resolves K6 while act-k6-wronglog-notls triggers K6:violate."
+    },
+    {
+      "id": "K7",
+      "kind": "skill",
+      "statement": "Assign an IPv4 default gateway inside the local CIDR prefix (e.g. .1-.62 for /26) and verify NSS resolution order (/etc/nsswitch.conf) with getent hosts alongside dig.",
+      "misconception": "Any gateway IP in the broader 10.x range works regardless of subnet mask, and dig reflects /etc/hosts overrides.",
+      "boundary": "simplified",
+      "boundaryNote": "Models /26 subnet host bounds (10.20.4.1-62 vs .65) and files-before-dns NSS resolution divergence from dig.",
+      "sourceId": "lpic1-v5-objectives",
+      "section": "Section 109.1-109.4: IPv4 CIDR Subnetting, Routing & Name Resolution",
+      "dependsOn": [],
+      "mechanic": "In-subnet gateway and /etc/hosts cleanup restore upstream routing; out-of-subnet gateway or dig-only diagnosis fails traffic.",
+      "verification": "act-k7-cidr-nss resolves K7 while act-k7-outofsubnet triggers K7:violate."
+    },
+    {
+      "id": "K8",
+      "kind": "skill",
+      "statement": "Audit sockets with ss -tulnp to bind cluster listeners off 127.0.0.1, open only required ports using ufw (DEB) or firewall-cmd (RHEL/SUSE), and remove unauthorized SUID bits (chmod u-s).",
+      "misconception": "Localhost curl passing means the network service is reachable across nodes, and disabling the firewall safely fixes port blocks.",
+      "boundary": "simplified",
+      "boundaryNote": "Models loopback vs NIC bind isolation, ufw vs firewall-cmd tooling, and SUID root privilege auditing.",
+      "sourceId": "lpic1-v5-objectives",
+      "section": "Section 110.1-110.3: Host Security, Socket Auditing & Firewalls",
+      "dependsOn": [],
+      "mechanic": "Rebinding off 127.0.0.1 with matching firewall allow + u-s restores security; disabling firewall or using wrong firewall tool triggers K8:violate.",
+      "verification": "act-k8-harden-deb / act-k8-harden-rpm matching blade family resolves K8; mismatch or firewall disable triggers K8:violate."
+    }
+  ]
+}

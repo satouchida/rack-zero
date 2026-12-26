@@ -1,0 +1,93 @@
+{
+  "version": 7,
+  "creationMode": "native",
+  "request": "Add tutorial for this game",
+  "lang": "en",
+  "created": "2026-12-16T05:44:11.001Z",
+  "timeline": [
+    {
+      "round": 1,
+      "stage": "create",
+      "reason": "ga.json is missing \"genre\"",
+      "at": "2026-12-16T05:44:11.014Z",
+      "elapsedMs": 13
+    },
+    {
+      "round": 1,
+      "stage": "verify",
+      "reason": "run ga verify <dir> (the full run, not --only)",
+      "at": "2026-12-16T09:18:15.032Z",
+      "elapsedMs": 12844018
+    },
+    {
+      "round": 1,
+      "stage": "verify",
+      "reason": "the report is for an older build or verification inputs: run ga verify again",
+      "at": "2026-12-21T10:55:21.323Z",
+      "elapsedMs": 437826291
+    },
+    {
+      "round": 1,
+      "stage": "verify",
+      "reason": "Reviewer must answer “panel-dominated interaction in 15 sampled frames (review required)”: does play happen on objects or in panels, and what did you observe?",
+      "at": "2026-12-25T16:59:30.406Z",
+      "elapsedMs": 367449083
+    },
+    {
+      "round": 1,
+      "stage": "deliver",
+      "reason": "waiting for the delivery receipt",
+      "at": "2026-12-25T18:02:15.445Z",
+      "elapsedMs": 3765039
+    },
+    {
+      "round": 1,
+      "stage": "delivered",
+      "reason": "delivery recorded",
+      "at": "2026-12-25T18:04:22.824Z",
+      "elapsedMs": 127379
+    },
+    {
+      "round": 2,
+      "stage": "verify",
+      "reason": "run a full verification for polish round 2",
+      "at": "2026-12-25T23:50:40.767Z",
+      "elapsedMs": 778
+    },
+    {
+      "round": 2,
+      "stage": "deliver",
+      "reason": "waiting for the delivery receipt",
+      "at": "2026-12-26T04:28:07.978Z",
+      "elapsedMs": 16647211
+    },
+    {
+      "round": 2,
+      "stage": "delivered",
+      "reason": "delivery recorded",
+      "at": "2026-12-26T04:30:17.934Z",
+      "elapsedMs": 129956
+    }
+  ],
+  "originalRequest": "Create the game to learn LPIC-1 knowledge using Game-Anything in Native mode. Learn important linux commands covered in LPIC-1 through typing in to actual terminal. Let virtual linux shell be from different distro covered in LPIC-1, split the game stage based on 101-500 and 102-500, and let linux distro randomly assigned to each session when the game session is started.",
+  "previousIds": [
+    "R1",
+    "R2",
+    "R3",
+    "R4",
+    "R5",
+    "R6",
+    "R7",
+    "R8",
+    "R9",
+    "R10",
+    "R11",
+    "R12",
+    "R13"
+  ],
+  "mode": "polish",
+  "round": 2,
+  "polishScope": "specified",
+  "polishFrom": "slice",
+  "startedAt": "2026-12-25T23:50:39.989Z"
+}
