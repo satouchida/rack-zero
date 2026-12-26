@@ -106,7 +106,7 @@
     <h2 id="guide-title">Rack Zero Quick Guide</h2>
     <ol class="guide-steps">
       <li><strong>Probe OS (0 ticks):</strong> Type <code>cat /etc/os-release</code> or click the active blade to reveal its Linux distro and fault.</li>
-      <li><strong>Diagnose (0 ticks):</strong> Run read-only tools like <code>ps aux</code>, <code>df -i</code>, <code>lsof +L1</code>, <code>ip route</code>, or <code>ss -tulnp</code>.</li>
+      <li><strong>Diagnose (0 ticks):</strong> Run read-only tools like <code>ps aux</code>, <code>df -h</code>, <code>lsof +L1</code>, <code>ip route</code>, or <code>timedatectl</code>.</li>
       <li><strong>Apply Distro Fix (1 tick):</strong> Type the LPIC-1 fix or click the matching card. Unsafe shortcuts drain SLA and Security.</li>
       <li><strong>Switch Blades:</strong> Type <code>ssh app-02</code> or click another blade. Reach Tick 6/6 with SLA and Security above 0%.</li>
     </ol>
@@ -147,7 +147,7 @@
         </tbody>
       </table>
     </div>
-    <p class="guide-note">Tracks: Stage 1 covers 101-500 (K1–K4). Stage 2 covers 102-500 (K5–K8). Terminal tips: Tab completes, Up/Down recalls history, <code>tutorial</code> runs the walkthrough, and <code>learn</code> toggles Learning Mode.</p>
+    <p class="guide-note">Tracks: Stage 1 covers 101-500 (K1–K4). Stage 2 covers 102-500 (K5–K8). Debian 12 has no <code>auth.log</code> by default, so use <code>journalctl</code> there. Terminal tips: Tab completes, Up/Down recalls history, <code>tutorial</code> runs the walkthrough, and <code>learn</code> toggles Learning Mode.</p>
     <form method="dialog" class="menu-actions">
       <button id="tut-guide-close" value="close" autofocus>Back to Shift</button>
     </form>
@@ -174,7 +174,7 @@
     <div id="quick-tokens" aria-label="Quick terminal commands">
       <button type="button" class="tok-btn" data-cmd="cat /etc/os-release">os-release</button>
       <button type="button" class="tok-btn" data-cmd="ps aux">ps aux</button>
-      <button type="button" class="tok-btn" data-cmd="df -i">df -i</button>
+      <button type="button" class="tok-btn" data-cmd="df -h">df -h</button>
       <button type="button" class="tok-btn" data-cmd="ip route">ip route</button>
     </div>
   </section>

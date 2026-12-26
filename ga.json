@@ -171,9 +171,8 @@
       "act-k6-wronglog-notls": {},
       "act-k7-cidr-nss": {},
       "act-k7-outofsubnet": {},
-      "act-k8-harden-deb": {},
-      "act-k8-harden-rpm": {},
-      "act-k8-disable-fw": {},
+      "act-k8-strip-suid": {},
+      "act-k8-strip-all": {},
       "wait": {}
     },
     "tasks": {

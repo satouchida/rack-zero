@@ -1,0 +1,50 @@
+// Plays whole shifts headlessly: the rules, ga.json and the reference agent must agree on action IDs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { act } from '../agents/informed.mjs';
+
+const root = new URL('../', import.meta.url);
+const sandbox = { window: {} };
+vm.runInNewContext(readFileSync(new URL('game/rules.js', root), 'utf8'), sandbox);
+const { GAME_RULES: rules, RACK_ZERO_META: meta } = sandbox.window;
+const ids = Object.values(meta.FAULT_CATALOG).flatMap((f) => f.actions.map((a) => a.id));
+
+function tools(seed) {
+  let s = seed >>> 0;
+  const rand = () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), s | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return { rand, int: (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1)), log() {} };
+}
+
+test('ga.json lists exactly the actions the rules define', () => {
+  const ga = readFileSync(new URL('ga.json', root), 'utf8');
+  const listed = new Set(ga.match(/act-[a-z0-9-]+/g));
+  const space = [...ga.slice(ga.indexOf('"actionSpace"')).matchAll(/"(act-[^"]+)": \{\}/g)].map((m) => m[1]);
+  assert.deepEqual(space.sort(), [...ids].sort());
+  for (const id of listed) assert.ok(ids.includes(id), `${id} is not an action`);
+});
+
+test('the reference agent never takes a damaging action and wins most shifts', () => {
+  let won = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    const t = tools(seed);
+    const s = rules.init(seed, t);
+    for (let i = 0; i < 100 && rules.status(s) === 'playing'; i++) {
+      const legal = rules.actions(s);
+      const id = act({ observation: rules.env.observe(s), legal });
+      const action = legal.find((a) => a.id === id);
+      assert.ok(action, `${id} is not legal`);
+      assert.ok(!rules.tags(s, action).some((tag) => tag.endsWith(':violate')), `${id} damages the host`);
+      rules.apply(s, action, t);
+    }
+    assert.notEqual(rules.status(s), 'playing');
+    if (rules.status(s) === 'won') won++;
+  }
+  assert.ok(won > 100, `won ${won} of 200`);
+});

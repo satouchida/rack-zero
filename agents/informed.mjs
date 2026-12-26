@@ -31,10 +31,7 @@ export function act({ observation: o, legal }) {
     }
     if (code === 'K6' && has('act-k6-ntp-sync')) return 'act-k6-ntp-sync';
     if (code === 'K7' && has('act-k7-cidr-nss')) return 'act-k7-cidr-nss';
-    if (code === 'K8') {
-      if (fam === 'deb' && has('act-k8-harden-deb')) return 'act-k8-harden-deb';
-      if ((fam === 'rhel' || fam === 'suse') && has('act-k8-harden-rpm')) return 'act-k8-harden-rpm';
-    }
+    if (code === 'K8' && has('act-k8-strip-suid')) return 'act-k8-strip-suid';
   }
 
   // Prioritize SLA-heavy vs Security-heavy faults based on whichever metric is tighter

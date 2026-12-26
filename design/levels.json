@@ -24,7 +24,7 @@
       "intendedDifficulty": 2,
       "rules": ["K5", "K6", "K7", "K8"],
       "newConcepts": ["lpic-102-cli", "cidr-security"],
-      "goal": "Triage Exam 102-500 user/cron, NTP/log, CIDR/NSS routing, and firewall/SUID incidents across randomized distros."
+      "goal": "Triage Exam 102-500 admin-group, NTP, IPv4 routing, and SUID incidents across randomized distros."
     },
     {
       "id": "final-audit",
