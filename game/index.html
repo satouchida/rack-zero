@@ -107,7 +107,7 @@
     <ol class="guide-steps">
       <li><strong>Probe OS (0 ticks):</strong> Type <code>cat /etc/os-release</code> or click the active blade to reveal its Linux distro and fault.</li>
       <li><strong>Diagnose (0 ticks):</strong> Run read-only tools like <code>ps aux</code>, <code>df -h</code>, <code>lsof +L1</code>, <code>ip route</code>, or <code>timedatectl</code>.</li>
-      <li><strong>Apply Distro Fix (1 tick):</strong> Type the LPIC-1 fix or click the matching card. Unsafe shortcuts drain SLA and Security.</li>
+      <li><strong>Apply Distro Fix (1 tick):</strong> Type the LPIC-1 fix. Level 1 also shows it as a button. Unsafe shortcuts drain SLA and Security.</li>
       <li><strong>Switch Blades:</strong> Type <code>ssh app-02</code> or click another blade. Reach Tick 6/6 with SLA and Security above 0%.</li>
     </ol>
     <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="guide-table-caption">
@@ -189,6 +189,12 @@
       <button type="button" data-stage-mode="full" aria-pressed="true">Full Shift</button>
       <button type="button" data-new-seed="1">New Random Distros</button>
     </div>
+    <div class="toggles" role="group" aria-label="Difficulty level" aria-describedby="level-note">
+      <button type="button" data-level="1" aria-pressed="true">Level 1</button>
+      <button type="button" data-level="2" aria-pressed="false">Level 2</button>
+      <button type="button" data-level="3" aria-pressed="false">Level 3</button>
+    </div>
+    <p id="level-note">Level 1 shows fix buttons beside the shortcuts to avoid.</p>
     <p id="session-seed-note">Each shift assigns random LPIC-1 distros across the four blades.</p>
     <div class="ready-actions">
       <button type="button" data-ga-ui="start">Start Shift</button>

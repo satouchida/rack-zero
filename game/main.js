@@ -16,6 +16,7 @@
   }
 
   let selectedStage = queryExam === '101' ? 'exam-101' : queryExam === '102' ? 'exam-102' : 'full';
+  let selectedLevel = [1, 2, 3].includes(Number(params.get('level'))) ? Number(params.get('level')) : 1;
   let currentSeed = pinnedSeed ?? rollRandomSeed();
   let hintsHidden = false;
   let occurrenceSeq = 0;
@@ -25,9 +26,13 @@
   const SHELL = window.RackShell;
   const AUDIO = window.RackAudio;
 
+  // From Level 2 up, the player has to work out and type the fix: no fix buttons, no fix commands.
+  const suggestsFixes = () => (K.S.difficulty || 1) === 1;
+
   function applySessionReset(seedToUse, stageToUse) {
-    if (stageToUse && stageToUse !== 'full') {
-      K.api.reset({ seed: seedToUse, split: 'showcase', difficulty: 1, scenario: stageToUse });
+    // A pinned Full Shift at Level 1 keeps the plain reset, so existing ?seed= links replay the same shift.
+    if (stageToUse !== 'full' || selectedLevel > 1 || !pinnedSeed) {
+      K.api.reset({ seed: seedToUse, split: 'showcase', difficulty: selectedLevel, scenario: stageToUse });
     } else {
       K.api.reset(seedToUse);
     }
@@ -60,6 +65,7 @@
   const terminalPrompt = document.getElementById('terminal-prompt');
   const terminalInput = document.getElementById('terminal-input');
   const tabBtn = document.getElementById('btn-tab');
+  const levelNote = document.getElementById('level-note');
   const toggleHintsBtn = document.getElementById('toggle-hints');
   const hudEl = document.getElementById('hud');
   const dockEl = document.getElementById('terminal-dock');
@@ -531,7 +537,7 @@
     }
 
     // 2) Active-blade remediation & probe/wait hardware module strip
-    const moduleActions = legal.filter((x) => !x.id.startsWith('ssh-'));
+    const moduleActions = legal.filter((x) => !x.id.startsWith('ssh-') && (suggestsFixes() || !x.id.startsWith('act-')));
     const cols = phone ? 2 : Math.min(moduleActions.length, 4);
     const btnGap = phone ? 8 : 12;
     const availW = box.W - (phone ? 16 : 48);
@@ -582,7 +588,7 @@
     const st = K.api.status();
     const bladeSig = S.blades.map((b) => `${b.fault || '-'}:${b.osProbed ? 1 : 0}:${b.diagProbed ? 1 : 0}`).join('|');
     const gaState = document.documentElement.dataset.gaState || '';
-    const syncKey = `${S.seed}:${S.turn}:${S.tick}:${S.selectedBlade}:${S.freeOpsLeft}:${st}:${gaState}:${tutActive ? 1 : 0}:${tutStep}:${learnMode ? 1 : 0}:${learnCollapsed ? 1 : 0}:${learnShieldOn ? 1 : 0}:${learnExplainMsg}:${probeConfirmed}:${selectedStage}:${bladeSig}:${terminalStatus.textContent}`;
+    const syncKey = `${S.seed}:${S.turn}:${S.tick}:${S.selectedBlade}:${S.freeOpsLeft}:${st}:${gaState}:${tutActive ? 1 : 0}:${tutStep}:${learnMode ? 1 : 0}:${learnCollapsed ? 1 : 0}:${learnShieldOn ? 1 : 0}:${learnExplainMsg}:${probeConfirmed}:${selectedStage}:${selectedLevel}:${bladeSig}:${terminalStatus.textContent}`;
     if (syncKey === lastSyncKey && lastActionKey !== '') {
       drawWorld(lastFrameNow);
       return;
@@ -590,11 +596,12 @@
     lastSyncKey = syncKey;
     const active = S.blades[S.selectedBlade];
 
-    stageBadge.textContent = S.examMode === 'exam-101'
+    toggleHintsBtn.hidden = !suggestsFixes();
+    stageBadge.textContent = `L${S.difficulty || 1} · ${S.examMode === 'exam-101'
       ? '101-500'
       : S.examMode === 'exam-102'
         ? '102-500'
-        : 'Full Shift';
+        : 'Full Shift'}`;
     clockBadge.textContent = `Tick ${Math.min(S.tick, S.maxTicks)}/${S.maxTicks}`;
     slaBadge.textContent = `SLA ${S.sla}%`;
     secBadge.textContent = `SEC ${S.security}%`;
@@ -625,6 +632,13 @@
     for (const btn of document.querySelectorAll('[data-stage-mode]')) {
       btn.setAttribute('aria-pressed', btn.dataset.stageMode === selectedStage ? 'true' : 'false');
     }
+
+    for (const btn of document.querySelectorAll('[data-level]')) {
+      btn.setAttribute('aria-pressed', String(Number(btn.dataset.level) === selectedLevel));
+    }
+    levelNote.textContent = selectedLevel === 1
+      ? 'Level 1 shows fix buttons beside the shortcuts to avoid.'
+      : `Level ${selectedLevel} has no fix buttons: type the repair yourself. ${selectedLevel === 3 ? 'One wrong command can end the shift.' : 'Mistakes cost more.'}`;
 
     if (st === 'playing') {
       resultBanner.hidden = true;
@@ -693,7 +707,7 @@
   }
 
   function safeFixCmdFor(blade) {
-    if (!blade || !blade.fault) return null;
+    if (!blade || !blade.fault || !suggestsFixes()) return null;
     const f = META.FAULT_CATALOG[blade.fault];
     if (!f) return null;
     const match = f.actions.find((a) => {
@@ -964,6 +978,9 @@
         tutSuggestedCmd = fix.cmd;
         tutTryBtn.textContent = `Try: ${tutSuggestedCmd}`;
         tutTryBtn.hidden = false;
+      } else if (active.fault) {
+        tutBodyEl.textContent = `Type the command that fixes ${active.fault} on ${active.id}. man <command> explains the tools.`;
+        tutTryBtn.hidden = true;
       } else {
         const target = pickOtherBlade(S);
         tutBodyEl.textContent = `${active.id} is healthy. Switch to ${target.id} to practice a fix.`;
@@ -1080,7 +1097,7 @@
       }
       if (learnMode) {
         learnExplainMsg = f
-          ? `Found ${active.distroShort} with ${f.ruleId}. Read the tip above and run Inspect or Fix.`
+          ? `Found ${active.distroShort} with ${f.ruleId}. Read the tip above and inspect it before you fix it.`
           : `Found ${active.distroShort}. This blade is healthy — switch to an alerting blade.`;
         learnExplainWarn = false;
       }
@@ -1130,7 +1147,7 @@
         const active = S.blades[S.selectedBlade];
         learnExplainMsg = typedReason || guide
           ? `Penalty applied: ${typedReason || guide.violateExplain(active, actionId)}`
-          : 'Shortcut failed and drained SLA/Security. Try the safe Fix command above.';
+          : 'Shortcut failed and drained SLA/Security. Try a safer fix.';
         learnExplainWarn = true;
       }
     } else if (ev?.kind === 'wait') {
@@ -1220,10 +1237,10 @@
           learnExplainMsg = `Command did not run on ${active.distroShort}. Check the Distro Chart or use Inspect above.`;
           learnExplainWarn = true;
         } else if (probedNow) {
-          learnExplainMsg = `Detected ${active.distroShort}! Now read the concept and try the Inspect or Fix command.`;
+          learnExplainMsg = `Detected ${active.distroShort}! Now read the concept, inspect the fault and fix it.`;
           learnExplainWarn = false;
         } else {
-          learnExplainMsg = 'Read-only check cost 0 ticks. Review the output, then run the Fix command.';
+          learnExplainMsg = 'Read-only check cost 0 ticks. Review the output, then fix the fault.';
           learnExplainWarn = false;
         }
       }
@@ -1267,7 +1284,7 @@
     }
     appendLine(parsed.out, parsed.exitCode === 0 ? 'is-ok' : 'is-err');
     if (learnMode) {
-      learnExplainMsg = `${parsed.out.split('\n')[0]} Click Inspect or Fix above to autofill a valid command.`;
+      learnExplainMsg = `${parsed.out.split('\n')[0]} Try man <command> for help.`;
       learnExplainWarn = true;
       syncUI();
     }
@@ -1366,6 +1383,16 @@
     btn.addEventListener('click', () => {
       selectedStage = btn.dataset.stageMode;
       if (!pinnedSeed) currentSeed = rollRandomSeed();
+      probeConfirmed = false;
+      delete terminalStatus.dataset.gaConfirmed;
+      applySessionReset(currentSeed, selectedStage);
+      syncUI();
+    });
+  }
+
+  for (const btn of document.querySelectorAll('[data-level]')) {
+    btn.addEventListener('click', () => {
+      selectedLevel = Number(btn.dataset.level);
       probeConfirmed = false;
       delete terminalStatus.dataset.gaConfirmed;
       applySessionReset(currentSeed, selectedStage);
