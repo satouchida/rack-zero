@@ -22,7 +22,7 @@
     "dimension": "2d",
     "style": "crt-vector",
     "stylisation": "High-contrast vector datacenter rack telemetry with crisp LED status bars, spinning cooling rotors, live IO waveforms, and phosphor SSH terminal framing.",
-    "palette": ["#070d18", "#0f172a", "#38bdf8", "#4ade80", "#f59e0b", "#ef4444"],
+    "palette": ["#000000", "#0a1222", "#33c9ff", "#2eff8b", "#ffa81a", "#ff5252"],
     "camera": "Fixed front-elevation server rack bay above an interactive SSH console dock.",
     "conceit": "Each server blade is a live hardware unit whose OS identity, cooling fans, fiber links, and fault alarms respond directly to typed Linux CLI commands."
   },
