@@ -132,10 +132,19 @@
       "check": {
         "kind": "play"
       }
+    },
+    {
+      "id": "R16",
+      "text": "Update the user experience by following modern web guidance.",
+      "source": "user",
+      "quote": "Update the user experience by following modern web guidance.",
+      "check": {
+        "kind": "play"
+      }
     }
   ],
   "frozen": true,
-  "userWords": "Create the game to learn LPIC-1 knowledge using Game-Anything in Native mode. Learn important linux commands covered in LPIC-1 through typing in to actual terminal. Let virtual linux shell be from different distro covered in LPIC-1, split the game stage based on 101-500 and 102-500, and let linux distro randomly assigned to each session when the game session is started.\n\n[polish round 2]\nAdd tutorial for this game\n\n[polish round 3]\nAdd the learning mode to the game, so that users with limited knowledge and experience on Linux can learn through the game.",
+  "userWords": "Create the game to learn LPIC-1 knowledge using Game-Anything in Native mode. Learn important linux commands covered in LPIC-1 through typing in to actual terminal. Let virtual linux shell be from different distro covered in LPIC-1, split the game stage based on 101-500 and 102-500, and let linux distro randomly assigned to each session when the game session is started.\n\n[polish round 2]\nAdd tutorial for this game\n\n[polish round 3]\nAdd the learning mode to the game, so that users with limited knowledge and experience on Linux can learn through the game.\n\n[polish round 4]\nUpdate the user experience by following modern web guidance.",
   "ruleSources": [
     {
       "id": "lpic1-v5-objectives",

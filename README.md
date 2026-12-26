@@ -21,7 +21,7 @@ Manage four live server blades (`gw-01`, `app-02`, `db-03`, `vault-04`) through 
   - **1-Click `Inspect:` and `Fix:` Command Chips:** Prefill the terminal input with the safe 0-tick diagnostic or 1-tick distro-matching fix (or `ssh <host>` when switching blades) so beginners build typing muscle memory.
   - **Practice Safety Net:** Intercepts a first misconception shortcut or wrong-distro command with **0 SLA/SEC loss**, explains why it fails on that distro, and allows repeating the command if you want to test the real exam penalty.
   - **End-of-Shift Study Debrief:** Lists per-rule LPIC-1 takeaways and canonical commands for every incident encountered during the shift.
-- **Interactive 4-Step Guided Tutorial & Quick Guide:** Launch from the Ready screen (**Tutorial**), the top HUD (**Tutorial**), or by typing `tutorial` in the shell. Features live auto-advancing steps, clickable `Try: <cmd>` command chips, misconception coaching, and an LPIC-1 multi-distro Quick Guide reference modal.
+- **Interactive 4-Step Guided Tutorial & Quick Guide:** Launch from the Ready screen (**Tutorial**), the top HUD (**Tutorial**), or by typing `tutorial` in the shell. Features live auto-advancing steps, clickable `Try: <cmd>` command chips, misconception coaching, and a native modal Quick Guide & Distro Chart (dismissible with `Esc` or backdrop click, with a responsive stacked distro table on small screens). Press `/` anytime while playing to focus the SSH terminal.
 
 ## Run Locally
 
@@ -45,5 +45,5 @@ npx ga serve .
 - `agents/informed.mjs` — Deterministic reference agent policy for RL & verification suites
 - `design/` — Domain knowledge map (`knowledge.json`), progression beats (`levels.json`), and public LPIC-1 / Linux man-page source excerpts (`sources/`)
 - `docs/lpic1-game-design-plan.md` — Approved game design plan
-- `ga.json`, `requirements.json`, `env-card.md` — Game-Anything manifest, frozen requirements (`R1`–`R15`), and RL environment card
+- `ga.json`, `requirements.json`, `env-card.md` — Game-Anything manifest, frozen requirements (`R1`–`R16`), and RL environment card
 - `qa/` — Verification report (`verification.json`), independent requirements review (`review.json`), blind playtest (`playtest-v2.json`), rule-source review (`source-review.json`), and delivery receipts (`sessions/flow-delivery-*.json`)

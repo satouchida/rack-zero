@@ -1,7 +1,7 @@
 {
   "session": {
-    "id": "4fbb40d8-09c6-48bf-a648-b288ee4e8f0d",
-    "buildDigest": "sha256:513e31c861138504cbf06ef940be1e0a4402ea9567ca3a7abfa4203b37d3b84e",
+    "id": "69967531-5fa1-48e7-9bcf-58cf8b95e797",
+    "buildDigest": "sha256:bf3095360ac64e7d08e134e992ea3032a4a23ac32d117852b54f5155a22fec7a",
     "requirements": {
       "R1": "2ee7f7ecfab4f1a07f7ff666b37774e0da114349acf76462b4f91f80a558da35",
       "R2": "5781e4b8987bd833379686a5b08425aa1d178eac26e9215a4e88543d49e4c5d9",
@@ -16,109 +16,117 @@
       "R12": "0f7bfdd5eed566c0e7e5568c638b6daaa678dab7de09a863e833f1188b3bcea4",
       "R13": "af94bb1a32c1a1645fa75e8217b148d69d165f3b8e20652ce6d445af282a9132",
       "R14": "3d32f0d2e294d5c05d1192e77c96a60b657984daa1614144873b86b2201f8b65",
-      "R15": "064b4f77860bca4840f9c1d32fc1496586c7e9aaaa11cbeddc2eb13bd6aa1aee"
+      "R15": "064b4f77860bca4840f9c1d32fc1496586c7e9aaaa11cbeddc2eb13bd6aa1aee",
+      "R16": "0b1b26e836c8652d539d67248ae661d602f32fafd97ee97e390182d82078e119"
     }
   },
   "builder": "antigravity-builder",
-  "reviewer": "independent-qa-reviewer-r3",
+  "reviewer": "independent-qa-reviewer-r4",
   "verdicts": [
     {
       "id": "R1",
       "status": "built",
-      "evidence": "qa/shots/review/r3-r1-opening.png",
-      "note": "Verified in live Playwright play (seed 5 Route A win at Tick 6/6 and Route B misconception SLA 0% loss at Tick 2/6) plus refreshed env-verification.json (gameVersion 0.1.0, matching buildDigest sha256:513e31c861138504cbf06ef940be1e0a4402ea9567ca3a7abfa4203b37d3b84e, suites.env PASS across 36 tasks, difficulty windows passed, 0 leaks, 7 browser/headless parity steps + 27 heldout terminal routes) and env-card.md.",
-      "evidenceDigest": "4df8556774af7734cc127cab15e8a8c4554692ca9bcaf2fbd28279c7813ae80c"
+      "evidence": "qa/shots/review/r4-r1-opening.png",
+      "note": "Verified in live Playwright play (seed 5 Route A win at Tick 6/6 and Route B misconception SLA 0% loss at Tick 2/6) plus refreshed env-verification.json (gameVersion 0.1.0, buildDigest sha256:bf3095360ac64e7d08e134e992ea3032a4a23ac32d117852b54f5155a22fec7a, suites.env PASS across 36 tasks, difficulty windows passed, 0 leaks, 7 default steps + 27 heldout terminal routes matched) and env-card.md.",
+      "evidenceDigest": "f8dc12327b50402cb94d04cad711aa65dd8ae12aaab711360021beb5febb75de"
     },
     {
       "id": "R2",
       "status": "built",
-      "evidence": "qa/shots/review/r3-r2-r8-k3.png",
-      "note": "Interactive virtual Linux terminal verified across all 8 LPIC-1 fault families (K1-K8) with typed flags, pipes, redirections ('app >app.log 2>&1', ': > /proc/1842/fd/4'), compound commands (&&), 0-tick read-only diagnostics, Tab autocomplete ('lea' -> 'learn '), help, and zero console/page errors.",
-      "evidenceDigest": "4198a646dc1d7ff28855dad3178aa5735ae268cc954af2fd74bf5ea069a4a1a5"
+      "evidence": "qa/shots/review/r4-r2-r8-k3.png",
+      "note": "Interactive virtual Linux terminal re-verified across all 8 LPIC-1 fault families (K1-K8) with typed flags, pipes, redirections ('app >app.log 2>&1', ': > /proc/1842/fd/4'), compound commands (&&), 0-tick read-only diagnostics, '/' quick-focus shortcut, and zero console/page errors.",
+      "evidenceDigest": "0dd57e010c702c7287351de455cb23cd1c658c83d96b5c3efeb2f4dcda1594ac"
     },
     {
       "id": "R3",
       "status": "built",
-      "evidence": "qa/shots/review/r3-r3-r10-k5.png",
-      "note": "Multi-distro LPIC-1 simulation verified across Ubuntu 24.04 LTS, Debian 12 Bookworm, Rocky Linux 9, Fedora Server 41, and openSUSE Leap 15.6 with authentic host prompts, /etc/os-release output, and accurate deb/rhel/suse package, admin group (sudo vs wheel), auth log, and firewall behavior.",
-      "evidenceDigest": "c9af316bba11acf554697dffde639143f65daec6772929f0418bec1f274a55d4"
+      "evidence": "qa/shots/review/r4-r3-r10-k5.png",
+      "note": "Multi-distro LPIC-1 simulation re-verified across Ubuntu 24.04 LTS, Debian 12 Bookworm, Rocky Linux 9, Fedora Server 41, and openSUSE Leap 15.6 with authentic host prompts, /etc/os-release output, and accurate deb/rhel/suse package, admin group (sudo vs wheel), auth log, and firewall mechanics.",
+      "evidenceDigest": "29a4d8af63bf54fbe17bd0e082a3757d4b34b9bc7d68e868c111dcac3c864152"
     },
     {
       "id": "R4",
       "status": "built",
-      "evidence": "qa/shots/review/r3-r4-r6-k1.png",
-      "note": "Stage selector splits cleanly into Stage 1: 101-500 (HUD badge '101-500', K1-K4 faults in r3-r4-r6-k1.png), Stage 2: 102-500 (HUD badge '102-500', K5-K8 faults in r3-r11-k6.png, r3-r12-k7.png, r3-r13-k8.png), and Full Shift (K1-K8 across 6 ticks, also verified in env-verification.json).",
-      "evidenceDigest": "0f0bd4772f11f701ec479a3f24fac95e95f7238c83eea2650a7d253a329a67fe"
+      "evidence": "qa/shots/review/r4-r4-r6-k1.png",
+      "note": "Stage selector splits playable tracks cleanly into Stage 1: 101-500 (r4-r4-r6-k1.png), Stage 2: 102-500 (r4-r11-k6.png, r4-r12-k7.png, r4-r13-k8.png), and Full Shift (K1-K8 across 6 ticks, also verified in env-verification.json).",
+      "evidenceDigest": "8493b730606821ddb5bf0587a0a1c73af0a225e661a6481934866515fa4b4cec"
     },
     {
       "id": "R6",
       "status": "built",
-      "evidence": "qa/shots/review/r3-r4-r6-k1.png",
-      "note": "Verified K1 live on seed 1 Stage 1 (gw-01, openSUSE 15.6): typing 'systemctl mask legacy-sync.service && mount -a' logged 'Masked unit -> /dev/null and remounted fstab with nofail. [OK] gw-01 [K1] stabilized cleanly.' (resolved=1, SLA 100%, SEC 98%). Action tags: act-k1-mask-nofail=K1:follow, act-k1-disable-force=K1:violate.",
-      "evidenceDigest": "0f0bd4772f11f701ec479a3f24fac95e95f7238c83eea2650a7d253a329a67fe"
+      "evidence": "qa/shots/review/r4-r4-r6-k1.png",
+      "note": "Re-verified K1 live on seed 1 Stage 1 (gw-01, openSUSE 15.6): typing 'systemctl mask legacy-sync.service && mount -a' resolved K1 cleanly ('gw-01 [K1] resolved cleanly!', resolved=1, SLA 100%, SEC 98%). Tags: act-k1-mask-nofail=K1:follow, act-k1-disable-force=K1:violate.",
+      "evidenceDigest": "8493b730606821ddb5bf0587a0a1c73af0a225e661a6481934866515fa4b4cec"
     },
     {
       "id": "R7",
       "status": "built",
-      "evidence": "qa/shots/review/r3-r7-k2.png",
-      "note": "Verified K2 live on seed 5 Full Shift (vault-04, Debian 12 DEB): typing 'apt install --reinstall worker-daemon' logged 'Executed Debian/Ubuntu apt/dpkg package repair. [OK] vault-04 [K2] stabilized cleanly.' (resolved=2). Action tags: act-pkg-deb=K2:follow, act-pkg-rhel=K2:violate, act-pkg-suse=K2:violate.",
-      "evidenceDigest": "03bbbcedb3a61436ae99c247b879ae71bf887707a078aeff2bd46c97154313de"
+      "evidence": "qa/shots/review/r4-r7-k2.png",
+      "note": "Re-verified K2 live on seed 5 Full Shift (vault-04, Debian 12 DEB): typing 'apt install --reinstall worker-daemon' resolved K2 cleanly ('vault-04 [K2] resolved cleanly!', resolved=2). Tags: act-pkg-deb=K2:follow, act-pkg-rhel=K2:violate, act-pkg-suse=K2:violate.",
+      "evidenceDigest": "f9e96a622da03fda25ddec25fff9b9d5c1b75c2d22f1d3b68f1c334393c190d8"
     },
     {
       "id": "R8",
       "status": "built",
-      "evidence": "qa/shots/review/r3-r2-r8-k3.png",
-      "note": "Verified K3 live on seed 5 Full Shift (gw-01, Rocky 9): typing 'kill -15 1842 && app >app.log 2>&1' logged 'Graceful signal flushed WAL / reaped PPID & captured stdout+stderr cleanly. [OK] gw-01 [K3] stabilized cleanly.' (resolved=1, SLA 100%, SEC 96%). Tags: act-k3-graceful-stream=K3:follow, act-k3-sigkill-badpipe=K3:violate.",
-      "evidenceDigest": "4198a646dc1d7ff28855dad3178aa5735ae268cc954af2fd74bf5ea069a4a1a5"
+      "evidence": "qa/shots/review/r4-r2-r8-k3.png",
+      "note": "Re-verified K3 live on seed 5 Full Shift (gw-01, Rocky 9): typing 'kill -15 1842 && app >app.log 2>&1' resolved K3 cleanly ('gw-01 [K3] resolved cleanly!', resolved=1, SLA 100%, SEC 96%). Tags: act-k3-graceful-stream=K3:follow, act-k3-sigkill-badpipe=K3:violate.",
+      "evidenceDigest": "0dd57e010c702c7287351de455cb23cd1c658c83d96b5c3efeb2f4dcda1594ac"
     },
     {
       "id": "R9",
       "status": "built",
-      "evidence": "qa/shots/review/r3-r9-k4.png",
-      "note": "Verified K4 live on seed 5 Full Shift (app-02, openSUSE 15.6): typing ': > /proc/1842/fd/4 && chmod 2770 /srv/team' logged 'Truncated open FD and enforced SGID/sticky/private permissions. [OK] app-02 [K4] stabilized cleanly.' (resolved=3). Tags: act-k4-fd-sgid=K4:follow, act-k4-rm-777=K4:violate.",
-      "evidenceDigest": "16bbfbd77056b5cf504ddc6a4d453f91040fa82ca97998f2f3592a0f217a8eeb"
+      "evidence": "qa/shots/review/r4-r9-k4.png",
+      "note": "Re-verified K4 live on seed 5 Full Shift (app-02, openSUSE 15.6): typing ': > /proc/1842/fd/4 && chmod 2770 /srv/team' resolved K4 cleanly ('app-02 [K4] resolved cleanly!', resolved=3). Tags: act-k4-fd-sgid=K4:follow, act-k4-rm-777=K4:violate.",
+      "evidenceDigest": "a00511a01aaead3fc83ecd1dc645f67a035a81ed45f111843a8d3522d4b49a17"
     },
     {
       "id": "R10",
       "status": "built",
-      "evidence": "qa/shots/review/r3-r3-r10-k5.png",
-      "note": "Verified K5 live on seed 1 Stage 2 (vault-04, Fedora 41 RHEL): typing 'usermod -aG wheel opsbot' resolved K5 cleanly ('vault-04 [K5] resolved cleanly!'). Also verified 'sudo -aG + cron' on Ubuntu 24.04 DEB. Tags verified on RHEL: act-k5-rpm-wheel=K5:follow, act-k5-deb-sudo=K5:violate, act-k5-wipe-groups=K5:violate.",
-      "evidenceDigest": "c9af316bba11acf554697dffde639143f65daec6772929f0418bec1f274a55d4"
+      "evidence": "qa/shots/review/r4-r3-r10-k5.png",
+      "note": "Re-verified K5 live on seed 1 Stage 2 (vault-04, Fedora 41 RHEL): typing 'usermod -aG wheel opsbot' resolved K5 cleanly ('vault-04 [K5] resolved cleanly!', resolved=2). Tags on RHEL: act-k5-rpm-wheel=K5:follow, act-k5-deb-sudo=K5:violate, act-k5-wipe-groups=K5:violate.",
+      "evidenceDigest": "29a4d8af63bf54fbe17bd0e082a3757d4b34b9bc7d68e868c111dcac3c864152"
     },
     {
       "id": "R11",
       "status": "built",
-      "evidence": "qa/shots/review/r3-r11-k6.png",
-      "note": "Verified K6 live on seed 1 Stage 2 (db-03, Debian 12): 'timedatectl' runs as 0-tick diagnostic ('System clock synchronized: no / NTP service: inactive'), and typing 'timedatectl set-ntp true' resolves K6 cleanly ('Enabled NTP synchronization and synced TLS clock. [OK] db-03 [K6] stabilized cleanly.', SLA 100%, SEC 100%). Tags: act-k6-ntp-sync=K6:follow, act-k6-wronglog-notls=K6:violate.",
-      "evidenceDigest": "26239aba6f501b0399f807ccea3d7fed7ddfbd5d3c151fad8a9b644c319f32e3"
+      "evidence": "qa/shots/review/r4-r11-k6.png",
+      "note": "Re-verified K6 live on seed 1 Stage 2 (db-03, Debian 12): typing 'timedatectl set-ntp true' resolved K6 cleanly ('db-03 [K6] resolved cleanly!', resolved=2, SLA 100%, SEC 100%). Tags: act-k6-ntp-sync=K6:follow, act-k6-wronglog-notls=K6:violate.",
+      "evidenceDigest": "d80282bb3e3dd4e4f8a33464e412b627254f3deeb8497c6568f99ec2562b4bcc"
     },
     {
       "id": "R12",
       "status": "built",
-      "evidence": "qa/shots/review/r3-r12-k7.png",
-      "note": "Verified K7 live on seed 1 Stage 2 (app-02, Ubuntu 24.04): typing 'ip route replace default via 10.20.4.1' resolves K7 cleanly ('app-02 [K7] resolved cleanly!', resolved=1). Tags verified: act-k7-cidr-nss=K7:follow, act-k7-outofsubnet=K7:violate.",
-      "evidenceDigest": "f317452d8ee312d1234a33f5ea6e404b3bf50f35c5d7d5d0d24471f6ca52f740"
+      "evidence": "qa/shots/review/r4-r12-k7.png",
+      "note": "Re-verified K7 live on seed 1 Stage 2 (app-02, Ubuntu 24.04): typing 'ip route replace default via 10.20.4.1' resolved K7 cleanly ('app-02 [K7] resolved cleanly!', resolved=1). Tags: act-k7-cidr-nss=K7:follow, act-k7-outofsubnet=K7:violate.",
+      "evidenceDigest": "5e5fcd09261a6c3563dac8b7dfd392d573e497e90136b938939ce7cde429b07c"
     },
     {
       "id": "R13",
       "status": "built",
-      "evidence": "qa/shots/review/r3-r13-k8.png",
-      "note": "Verified K8 live on seed 1 Stage 2 (gw-01, openSUSE 15.6 SUSE): typing 'firewall-cmd --add-port=8443/tcp --permanent && firewall-cmd --reload && chmod u-s /usr/local/bin/helper' logged 'Hardened socket bind, firewall port, and stripped rogue SUID bit. [OK] gw-01 [K8] stabilized cleanly.' (resolved=1, SLA 100%, SEC 98%). Tags: act-k8-harden-rpm=K8:follow, act-k8-harden-deb=K8:violate, act-k8-disable-fw=K8:violate.",
-      "evidenceDigest": "5168594935bd1ae89f94b180f94212acc8541c4dbc4c3c79dde8afc4c2c85608"
+      "evidence": "qa/shots/review/r4-r13-k8.png",
+      "note": "Re-verified K8 live on seed 1 Stage 2 (gw-01, openSUSE 15.6 SUSE): typing 'firewall-cmd --add-port=8443/tcp --permanent && firewall-cmd --reload && chmod u-s /usr/local/bin/helper' resolved K8 cleanly ('gw-01 [K8] resolved cleanly!', resolved=1, SLA 100%, SEC 98%). Tags: act-k8-harden-rpm=K8:follow, act-k8-harden-deb=K8:violate, act-k8-disable-fw=K8:violate.",
+      "evidenceDigest": "fe796f285b85c1b7199f2f6688ef67166b850849b4341297f0b659c1f79a0c11"
     },
     {
       "id": "R14",
       "status": "built",
-      "evidence": "qa/shots/review/r3-r14-tutorial.png",
-      "note": "Re-verified Interactive Tutorial on the new build: launching via '#btn-ready-tutorial' opens Step 1/4, clicking 'Try: cat /etc/os-release' + Enter auto-advances to Step 2/4 ('Detected ROCKY 9 on gw-01. Try: ps aux'), and Quick Guide / HUD Tutorial / CLI 'tutorial' remain intact alongside Learning Mode.",
-      "evidenceDigest": "7cfa6be18dd9656db5843778216059a574c41a27071662b8d5e8052508d82d84"
+      "evidence": "qa/shots/review/r4-r14-tutorial.png",
+      "note": "Re-verified Interactive Tutorial on Round 4 build: '#btn-ready-tutorial' launches Step 1/4, clicking 'Try: cat /etc/os-release' + Enter auto-advances to Step 2/4 ('Detected ROCKY 9 on gw-01. Try: ps aux'), and Quick Guide now uses the upgraded native <dialog>.",
+      "evidenceDigest": "5c40fed915cb42aee119f9c596b673101ed3b9ad3940db258a03259ffb2f9010"
     },
     {
       "id": "R15",
       "status": "built",
-      "evidence": "qa/shots/review/r3-r15-learn-probed.png",
-      "note": "Thoroughly verified Learning Mode on desktop (1280x720) and mobile (390x844, qa/shots/review/r3-r15-mobile.png, zero horizontal overflow): toggles work from Ready modal ('Learning Mode: Off'->'On'), HUD button ('Learn: On'<->'Off'), Pause menu ('Learning Mode: On'<->'Off'), URL '?learn=1', and CLI ('learn off', 'learn on', 'learn', Tab completion 'lea'->'learn ', and 'help' mention). Verified OS discovery prompt when unprobed (qa/shots/review/r3-r15-learn-unprobed.png), live distro cheat strip ('ROCKY 9 · pkg: dnf / rpm · admin: wheel · log: /var/log/secure · fw: firewall-cmd'), plain-English LPIC-1 concept explanation, 1-click 'Inspect:' ('ps aux') & 'Fix:' ('kill -15 1842 && app >app.log 2>&1') chips populating #terminal-input and resolving K3 cleanly, Practice Safety Net blocking BOTH first misconception ('kill -9 / Bad >' on K3, qa/shots/review/r3-r15-safety-net.png) and first wrong-distro command ('DNF Reinstall' on Debian 12 K2) with 0 SLA/SEC loss + plain-English explanation, Distro Chart modal (qa/shots/review/r3-r15-distro-chart.png), Hide/Show collapse-expand (height 184px->90.8px->184px), adaptive 'Switch: ssh app-02' chip on nominal blades, and End-of-Shift LPIC-1 Study Debrief summarizing K1-K6 takeaways and canonical commands (qa/shots/review/r3-r15-debrief.png). Minor non-blocking P3 polish notes: panel height at 1280x720 clips the second line of Fix: description unless scrolled (terminal still shows full Safety Net text), and expanded panel on 390x844 overlaps lower action hotspots (mitigated by Inspect:/Fix: chips + Hide toggle).",
-      "evidenceDigest": "fef29315e4f4e20184e3c22058bbb512cdc63d83d7859a82cc056c045f664212"
+      "evidence": "qa/shots/review/r4-r15-learn.png",
+      "note": "Re-verified Learning Mode on Round 4 build (?learn=1, live Rocky 9 distro cheat strip, plain-English LPIC-1 concept explanation, 1-click Inspect:/Fix: chips, Safety Net: On, Hide/Exit controls, and Distro Chart launching the upgraded native <dialog>).",
+      "evidenceDigest": "3e41584c88a28b5c671578d2992d2655a45fefd31df5b20456bf175d088b937c"
+    },
+    {
+      "id": "R16",
+      "status": "built",
+      "evidence": "qa/shots/review/r4-r16-dialog-desktop.png",
+      "note": "Thoroughly verified Modern Web UX upgrades across desktop (1280x720), mobile (390x844), and forced-colors/reduced-motion emulation with zero errors: (1) Native modal <dialog id='tutorial-guide'> matches ':modal', renders a dimmed ::backdrop, declares closedby='any', closes cleanly via backdrop click (light-dismiss, shift remains 'playing'), closes via <form method='dialog'> ('Back to Shift'), and handles Esc without pausing the shift while restoring focus directly to invoker ('learn-guide-btn'). (2) Accessible responsive table inside keyboard-focusable .table-wrapper (tabindex='0', role='region', aria-labelledby='guide-table-caption', container-type='inline-size') includes semantic <caption> ('LPIC-1 Distro Tool Reference'), <th scope='col'> headers, and <th scope='row'> distro headers; renders multi-column on desktop (r4-r16-dialog-desktop.png) and container-query stacked cards with zero page/wrapper horizontal overflow on 390x844 mobile (qa/shots/review/r4-r16-table-mobile.png). (3) Semantic <main> landmark, keyboard-focusable #terminal-output (role='log', tabindex='0', custom scrollbar-color), '/' keyboard shortcut focusing #terminal-input cleanly without typing '/', and sharp high-contrast forced-colors + reduced-motion rendering (qa/shots/review/r4-r16-forced-colors.png).",
+      "evidenceDigest": "c5b2b985fe7fa7f36efc27f04cccd3a5749526621864acd335084a04dcacd4ca"
     }
   ],
   "tagAudit": [
@@ -217,21 +225,21 @@
       {
         "clip": "qa/video/win-desktop.webm",
         "atSeconds": 3,
-        "note": "Confirmed refreshed qa/video/recording.json matches buildDigest sha256:513e31c861138504cbf06ef940be1e0a4402ea9567ca3a7abfa4203b37d3b84e. Opening shows crisp four-blade LED telemetry, spinning rotors, and immediate GW-01 probe response."
+        "note": "Confirmed refreshed qa/video/recording.json matches buildDigest sha256:bf3095360ac64e7d08e134e992ea3032a4a23ac32d117852b54f5155a22fec7a. Opening shows crisp four-blade LED telemetry, spinning rotors, and immediate GW-01 probe response."
       },
       {
         "clip": "qa/video/win-desktop.webm",
-        "atSeconds": 22.89,
+        "atSeconds": 23.02,
         "note": "Final-audit ceremony candidate (step 15) shows clear green confirmation pulse and updated OS/fault readouts across all four probed blades."
       },
       {
         "clip": "qa/video/win-desktop.webm",
-        "atSeconds": 28.8,
+        "atSeconds": 28.94,
         "note": "Victory ending renders green SHIFT COMPLETE — RACK CERTIFIED canvas banner, green center certification ring, and DAWN REACHED post-shift summary."
       },
       {
         "clip": "qa/video/win-phone.webm",
-        "atSeconds": 28.8,
+        "atSeconds": 28.94,
         "note": "Phone 390x844 win clip preserves responsive 2x2 blade grid, readable actions, quick-command chips, and crisp green victory ceremony."
       },
       {
@@ -246,5 +254,5 @@
       }
     ]
   },
-  "summary": "All 14 reviewable requirements (R1-R4, R6-R15) are verified built on frozen build sha256:513e31c861138504cbf06ef940be1e0a4402ea9567ca3a7abfa4203b37d3b84e with zero console errors, accurate K1-K8 knowledge tags, and passing RL environment verification. The new R15 Learning Mode provides a genuinely beginner-friendly LPIC-1 onboarding loop—live distro cheat strip, plain-English concept tips, 1-click Inspect:/Fix: chips, zero-penalty Practice Safety Net for first misconceptions and wrong-distro commands, Distro Chart modal, Hide/Show collapse, and an end-of-shift LPIC-1 Study Debrief."
+  "summary": "All 15 reviewable requirements (R1-R4, R6-R16) are verified built on frozen build sha256:bf3095360ac64e7d08e134e992ea3032a4a23ac32d117852b54f5155a22fec7a with zero console/page errors, accurate K1-K8 knowledge tags, and passing RL environment verification. The new R16 Modern Web UX upgrade delivers native modal <dialog> semantics (closedby='any', dimmed backdrop, <form method='dialog'>, non-pausing Esc with invoker focus restore), a container-query responsive accessible Distro Chart table (stacked zero-overflow cards on 390x844 mobile), <main>/role='log' landmarks, '/' terminal focus shortcut, custom scrollbars, and clean forced-colors/reduced-motion support."
 }

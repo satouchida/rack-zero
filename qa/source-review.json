@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "buildDigest": "sha256:513e31c861138504cbf06ef940be1e0a4402ea9567ca3a7abfa4203b37d3b84e",
+  "buildDigest": "sha256:bf3095360ac64e7d08e134e992ea3032a4a23ac32d117852b54f5155a22fec7a",
   "runtimeDigest": "938893f8ab2040640980fca53430ef4eb7e81a2fd6561ef2cdd80bb8f3226e54",
   "rules": [
     {
@@ -18,10 +18,10 @@
       },
       "review": {
         "builder": "antigravity-builder",
-        "reviewer": "independent-qa-reviewer-r3",
+        "reviewer": "independent-qa-reviewer-r4",
         "verdict": "supports",
         "reason": "Verbatim LPIC-1 101.2-101.3 passage directly supports K1: systemctl mask symlinks to /dev/null blocking socket/dependency activation whereas disable only removes [Install] symlinks, and fstab nofail + mount -a decouples optional mounts; boundary=simplified accurately notes the discrete 1-tick check model.",
-        "digest": "e77a7b61efc566f05fb61baf6a80807f78dc2f800afe181cee8d51b24ae75dbd"
+        "digest": "20a83f6c1c82b1294063b3d1d63c1eac4f4cfd78f8165d781ab02c59288fe7a4"
       }
     },
     {
@@ -39,10 +39,10 @@
       },
       "review": {
         "builder": "antigravity-builder",
-        "reviewer": "independent-qa-reviewer-r3",
+        "reviewer": "independent-qa-reviewer-r4",
         "verdict": "supports",
         "reason": "Verbatim LPIC-1 102.4-102.5 passage directly supports K2: Debian/Ubuntu use dpkg/apt, RHEL/Rocky/Fedora use rpm/dnf, openSUSE uses rpm/zypper, and cross-family package commands fail; boundary=simplified accurately captures family-level command compatibility.",
-        "digest": "50a51e40614a55ff44ddf4e3eac67974b16b82b58e07a0ee455877f4a5e746cb"
+        "digest": "4e61c4983a370a097983327131bab9c7b789a778b7abe176e0d024169b52d814"
       }
     },
     {
@@ -60,10 +60,10 @@
       },
       "review": {
         "builder": "antigravity-builder",
-        "reviewer": "independent-qa-reviewer-r3",
+        "reviewer": "independent-qa-reviewer-r4",
         "verdict": "supports",
         "reason": "Verbatim signal(7)/kill(2) passage directly supports K3: SIGHUP reloads configs, SIGTERM permits orderly buffer/WAL flush, and SIGKILL cannot be caught or reap already-exited Z zombie children; boundary=simplified accurately scopes the WAL/PPID/redirection simulation.",
-        "digest": "6df4288cbd109fd4c34b8980e5db8c74ad2a2cf1326f0bd9e316e7d2d277474c"
+        "digest": "e0214192f5fcb837fe1f2b438f434d49088b2d9f749027dac2c364d1d5627079"
       }
     },
     {
@@ -81,10 +81,10 @@
       },
       "review": {
         "builder": "antigravity-builder",
-        "reviewer": "independent-qa-reviewer-r3",
+        "reviewer": "independent-qa-reviewer-r4",
         "verdict": "supports",
         "reason": "Verbatim df(1)/lsof(8)/chmod(2) passage directly supports K4: df -i reports inode exhaustion separately from block space, lsof +L1 reveals unlinked open files reclaimed via /proc/<pid>/fd/<n> truncation, and chmod(2) defines 4000/2000/1000 special bits; boundary=simplified matches.",
-        "digest": "d22dc48fd5e10a84ae502a84c6428e32731089c42eeb1e219f257183f845eebe"
+        "digest": "94f4bfc59d7c41ca9a9d21dc457044f2b8158a707297b9631c285ce43272eb8c"
       }
     },
     {
@@ -102,10 +102,10 @@
       },
       "review": {
         "builder": "antigravity-builder",
-        "reviewer": "independent-qa-reviewer-r3",
+        "reviewer": "independent-qa-reviewer-r4",
         "verdict": "supports",
         "reason": "Verbatim LPIC-1 105.1 & 107.1-107.2 passage directly supports K5: usermod -aG appends without wiping existing supplementary groups, Debian/Ubuntu use sudo while RHEL/Rocky/Fedora/openSUSE use wheel, and /etc/cron.d requires the 6th USER column; boundary=simplified matches.",
-        "digest": "70d72504c1959625de223bb81d7a3a9cfdc5276ad5feb242f0c43c8769a0fb33"
+        "digest": "7c5b3417c4a83582ec7b7d543474af67fd18db33a6c83570b5b09391dd8f2083"
       }
     },
     {
@@ -123,10 +123,10 @@
       },
       "review": {
         "builder": "antigravity-builder",
-        "reviewer": "independent-qa-reviewer-r3",
+        "reviewer": "independent-qa-reviewer-r4",
         "verdict": "supports",
         "reason": "Verbatim LPIC-1 108.1-108.2 passage directly supports K6: Debian/Ubuntu log auth to /var/log/auth.log while RHEL/Rocky/Fedora use /var/log/secure alongside journalctl, and NTP synchronization (timedatectl set-ntp true / chronyc makestep) is required for TLS certificate validity; boundary=simplified matches.",
-        "digest": "ced550bd1238c7e281a90624613c41f222b208db672e5e1fb90129a3972cee8b"
+        "digest": "3c0f2d509293b617b68c525cb8f0694be7316acbd9159986a302a04936d3dd4d"
       }
     },
     {
@@ -144,10 +144,10 @@
       },
       "review": {
         "builder": "antigravity-builder",
-        "reviewer": "independent-qa-reviewer-r3",
+        "reviewer": "independent-qa-reviewer-r4",
         "verdict": "supports",
         "reason": "Verbatim LPIC-1 109.1-109.4 passage directly supports K7: default gateways must lie within the local CIDR subnet (10.20.4.1-62 for /26, excluding .65) and getent hosts honors /etc/nsswitch.conf files-before-dns unlike dig; boundary=simplified matches.",
-        "digest": "81294d79f7ee96d99a05546ec5debb529effc324e82edb5fdd73d4a828bc48ba"
+        "digest": "7fe31d67cece95dedbc9e9ba35834612b1e27c0b255fc367c4793c3d83baaf20"
       }
     },
     {
@@ -165,10 +165,10 @@
       },
       "review": {
         "builder": "antigravity-builder",
-        "reviewer": "independent-qa-reviewer-r3",
+        "reviewer": "independent-qa-reviewer-r4",
         "verdict": "supports",
         "reason": "Verbatim LPIC-1 110.1-110.3 passage directly supports K8: ss -tulnp identifies 127.0.0.1 loopback-only bindings, Debian/Ubuntu use ufw while RHEL/Rocky/Fedora/openSUSE use firewall-cmd, and chmod u-s strips unauthorized SUID bits found via find / -perm -4000; boundary=simplified matches.",
-        "digest": "6382112b6dd6d3674d27da74f2dd2c153c92dc8515a4fcba750c9012bdd2832b"
+        "digest": "f08328f4caf7a00101a149288d8ba45017fc747a1059e5311c1fc3b7429e90a9"
       }
     }
   ]

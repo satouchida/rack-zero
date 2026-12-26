@@ -1,0 +1,379 @@
+{
+  "version": 1,
+  "buildDigest": "sha256:bf3095360ac64e7d08e134e992ea3032a4a23ac32d117852b54f5155a22fec7a",
+  "disclosureDigest": "sha256:4ed373f047da79ec409ee3fed4fc24909b7a78689af505820a157e03aa439510",
+  "link": "http://127.0.0.1:8123/game/index.html",
+  "route": "local-preview",
+  "preview": {
+    "url": "http://127.0.0.1:8123/game/index.html",
+    "scope": "http://127.0.0.1:8123/",
+    "buildDigest": "sha256:bf3095360ac64e7d08e134e992ea3032a4a23ac32d117852b54f5155a22fec7a",
+    "runtimeDigest": "938893f8ab2040640980fca53430ef4eb7e81a2fd6561ef2cdd80bb8f3226e54",
+    "verifiedAt": "2026-12-26T10:15:20.419Z"
+  },
+  "verificationDigest": "sha256:00b6b7d49118eae1e441c7e587b18242df7ce3d5ece0bcaad955a66861d48362",
+  "verificationReportSha256": "67c01df70b655c94039b3b50598515ac9e6f9d09803290828e7d406aaf525158",
+  "notVerified": "Not verified\n- firstlook (NOT_RUN) — Ask an independent newcomer to review the local screenshots and fill qa/firstlook.json\n  Run: npx --no-install ga verify '/home/antigravity/rack-zero' --trusted-package --only firstlook\n- audio.music (NOT_RUN) — A9 score transitions require the standalone music probe and a score sheet.\n  Run: '/home/antigravity/.ga-tmp/runtime/python/bin/python' -m ga_harness.audio.audio_check '/home/antigravity/rack-zero' --ceremonies '/home/antigravity/rack-zero/qa/audio/ceremonies.json' --music '/home/antigravity/rack-zero/qa/audio/music-cues.json'\n- audio.loudness (NOT_RUN) — A7 integrated loudness requires loudness: true and a representative 60 s mix.\n  Run: npx --no-install ga verify '/home/antigravity/rack-zero' --trusted-package --only audio\n- a11y (PENDING) — Manual accessibility review pending (assistive-technology, 200-percent-enlargement, composited-contrast, captions, canvas-equivalents, result-keyboard-retry).\nBeyond these checks: real players’ learning, long play sessions, and devices outside the platforms declared in ga.json.",
+  "handover": {
+    "state": "reviewed",
+    "problems": [],
+    "signals": [
+      "panel-dominated interaction in 15 sampled frames (review required)"
+    ],
+    "buildDigest": "sha256:bf3095360ac64e7d08e134e992ea3032a4a23ac32d117852b54f5155a22fec7a",
+    "runtimeDigest": "938893f8ab2040640980fca53430ef4eb7e81a2fd6561ef2cdd80bb8f3226e54",
+    "knowledge": {
+      "sourceSupport": "reviewed",
+      "sources": [
+        {
+          "ruleId": "K1",
+          "scope": "public",
+          "boundary": "simplified",
+          "publisher": "Linux Professional Institute (LPI)",
+          "revision": "5.0",
+          "section": "Section 101.2-101.3: systemd Units, Boot & Mount Dependencies",
+          "boundaryNote": "Models install-symlink vs /dev/null mask semantics and fstab nofail decoupling across a discrete 1-tick unit check."
+        },
+        {
+          "ruleId": "K2",
+          "scope": "public",
+          "boundary": "simplified",
+          "publisher": "Linux Professional Institute (LPI)",
+          "revision": "5.0",
+          "section": "Section 102.4-102.5: Debian & RPM/SUSE Package Management",
+          "boundaryNote": "Captures family-level command compatibility across Ubuntu/Debian (deb), Rocky/Fedora (rhel), and openSUSE (suse)."
+        },
+        {
+          "ruleId": "K3",
+          "scope": "public",
+          "boundary": "simplified",
+          "publisher": "The Linux man-pages project",
+          "revision": "6.09",
+          "section": "signal(7) and kill(2)",
+          "boundaryNote": "Models WAL flush vs dirty SIGKILL corruption, PPID reaping, left-to-right FD duplication, and shell privilege boundary."
+        },
+        {
+          "ruleId": "K4",
+          "scope": "public",
+          "boundary": "simplified",
+          "publisher": "The Linux man-pages project",
+          "revision": "6.09",
+          "section": "df(1), lsof(8), and chmod(2)",
+          "boundaryNote": "Models inode exhaustion vs block space, open-FD space retention after unlink, and octal SGID/sticky/private key enforcement."
+        },
+        {
+          "ruleId": "K5",
+          "scope": "public",
+          "boundary": "simplified",
+          "publisher": "Linux Professional Institute (LPI)",
+          "revision": "5.0",
+          "section": "Section 105.1 & 107.1-107.2: Shells, User Accounts, Groups & Cron",
+          "boundaryNote": "Models -aG vs -G overwrite behavior, sudo vs wheel group divergence, and 6-column system cron syntax."
+        },
+        {
+          "ruleId": "K6",
+          "scope": "public",
+          "boundary": "simplified",
+          "publisher": "Linux Professional Institute (LPI)",
+          "revision": "5.0",
+          "section": "Section 108.1-108.2: System Logging & NTP Time Synchronization",
+          "boundaryNote": "Models DEB vs RHEL/SUSE syslog path conventions and NTP time validation for cluster TLS handshakes."
+        },
+        {
+          "ruleId": "K7",
+          "scope": "public",
+          "boundary": "simplified",
+          "publisher": "Linux Professional Institute (LPI)",
+          "revision": "5.0",
+          "section": "Section 109.1-109.4: IPv4 CIDR Subnetting, Routing & Name Resolution",
+          "boundaryNote": "Models /26 subnet host bounds (10.20.4.1-62 vs .65) and files-before-dns NSS resolution divergence from dig."
+        },
+        {
+          "ruleId": "K8",
+          "scope": "public",
+          "boundary": "simplified",
+          "publisher": "Linux Professional Institute (LPI)",
+          "revision": "5.0",
+          "section": "Section 110.1-110.3: Host Security, Socket Auditing & Firewalls",
+          "boundaryNote": "Models loopback vs NIC bind isolation, ufw vs firewall-cmd tooling, and SUID root privilege auditing."
+        }
+      ],
+      "rules": {
+        "status": "PASS",
+        "policyComparison": true
+      },
+      "learning": {
+        "status": "not-claimed"
+      }
+    },
+    "environment": {
+      "status": "PASS",
+      "summary": "RL environment: trains multi-distro-linux-triage; 36 tasks verified across difficulty 1–3, difficulty window passed, no leaks, matched 7 default steps and 27 held-out terminal routes (0 outcome gaps)",
+      "terminalTasks": 36,
+      "splits": [
+        "train",
+        "heldout"
+      ],
+      "scenarios": [
+        "full",
+        "exam-101",
+        "exam-102"
+      ],
+      "difficulties": [
+        1,
+        2,
+        3
+      ],
+      "parity": {
+        "scope": "legacy-default-and-heldout-terminal",
+        "steps": 7
+      },
+      "privacy": {
+        "variants": 4,
+        "scope": "counterfactual"
+      },
+      "windows": [
+        {
+          "scenario": "full",
+          "witnesses": [
+            {
+              "policy": "greedy",
+              "difficulty": 1,
+              "rate": 0.6875,
+              "decline": {
+                "easier": 1,
+                "harder": 3,
+                "easierOnly": 11,
+                "harderOnly": 0,
+                "pValue": 0.0009765625
+              }
+            },
+            {
+              "policy": "greedy",
+              "difficulty": 2,
+              "rate": 0.5,
+              "decline": {
+                "easier": 1,
+                "harder": 3,
+                "easierOnly": 11,
+                "harderOnly": 0,
+                "pValue": 0.0009765625
+              }
+            }
+          ],
+          "policySources": {
+            "random": "legal-random",
+            "greedy": "train-only immediate rewards",
+            "informed": "agents/informed.mjs",
+            "trainedInformed": "train-only verifier outcomes"
+          },
+          "episodesPerPolicyPerTier": 16,
+          "maxSteps": 80
+        },
+        {
+          "scenario": "exam-101",
+          "witnesses": [
+            {
+              "policy": "greedy",
+              "difficulty": 1,
+              "rate": 0.75,
+              "decline": {
+                "easier": 1,
+                "harder": 3,
+                "easierOnly": 11,
+                "harderOnly": 0,
+                "pValue": 0.0009765625
+              }
+            },
+            {
+              "policy": "greedy",
+              "difficulty": 2,
+              "rate": 0.5,
+              "decline": {
+                "easier": 1,
+                "harder": 3,
+                "easierOnly": 11,
+                "harderOnly": 0,
+                "pValue": 0.0009765625
+              }
+            }
+          ],
+          "policySources": {
+            "random": "legal-random",
+            "greedy": "train-only immediate rewards",
+            "informed": "agents/informed.mjs",
+            "trainedInformed": "train-only verifier outcomes"
+          },
+          "episodesPerPolicyPerTier": 16,
+          "maxSteps": 80
+        },
+        {
+          "scenario": "exam-102",
+          "witnesses": [
+            {
+              "policy": "greedy",
+              "difficulty": 1,
+              "rate": 0.4375,
+              "decline": {
+                "easier": 1,
+                "harder": 3,
+                "easierOnly": 7,
+                "harderOnly": 0,
+                "pValue": 0.015625
+              }
+            }
+          ],
+          "policySources": {
+            "random": "legal-random",
+            "greedy": "train-only immediate rewards",
+            "informed": "agents/informed.mjs",
+            "trainedInformed": "train-only verifier outcomes"
+          },
+          "episodesPerPolicyPerTier": 16,
+          "maxSteps": 80
+        }
+      ],
+      "taskSupport": {
+        "sampled": 432,
+        "distinct": 432,
+        "shared": 0
+      },
+      "benchmark": {
+        "status": "not-measured"
+      },
+      "learning": "not-measured",
+      "pythonReset": "https://github.com/HKUDS/Game-Anything/blob/main/README.md#agent-training",
+      "capability": "multi-distro-linux-triage",
+      "mastery": {
+        "policies": [
+          {
+            "policy": "random",
+            "successRate": 0.046875
+          },
+          {
+            "policy": "informed",
+            "successRate": 1
+          }
+        ],
+        "pairs": 64,
+        "interval": [
+          0.6135996210648451,
+          1
+        ],
+        "scenario": "full",
+        "difficulty": 2,
+        "split": "heldout"
+      },
+      "card": "env-card.md"
+    },
+    "scene": {
+      "opening": {
+        "status": "PASS",
+        "reason": "the move, visible object change and HUD-hidden outcome are witnessed",
+        "evidence": {
+          "route": "a",
+          "step": 1,
+          "outcomeStep": 1,
+          "hit": "object",
+          "panelDominated": false,
+          "wordedMenu": false,
+          "worldShare": [
+            1,
+            1
+          ],
+          "hudShare": [
+            0.10875,
+            0.10875
+          ],
+          "pixels": 857376,
+          "changed": 91332,
+          "minimum": 43
+        }
+      },
+      "middle": {
+        "status": "PASS",
+        "reason": "the move, visible object change and HUD-hidden outcome are witnessed",
+        "evidence": {
+          "route": "a",
+          "step": 2,
+          "outcomeStep": 2,
+          "hit": "object",
+          "panelDominated": false,
+          "wordedMenu": false,
+          "worldShare": [
+            1,
+            1
+          ],
+          "hudShare": [
+            0.10875,
+            0.10875
+          ],
+          "pixels": 857376,
+          "changed": 38858,
+          "minimum": 43
+        }
+      },
+      "ending": {
+        "status": "PASS",
+        "reason": "both ending routes have readable HUD-hidden consequences",
+        "branches": {
+          "a": {
+            "status": "PASS",
+            "reason": "the move, visible object change and HUD-hidden outcome are witnessed",
+            "evidence": {
+              "route": "a",
+              "step": 13,
+              "outcomeStep": 13,
+              "hit": "object",
+              "panelDominated": false,
+              "wordedMenu": false,
+              "worldShare": [
+                1,
+                1
+              ],
+              "hudShare": [
+                0.10875,
+                0.10875
+              ],
+              "pixels": 857376,
+              "changed": 141995,
+              "minimum": 43
+            }
+          },
+          "b": {
+            "status": "PASS",
+            "reason": "the move, visible object change and HUD-hidden outcome are witnessed",
+            "evidence": {
+              "route": "b",
+              "step": 3,
+              "outcomeStep": 3,
+              "hit": "object",
+              "panelDominated": false,
+              "wordedMenu": false,
+              "worldShare": [
+                1,
+                1
+              ],
+              "hudShare": [
+                0.10875,
+                0.10875
+              ],
+              "pixels": 857376,
+              "changed": 155236,
+              "minimum": 43
+            }
+          }
+        }
+      }
+    },
+    "answers": [
+      {
+        "signal": "panel-dominated interaction in 15 sampled frames (review required)",
+        "activity": "objects",
+        "reason": "Gameplay centers directly on the four interactive server blade world objects on the rack canvas (direct blade clicks, SSH host switching, per-blade OS probe pulses, live LED telemetry, alert/nominal chassis borders, plus the root SSH terminal). The 15 flagged frames occur only because contextual remediation chips sit below sibling SSH chips on the canvas, triggering the 2-row button-bank heuristic while every action targets a specific server blade."
+      }
+    ]
+  },
+  "verifiedAt": "2026-12-26T10:15:20.668Z",
+  "deliveredAt": "2026-12-26T10:15:20.668Z"
+}

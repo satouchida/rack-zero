@@ -512,7 +512,8 @@
       const control = event.target.closest?.(allowed);
       let action;
       if (event.type === 'keydown' && !event.ctrlKey && !event.metaKey && !event.altKey) {
-        if (event.key === 'Escape' && state === 'playing') action = () => setState('paused');
+        const modalOpen = Boolean(document.querySelector('dialog:modal'));
+        if (event.key === 'Escape' && state === 'playing' && !modalOpen) action = () => setState('paused');
         if (event.key === 'Escape' && state === 'paused') action = play;
         if (event.key.toLowerCase() === 'r' && state === 'paused') action = () => reset.click();
         if ((event.key === 'Enter' || event.key === ' ') && state === 'ready' && (!control || control === start)) action = play;

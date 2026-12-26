@@ -1,38 +1,38 @@
 {
   "session": {
-    "id": "9aa114c5-4e73-4806-8c7a-088f0c8ccd7b",
-    "buildDigest": "sha256:513e31c861138504cbf06ef940be1e0a4402ea9567ca3a7abfa4203b37d3b84e"
+    "id": "0825e2e2-f653-48b7-bd07-498a011ab678",
+    "buildDigest": "sha256:bf3095360ac64e7d08e134e992ea3032a4a23ac32d117852b54f5155a22fec7a"
   },
-  "packId": "6b79b6bb-f0f6-4b34-8812-573a9f17235c",
-  "player": "independent-qa-reviewer-r3",
+  "packId": "49c3e2fd-9245-4650-af8e-5185c174ca72",
+  "player": "independent-qa-reviewer-r4",
   "source": "agent",
   "reachedEnding": true,
   "firstPlay": {
-    "goal": "Keep the four Linux server blades (GW-01, APP-02, DB-03, VAULT-04) online through Tick 6/6 by probing each host's randomized Linux distro and applying matching LPIC-1 fixes while keeping SLA and SEC above 0%.",
-    "firstAction": "Clicked Start Shift in the opening dialog, then tapped Probe Host beneath GW-01 (ALERT: proc-io), revealing ROCKY 9 and FAULT: K3 with terminal diagnostic details.",
-    "result": "Won on Route A (DAWN REACHED — RACK CERTIFIED at Tick 6/6, Fixed: 6, SLA 31%, SEC 31%) after probing all four blades (Rocky 9, openSUSE 15.6, Ubuntu 24.04, Debian 12) and applying matching LPIC-1 fixes; physically verified New Shift / Retry cleanly reset to Tick 0/6; also verified intended failure on Route B (RACK TRIPPED — POSTMORTEM at Tick 2/6, SLA 0%, SEC 68%) via repeated kill -9 / Bad > misconceptions.",
-    "startShot": "qa/blind/play-sArN5Z/1.png",
-    "resultShot": "qa/blind/play-sArN5Z/2.png"
+    "goal": "Keep the four Linux server blades (GW-01, APP-02, DB-03, VAULT-04) online through Tick 6/6 by probing each host's randomized Linux distribution and applying distro-matched LPIC-1 fixes while keeping SLA and SEC above 0%.",
+    "firstAction": "Clicked Start Shift in the setup dialog, then tapped Probe Host beneath GW-01 (ALERT: proc-io), revealing ROCKY 9 and FAULT: K3 with terminal diagnostic details.",
+    "result": "Won on Route A (DAWN REACHED — RACK CERTIFIED at Tick 6/6, Fixed: 6, SLA 31%, SEC 31%) after probing all four blades (Rocky 9, openSUSE 15.6, Ubuntu 24.04, Debian 12) and resolving 6 LPIC-1 faults; physically verified New Shift / Retry cleanly reset to Tick 0/6; also verified intended failure on Route B (RACK TRIPPED — POSTMORTEM at Tick 2/6, SLA 0%, SEC 68%) via repeated kill -9 / Bad > misconceptions.",
+    "startShot": "qa/blind/play-zCQw7p/1.png",
+    "resultShot": "qa/blind/play-zCQw7p/2.png"
   },
   "issues": [
     {
       "severity": "P3",
-      "repro": "Enable Learning Mode on desktop (1280x720) and probe a faulted blade such as GW-01 (K3), then trigger the Safety Net.",
-      "consequence": "The Learning Mode panel's capped height slightly clips the second line of the Fix: command description and hides the in-panel Safety Net tip below the fold unless scrolled inside the panel; however, the full amber [LEARN SAFETY NET] explanation is immediately readable in the terminal output right underneath.",
-      "evidence": "qa/blind/play-sArN5Z/1.png"
+      "repro": "Open the Quick Guide / Distro Chart native modal on a 390x844 phone viewport.",
+      "consequence": "Auto-focus on the bottom Back to Shift button initially scrolls the tall modal down to the stacked distro cards, so reading the top 4 numbered steps requires scrolling up inside the modal; all cards and buttons remain completely legible with zero horizontal overflow.",
+      "evidence": "qa/blind/play-zCQw7p/1.png"
     },
     {
       "severity": "P3",
-      "repro": "Open Learning Mode (?learn=1) on a 390x844 phone viewport.",
-      "consequence": "When expanded, the Learning Mode card overlaps the lower rack action hotspots (such as Probe Host), so mobile users use the 1-click Inspect:/Fix: chips + Run inside the Learning Mode card or tap Hide to collapse the panel first. No horizontal overflow occurs.",
-      "evidence": "qa/blind/play-sArN5Z/1.png"
+      "repro": "Enable Learning Mode on 1280x720 desktop and probe a faulted blade.",
+      "consequence": "The Learning Mode card's capped vertical height slightly clips the second line of the Fix: chip description unless scrolled inside the panel.",
+      "evidence": "qa/blind/play-zCQw7p/1.png"
     }
   ],
   "observations": {
-    "aroundFiveSeconds": "The Ready dialog clearly displays the mission ('Keep Linux blades online until dawn. Probe the host OS, then run LPIC-1 fixes.'), stage toggles (Stage 1: 101-500, Stage 2: 102-500, Full Shift), New Random Distros, Start Shift, Learning Mode: Off, and Tutorial, while the HUD also exposes Learn: Off, Tutorial, and Sound: On.",
-    "bySixtySeconds": "Starting the shift and probing GW-01 pulsed the blade green, revealed ROCKY 9 and FAULT: K3 (WAL worker + Z child + >2&1 stream leak), and presented an immediate consequential fork between SIGTERM + 2>&1 and kill -9 / Bad >.",
-    "resultAndRetry": "Route A won cleanly at Tick 6/6 (green SHIFT COMPLETE — RACK CERTIFIED banner and certification ring), Route B lost cleanly at Tick 2/6 on SLA 0% (crimson RACK TRIPPED — POSTMORTEM banner and red blade LEDs), and physical New Shift / Retry reset Tick to 0/6, SLA/SEC to 100%, and all blades to UNPROBED.",
-    "learningModeBeginnerExperience": "Trying Learning Mode as a Linux beginner is genuinely transformative: before probing, it explains why OS discovery matters and offers a 1-click 'Inspect: cat /etc/os-release' chip; after probing, it displays a live distro cheat strip (e.g., 'ROCKY 9 · pkg: dnf / rpm · admin: wheel · log: /var/log/secure · fw: firewall-cmd'), a plain-English LPIC-1 concept explanation, and 1-click Inspect:/Fix: command chips that fill #terminal-input so beginners still practice pressing Enter. Best of all, the Practice Safety Net intercepted both a misconception shortcut (kill -9 / Bad > on K3) and a wrong-distro command (DNF Reinstall on Debian 12 K2) with 0 SLA/SEC loss, explaining why the command was risky and what to run instead (while letting players repeat it to see the real penalty). The Distro Chart modal provides an instant cross-distro lookup, Hide/Show collapses cleanly, and finishing a shift with Learning Mode on presents an LPIC-1 Study Debrief summarizing every K-rule encountered with its canonical command."
+    "aroundFiveSeconds": "The opening dialog and rack telemetry clearly state the goal ('Keep Linux blades online until dawn. Probe the host OS, then run LPIC-1 fixes.'), exam-track toggles (Stage 1: 101-500, Stage 2: 102-500, Full Shift), Start Shift, Learning Mode: Off, and Tutorial, with crisp blade LED bars visible behind.",
+    "bySixtySeconds": "Starting the shift and tapping Probe Host on GW-01 pulsed the blade green, revealed ROCKY 9 and FAULT: K3 (WAL worker + Z child + >2&1 stream leak), and presented an immediate consequential choice between SIGTERM + 2>&1 and kill -9 / Bad >.",
+    "resultAndRetry": "Route A reached DAWN REACHED — RACK CERTIFIED (won) at Tick 6/6 with a green canvas banner and certification ring; Route B reached RACK TRIPPED — POSTMORTEM (lost) at Tick 2/6 on SLA 0% with crimson rack tint and red blade LEDs. New Shift / Retry cleanly reset Tick to 0/6, SLA/SEC to 100%, and blades to UNPROBED.",
+    "modernWebUxNotes": "In follow-up exploration, modern web UX upgrades feel noticeably snappier and more accessible: pressing '/' focuses the terminal input cleanly without inserting a slash, the Quick Guide / Distro Chart opens as a native modal <dialog> with a dimmed backdrop, Esc dismisses it without pausing the shift and returns focus to the triggering button, clicking outside light-dismisses it, mobile 390x844 stacks the distro reference table into clean zero-overflow cards, and forced-colors/reduced-motion mode renders sharp high-contrast borders with zero console errors."
   },
   "pending": [],
   "isolated": true,
@@ -40,9 +40,9 @@
     "game": "rack-zero",
     "version": "0.1.0",
     "entry": "game/index.html",
-    "digest": "sha256:513e31c861138504cbf06ef940be1e0a4402ea9567ca3a7abfa4203b37d3b84e",
+    "digest": "sha256:bf3095360ac64e7d08e134e992ea3032a4a23ac32d117852b54f5155a22fec7a",
     "runtimeDigest": "938893f8ab2040640980fca53430ef4eb7e81a2fd6561ef2cdd80bb8f3226e54",
-    "packId": "6b79b6bb-f0f6-4b34-8812-573a9f17235c",
+    "packId": "49c3e2fd-9245-4650-af8e-5185c174ca72",
     "pipelineVersion": 2
   },
   "shotPathsRelativeTo": "game package root"

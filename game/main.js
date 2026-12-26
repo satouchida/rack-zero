@@ -500,7 +500,7 @@
     const box = safeRackBox();
     const rects = bladeRects(box);
     const phone = box.W < 760;
-    hotspots.innerHTML = '';
+    hotspots.replaceChildren();
 
     if (K.api.status() !== 'playing') return;
 
@@ -642,7 +642,7 @@
         lossCauseEl.hidden = true;
       }
       resultSummary.textContent = `Track: ${stageBadge.textContent} · Fixed: ${S.faultsResolved} · SLA ${S.sla}% · SEC ${S.security}%`;
-      debriefList.innerHTML = '';
+      debriefList.replaceChildren();
       const liRigs = document.createElement('li');
       liRigs.textContent = S.blades.map((b) => `${b.label}:${b.distroShort}`).join(' · ');
       debriefList.append(liRigs);
@@ -909,6 +909,18 @@
     syncUI();
   }
 
+  function openQuickGuide() {
+    if (!tutGuideDialog || tutGuideDialog.open) return;
+    if (typeof tutGuideDialog.showModal === 'function') tutGuideDialog.showModal();
+    else tutGuideDialog.setAttribute('open', '');
+  }
+
+  function closeQuickGuide() {
+    if (!tutGuideDialog || !tutGuideDialog.open) return;
+    if (typeof tutGuideDialog.close === 'function') tutGuideDialog.close();
+    else tutGuideDialog.removeAttribute('open');
+  }
+
   function renderTutorial() {
     if (!tutCoach) return;
     const S = K.S;
@@ -917,9 +929,8 @@
     tutCoach.hidden = !visible;
     if (hudTutBtn) hudTutBtn.setAttribute('aria-expanded', String(visible));
     if (!visible) {
-      if (tutGuideDialog && !tutGuideDialog.hidden && (!playing || (!tutActive && !learnMode))) {
-        tutGuideDialog.hidden = true;
-        if ('open' in tutGuideDialog) tutGuideDialog.open = false;
+      if (tutGuideDialog?.open && (!playing || (!tutActive && !learnMode))) {
+        closeQuickGuide();
       }
       return;
     }
@@ -1009,10 +1020,7 @@
     tutActive = false;
     tutFeedbackMsg = '';
     tutFeedbackWarn = false;
-    if (tutGuideDialog && !learnMode) {
-      tutGuideDialog.hidden = true;
-      if ('open' in tutGuideDialog) tutGuideDialog.open = false;
-    }
+    if (!learnMode) closeQuickGuide();
     syncUI();
   }
 
@@ -1172,7 +1180,7 @@
     const parsed = SHELL.parseCommand(raw, S);
     if (parsed.kind === 'noop') return;
     if (parsed.kind === 'clear') {
-      terminalOutput.innerHTML = '';
+      terminalOutput.replaceChildren();
       return;
     }
     if (parsed.kind === 'tutorial') {
@@ -1327,7 +1335,7 @@
     learnExplainWarn = false;
     applySessionReset(currentSeed, selectedStage);
     tutStartResolved = K.S.faultsResolved;
-    terminalOutput.innerHTML = '';
+    terminalOutput.replaceChildren();
     appendLine(`New shift #${currentSeed}. Inspect blade OS first.`, 'is-ok');
     const occ = nextOcc('retry');
     terminalStatus.textContent = 'New shift ready. Inspect OS via cat /etc/os-release.';
@@ -1408,22 +1416,24 @@
 
   tutCloseBtn?.addEventListener('click', closeTutorial);
 
-  function openQuickGuide() {
-    if (!tutGuideDialog) return;
-    tutGuideDialog.hidden = false;
-    if ('open' in tutGuideDialog) tutGuideDialog.open = true;
-    tutGuideCloseBtn?.focus({ preventScroll: true });
-  }
-
   tutGuideBtn?.addEventListener('click', openQuickGuide);
   learnGuideBtn?.addEventListener('click', openQuickGuide);
 
-  tutGuideCloseBtn?.addEventListener('click', () => {
-    if (!tutGuideDialog) return;
-    tutGuideDialog.hidden = true;
-    if ('open' in tutGuideDialog) tutGuideDialog.open = false;
-    (learnMode ? learnGuideBtn : tutGuideBtn)?.focus({ preventScroll: true });
+  tutGuideDialog?.addEventListener('close', () => {
+    tutGuideDialog.returnValue = '';
   });
+
+  if (tutGuideDialog && !('closedBy' in HTMLDialogElement.prototype)) {
+    const outside = (e) => {
+      const r = tutGuideDialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    let pressedOutside = false;
+    tutGuideDialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e); });
+    tutGuideDialog.addEventListener('pointerup', (e) => {
+      if (pressedOutside && outside(e)) closeQuickGuide();
+    });
+  }
 
   for (const btn of document.querySelectorAll('[data-ga-learn="toggle"]')) {
     btn.addEventListener('click', () => {
@@ -1495,7 +1505,13 @@
 
   window.addEventListener('keydown', (e) => {
     if (document.documentElement.dataset.gaState !== 'playing') return;
+    if (document.querySelector('dialog:modal')) return;
     if (document.activeElement === terminalInput) return;
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      terminalInput.focus();
+      return;
+    }
     if (e.code === 'Space' && !e.repeat) {
       e.preventDefault();
       triggerAction('wait');
