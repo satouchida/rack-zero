@@ -171,9 +171,8 @@
       "act-k6-wronglog-notls": {},
       "act-k7-cidr-nss": {},
       "act-k7-outofsubnet": {},
-      "act-k8-harden-deb": {},
-      "act-k8-harden-rpm": {},
-      "act-k8-disable-fw": {},
+      "act-k8-strip-suid": {},
+      "act-k8-strip-all": {},
       "wait": {}
     },
     "tasks": {
@@ -184,7 +183,7 @@
         "unseen": { "from": 500000, "to": 549999 },
         "showcase": { "from": 700000, "to": 709999 }
       },
-      "difficulties": [1, 2, 3],
+      "difficulties": [1, 2, 3, 4],
       "defaultDifficulty": 2,
       "scenarios": ["full", "exam-101", "exam-102"]
     },
@@ -195,7 +194,7 @@
         "eval": {
           "split": "heldout",
           "scenario": "full",
-          "difficulties": [1, 2, 3],
+          "difficulties": [1, 2, 3, 4],
           "metrics": ["success", "score", "sla", "security", "faultsResolved"]
         },
         "leakCheck": "Vary unspawned wave schedules, surge ticks, RNG, seed, and unprobed blade distros while preserving public observation and legal actions."

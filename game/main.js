@@ -16,6 +16,7 @@
   }
 
   let selectedStage = queryExam === '101' ? 'exam-101' : queryExam === '102' ? 'exam-102' : 'full';
+  let selectedLevel = [1, 2, 3, 4].includes(Number(params.get('level'))) ? Number(params.get('level')) : 1;
   let currentSeed = pinnedSeed ?? rollRandomSeed();
   let hintsHidden = false;
   let occurrenceSeq = 0;
@@ -25,9 +26,13 @@
   const SHELL = window.RackShell;
   const AUDIO = window.RackAudio;
 
+  // From Level 2 up, the player has to work out and type the fix: no fix buttons, no fix commands.
+  const suggestsFixes = () => (K.S.difficulty || 1) === 1;
+
   function applySessionReset(seedToUse, stageToUse) {
-    if (stageToUse && stageToUse !== 'full') {
-      K.api.reset({ seed: seedToUse, split: 'showcase', difficulty: 1, scenario: stageToUse });
+    // A pinned Full Shift at Level 1 keeps the plain reset, so existing ?seed= links replay the same shift.
+    if (stageToUse !== 'full' || selectedLevel > 1 || !pinnedSeed) {
+      K.api.reset({ seed: seedToUse, split: 'showcase', difficulty: selectedLevel, scenario: stageToUse });
     } else {
       K.api.reset(seedToUse);
     }
@@ -60,6 +65,7 @@
   const terminalPrompt = document.getElementById('terminal-prompt');
   const terminalInput = document.getElementById('terminal-input');
   const tabBtn = document.getElementById('btn-tab');
+  const levelNote = document.getElementById('level-note');
   const toggleHintsBtn = document.getElementById('toggle-hints');
   const hudEl = document.getElementById('hud');
   const dockEl = document.getElementById('terminal-dock');
@@ -435,8 +441,13 @@
   }
 
   let suppressNextHotspotClick = false;
+  let usingPointer = false;
   window.addEventListener('pointerdown', () => {
     suppressNextHotspotClick = false;
+    usingPointer = true;
+  }, true);
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') usingPointer = false;
   }, true);
 
   function bindHotspotAction(btn, actionId) {
@@ -526,7 +537,7 @@
     }
 
     // 2) Active-blade remediation & probe/wait hardware module strip
-    const moduleActions = legal.filter((x) => !x.id.startsWith('ssh-'));
+    const moduleActions = legal.filter((x) => !x.id.startsWith('ssh-') && (suggestsFixes() || !x.id.startsWith('act-')));
     const cols = phone ? 2 : Math.min(moduleActions.length, 4);
     const btnGap = phone ? 8 : 12;
     const availW = box.W - (phone ? 16 : 48);
@@ -577,7 +588,7 @@
     const st = K.api.status();
     const bladeSig = S.blades.map((b) => `${b.fault || '-'}:${b.osProbed ? 1 : 0}:${b.diagProbed ? 1 : 0}`).join('|');
     const gaState = document.documentElement.dataset.gaState || '';
-    const syncKey = `${S.seed}:${S.turn}:${S.tick}:${S.selectedBlade}:${S.freeOpsLeft}:${st}:${gaState}:${tutActive ? 1 : 0}:${tutStep}:${learnMode ? 1 : 0}:${learnCollapsed ? 1 : 0}:${learnShieldOn ? 1 : 0}:${learnExplainMsg}:${probeConfirmed}:${selectedStage}:${bladeSig}:${terminalStatus.textContent}`;
+    const syncKey = `${S.seed}:${S.turn}:${S.tick}:${S.selectedBlade}:${S.freeOpsLeft}:${st}:${gaState}:${tutActive ? 1 : 0}:${tutStep}:${learnMode ? 1 : 0}:${learnCollapsed ? 1 : 0}:${learnShieldOn ? 1 : 0}:${learnExplainMsg}:${probeConfirmed}:${selectedStage}:${selectedLevel}:${bladeSig}:${terminalStatus.textContent}`;
     if (syncKey === lastSyncKey && lastActionKey !== '') {
       drawWorld(lastFrameNow);
       return;
@@ -585,11 +596,12 @@
     lastSyncKey = syncKey;
     const active = S.blades[S.selectedBlade];
 
-    stageBadge.textContent = S.examMode === 'exam-101'
+    toggleHintsBtn.hidden = !suggestsFixes();
+    stageBadge.textContent = `L${S.difficulty || 1} · ${S.examMode === 'exam-101'
       ? '101-500'
       : S.examMode === 'exam-102'
         ? '102-500'
-        : 'Full Shift';
+        : 'Full Shift'}`;
     clockBadge.textContent = `Tick ${Math.min(S.tick, S.maxTicks)}/${S.maxTicks}`;
     slaBadge.textContent = `SLA ${S.sla}%`;
     secBadge.textContent = `SEC ${S.security}%`;
@@ -620,6 +632,17 @@
     for (const btn of document.querySelectorAll('[data-stage-mode]')) {
       btn.setAttribute('aria-pressed', btn.dataset.stageMode === selectedStage ? 'true' : 'false');
     }
+
+    for (const btn of document.querySelectorAll('[data-level]')) {
+      btn.setAttribute('aria-pressed', String(Number(btn.dataset.level) === selectedLevel));
+    }
+    levelNote.textContent = selectedLevel === 1
+      ? 'Level 1 shows fix buttons beside the shortcuts to avoid.'
+      : `Level ${selectedLevel}${selectedLevel === 4 ? ' (Pro)' : ''} has no fix buttons: type the repair yourself. ${{
+        2: 'You can recover from one wrong command.',
+        3: 'You can usually recover from one wrong command, but rarely from two.',
+        4: 'One wrong command ends most shifts, and so can fixing faults in the wrong order.',
+      }[selectedLevel]}`;
 
     if (st === 'playing') {
       resultBanner.hidden = true;
@@ -675,21 +698,20 @@
     if (!blade || !blade.fault) return 'hostnamectl';
     if (blade.fault === 'K1') return 'systemctl status';
     if (blade.fault === 'K2') {
-      if (blade.distroFamily === 'deb') return 'dpkg -S /usr/sbin/app-worker';
-      if (blade.distroFamily === 'suse') return 'zypper se app-worker';
-      return 'rpm -qf /usr/sbin/app-worker';
+      if (blade.distroFamily === 'deb') return 'dpkg -V app-worker';
+      return 'rpm -V app-worker';
     }
     if (blade.fault === 'K3') return 'ps aux';
-    if (blade.fault === 'K4') return 'df -i';
+    if (blade.fault === 'K4') return 'lsof +L1';
     if (blade.fault === 'K5') return 'id opsbot';
     if (blade.fault === 'K6') return 'timedatectl';
     if (blade.fault === 'K7') return 'ip route';
-    if (blade.fault === 'K8') return 'ss -tulnp';
+    if (blade.fault === 'K8') return 'find / -perm -4000';
     return 'hostnamectl';
   }
 
   function safeFixCmdFor(blade) {
-    if (!blade || !blade.fault) return null;
+    if (!blade || !blade.fault || !suggestsFixes()) return null;
     const f = META.FAULT_CATALOG[blade.fault];
     if (!f) return null;
     const match = f.actions.find((a) => {
@@ -713,98 +735,91 @@
     return blade.distroFamily === 'deb' ? 'apt / dpkg' : blade.distroFamily === 'suse' ? 'zypper / rpm' : 'dnf / rpm';
   }
 
+  // successNote must stay true for every command the parser accepts as the fix.
   const LEARN_GUIDE = {
     K1: {
-      topic: 'K1 · 101-500 · Boot & systemd',
-      takeaway: 'Mask socket-triggered services; add nofail for optional mounts',
-      concept: 'A socket can restart a disabled service. Masking links it to /dev/null so it cannot start.',
-      inspectNote: () => '0 ticks. Checks service status and shows why legacy-sync keeps starting.',
-      fixNote: () => '1 tick. Masks legacy-sync.service permanently so sockets cannot respawn it.',
-      pitfall: () => 'Avoid "systemctl disable": it only removes boot links and leaves socket triggers active.',
-      successNote: () => 'Great fix! Masking blocks manual and socket starts, keeping boot clean.',
-      violateExplain: () => '"systemctl disable" does not stop socket activation. Use "systemctl mask legacy-sync.service" instead.',
+      topic: 'K1 · 101-500 · systemd units',
+      takeaway: 'Disabling a service does not stop its socket from starting it; masking does',
+      concept: 'legacy-sync.socket starts legacy-sync.service on demand. disable only removes boot links; mask links the unit to /dev/null.',
+      inspectNote: () => '0 ticks. TriggeredBy shows what keeps starting the service.',
+      fixNote: () => '1 tick. Masks the service, so the socket cannot start it.',
+      pitfall: () => 'Avoid "systemctl disable": the socket can still start the service.',
+      successNote: () => 'Fixed. The socket can no longer start the broken service.',
+      violateExplain: () => '"systemctl disable" only removes boot links, so the socket still starts the service.',
     },
     K2: {
-      topic: 'K2 · 101-500 · Package Tools',
-      takeaway: 'Match package repair to distro (apt, dnf, or zypper)',
-      concept: 'Each Linux family has its own package manager. Check /etc/os-release before repairing packages.',
+      topic: 'K2 · 101-500 · Package tools',
+      takeaway: 'Verify with dpkg -V or rpm -V, then reinstall with the distro\'s own tool',
+      concept: 'Each Linux family has its own package manager. Verifying shows which files changed; reinstalling restores them.',
       inspectNote: (b) => b.distroFamily === 'deb'
-        ? '0 ticks. Uses dpkg -S to find which Debian/Ubuntu package owns the file.'
-        : b.distroFamily === 'suse'
-          ? '0 ticks. Uses zypper to inspect the app-worker package on openSUSE.'
-          : '0 ticks. Uses rpm -qf to find which Rocky/Fedora package owns the file.',
-      fixNote: (b) => b.distroFamily === 'deb'
-        ? '1 tick. Reinstalls app-worker with apt on Debian/Ubuntu.'
-        : b.distroFamily === 'suse'
-          ? '1 tick. Forces package repair with zypper on openSUSE.'
-          : '1 tick. Reinstalls app-worker with dnf on Rocky/Fedora.',
-      pitfall: (b) => `Avoid other distro tools: ${b.distroShort} uses ${pkgToolFor(b)}, not foreign package managers.`,
-      successNote: (b) => `Nice work! ${b.distroShort} repaired the broken binary using ${pkgToolFor(b)}.`,
-      violateExplain: (b) => `${b.distroShort} uses ${pkgToolFor(b)}. Running another distro's package manager fails here.`,
+        ? '0 ticks. dpkg -V compares the installed files with the package checksums.'
+        : '0 ticks. rpm -V compares the installed files with the package records.',
+      fixNote: (b) => `1 tick. Reinstalls app-worker with ${pkgToolFor(b).split(' ')[0]} on ${b.distroShort}.`,
+      pitfall: (b) => `${b.distroShort} uses ${pkgToolFor(b)}. A plain install says "already newest" and replaces nothing.`,
+      successNote: (b) => `Fixed. Reinstalling restored the packaged binary with ${pkgToolFor(b).split(' ')[0]}.`,
+      violateExplain: (b) => `${b.distroShort} uses ${pkgToolFor(b)}, so another family's package manager does not exist here.`,
     },
     K3: {
-      topic: 'K3 · 101-500 · Processes & I/O',
-      takeaway: 'Use SIGTERM (kill -15) before SIGKILL and redirect >file 2>&1',
-      concept: 'SIGTERM lets a process flush data safely. Shell redirection reads left to right: >file 2>&1.',
-      inspectNote: () => '0 ticks. Lists running processes, PIDs, and zombie state (Z).',
-      fixNote: () => '1 tick. Sends graceful SIGTERM (-15) and sends both stdout and stderr to app.log.',
-      pitfall: () => 'Avoid "kill -9" (skips cleanup) and "2>&1 >file" (wrong redirect order).',
-      successNote: () => 'Clean stop! SIGTERM flushed data safely and >app.log 2>&1 captured all logs.',
-      violateExplain: () => '"kill -9" skips graceful shutdown and can corrupt data. Use "kill -15" with ">app.log 2>&1".',
+      topic: 'K3 · 101-500 · Processes & signals',
+      takeaway: 'Send SIGTERM first; SIGKILL gives a process no chance to save its data',
+      concept: 'SIGTERM (15) asks a process to finish its writes and exit. SIGKILL (9) cannot be caught, so nothing is saved.',
+      inspectNote: () => '0 ticks. Shows PID, parent PID, CPU use and state.',
+      fixNote: () => '1 tick. Sends SIGTERM (15) so the worker can flush its data and exit.',
+      pitfall: () => 'Avoid "kill -9" while the worker still holds unwritten data.',
+      successNote: () => 'Fixed. SIGTERM let the worker flush its data before it exited.',
+      violateExplain: () => '"kill -9" cannot be caught, so the worker loses its unwritten data. Send SIGTERM first.',
     },
     K4: {
-      topic: 'K4 · 101-500 · Storage & Perms',
-      takeaway: 'Truncate open deleted logs; use SGID 2770 instead of 0777',
-      concept: 'Deleting an open log leaves disk space used until truncated. Mode 2770 shares a folder safely.',
-      inspectNote: () => '0 ticks. Checks free inodes and disk usage (try "lsof +L1" for deleted open files).',
-      fixNote: () => '1 tick. Truncates the open file descriptor and sets safe group-shared mode 2770.',
-      pitfall: () => 'Avoid "chmod 0777" (world-writable security risk) and plain "rm" on an open log.',
-      successNote: () => 'Space freed safely! Truncating releases blocks and 2770 keeps team permissions tight.',
-      violateExplain: () => '"chmod 0777" opens the folder to everyone, and "rm" will not free an open file descriptor.',
+      topic: 'K4 · 101-500 · Disk space',
+      takeaway: 'A deleted file keeps its disk blocks until the last process closes it',
+      concept: 'df shows a full disk, but du cannot find the space: a deleted log is still open in app-worker.',
+      inspectNote: () => '0 ticks. Lists deleted files that are still open, with their PID and descriptor.',
+      fixNote: () => '1 tick. Empties the deleted log through its open descriptor.',
+      pitfall: () => 'Avoid deleting more logs: the space belongs to a file that is already deleted.',
+      successNote: () => 'Fixed. The deleted log no longer holds any disk blocks.',
+      violateExplain: () => 'Deleting other logs destroys evidence, and the deleted log that fills the disk is still open.',
     },
     K5: {
-      topic: 'K5 · 102-500 · Users & Cron',
-      takeaway: 'Always append groups with usermod -aG (sudo on Debian, wheel on RPM)',
-      concept: 'Admin group names vary by distro: Debian/Ubuntu use sudo; Rocky, Fedora, and openSUSE use wheel.',
-      inspectNote: () => '0 ticks. Shows opsbot user groups so you can see if admin access is missing.',
-      fixNote: (b) => `1 tick. Appends opsbot to "${b.adminGroup}" with -aG without removing existing groups.`,
-      pitfall: (b) => `Avoid "usermod -G" without "-a" (it wipes other groups), and use "${b.adminGroup}" on ${b.distroShort}.`,
-      successNote: (b) => `Good call! "usermod -aG ${b.adminGroup}" preserved existing groups and granted admin rights.`,
+      topic: 'K5 · 102-500 · Users & groups',
+      takeaway: 'Append groups with usermod -aG (sudo on Debian and Ubuntu, wheel on RPM distros)',
+      concept: 'The admin group is sudo on Debian and Ubuntu, and wheel on Rocky, Fedora and openSUSE.',
+      inspectNote: () => '0 ticks. Shows which groups opsbot is in.',
+      fixNote: (b) => `1 tick. Adds opsbot to "${b.adminGroup}" and keeps its other groups.`,
+      pitfall: (b) => `Avoid "usermod -G" without "-a": it replaces the whole list. Use "${b.adminGroup}" on ${b.distroShort}.`,
+      successNote: (b) => `Fixed. opsbot is in "${b.adminGroup}" and kept its other groups.`,
       violateExplain: (b, actionId) => actionId === 'act-k5-wipe-groups'
-        ? '"usermod -G" without "-a" wipes all existing groups! Always use "usermod -aG".'
-        : `${b.distroShort} uses the "${b.adminGroup}" admin group, not the other distro's group.`,
+        ? '"usermod -G" without "-a" replaces the whole supplementary group list.'
+        : `${b.distroShort} uses the "${b.adminGroup}" group for administrators.`,
     },
     K6: {
-      topic: 'K6 · 102-500 · Time & Logs',
-      takeaway: 'Keep clocks synced with NTP so TLS certificates validate',
-      concept: 'Large clock drift breaks HTTPS/TLS validation. Fix the clock instead of bypassing TLS checks.',
-      inspectNote: () => '0 ticks. Checks system clock and whether NTP time sync is active.',
-      fixNote: () => '1 tick. Turns NTP synchronization on so the clock realigns and TLS works again.',
-      pitfall: () => 'Avoid "curl -k" or skipping TLS verification: it hides the clock bug and weakens security.',
-      successNote: () => 'Clock synced! With NTP enabled, TLS certificates validate without weakening security.',
-      violateExplain: () => 'Skipping TLS checks ("curl -k") weakens security without fixing the clock skew. Enable NTP instead.',
+      topic: 'K6 · 102-500 · System time',
+      takeaway: 'A wrong clock breaks TLS; fix the clock, not the certificate check',
+      concept: 'This clock is 4 hours slow, so certificates issued since then look "not yet valid".',
+      inspectNote: () => '0 ticks. Shows the local time and whether NTP is active.',
+      fixNote: () => '1 tick. Turns on NTP, which corrects the clock and keeps it correct.',
+      pitfall: () => 'Avoid "curl -k": it hides the clock problem and accepts any certificate.',
+      successNote: () => 'Fixed. The clock is synchronised, so certificates validate again.',
+      violateExplain: () => '"curl -k" accepts any certificate and leaves the clock wrong. Turn on NTP instead.',
     },
     K7: {
-      topic: 'K7 · 102-500 · IPv4 Routing',
-      takeaway: 'Default gateway must sit inside the blade IPv4 subnet',
-      concept: 'A /26 subnet (10.20.4.0/26) only holds hosts .1 to .62. Gateway .65 is outside that subnet.',
-      inspectNote: () => '0 ticks. Prints the kernel routing table so you can spot the bad default gateway.',
-      fixNote: () => '1 tick. Replaces the default route with 10.20.4.1, which is inside 10.20.4.0/26.',
-      pitfall: () => 'Avoid routing through 10.20.4.65: it is outside the /26 subnet and unreachable.',
-      successNote: () => 'Traffic restored! 10.20.4.1 is inside 10.20.4.0/26, so packets reach the gateway.',
-      violateExplain: () => '10.20.4.65 is outside the 10.20.4.0/26 subnet (.1–.62). Route through 10.20.4.1 instead.',
+      topic: 'K7 · 102-500 · IPv4 routing',
+      takeaway: 'The default gateway must be inside a directly attached subnet',
+      concept: 'A /26 (10.20.4.0/26) holds hosts .1 to .62. The gateway .65 is in the next subnet.',
+      inspectNote: () => '0 ticks. Shows the routing table and its default gateway.',
+      fixNote: () => '1 tick. Points the default route at the site router, 10.20.4.1.',
+      pitfall: () => 'Avoid 10.20.4.65: this blade cannot reach it directly.',
+      successNote: () => 'Fixed. 10.20.4.1 is inside 10.20.4.0/26, so packets can reach the gateway.',
+      violateExplain: () => '10.20.4.65 is outside 10.20.4.0/26 (.1 to .62). Use the site router, 10.20.4.1.',
     },
     K8: {
-      topic: 'K8 · 102-500 · Firewall & SUID',
-      takeaway: 'Allow only the needed port and remove rogue SUID bits (chmod u-s)',
-      concept: 'Open only port 8443/tcp with the distro firewall, and strip unexpected SUID bits with chmod u-s.',
-      inspectNote: () => '0 ticks. Lists listening TCP/UDP sockets and which process owns port 8443.',
-      fixNote: (b) => `1 tick. Opens port 8443/tcp via ${b.firewall} on ${b.distroShort} and removes SUID (u-s).`,
-      pitfall: (b) => `Never disable the whole firewall. Use ${b.firewall} on ${b.distroShort} to allow only 8443/tcp.`,
-      successNote: (b) => `Secured! ${b.firewall} allowed port 8443/tcp and "chmod u-s" closed the SUID risk.`,
-      violateExplain: (b, actionId) => actionId === 'act-k8-disable-fw'
-        ? 'Disabling the firewall exposes the whole server! Allow only port 8443/tcp instead.'
-        : `${b.distroShort} uses "${b.firewall}" for firewall rules, not the other distro's firewall tool.`,
+      topic: 'K8 · 102-500 · SUID audit',
+      takeaway: 'Find SUID files, then remove the bit only where it does not belong',
+      concept: 'A SUID root file runs as root for every user. passwd and sudo need the bit; a local helper script does not.',
+      inspectNote: () => '0 ticks. Lists every file with the SUID bit set.',
+      fixNote: () => '1 tick. Removes the SUID bit from the one unexpected file.',
+      pitfall: () => 'Avoid removing SUID from every match: passwd and sudo would stop working for users.',
+      successNote: () => 'Fixed. diag-helper no longer runs as root for every user.',
+      violateExplain: () => 'passwd and sudo need their SUID bit, so removing it everywhere breaks them for users.',
     },
   };
 
@@ -830,7 +845,7 @@
     }
 
     if (active.osProbed) {
-      learnDistroRefEl.textContent = `${active.distroShort} · pkg: ${pkgToolFor(active)} · admin: ${active.adminGroup} · log: ${active.authLog} · fw: ${active.firewall}`;
+      learnDistroRefEl.textContent = `${active.distroShort} · pkg: ${pkgToolFor(active)} · admin: ${active.adminGroup} · log: ${active.authLog}`;
     } else {
       learnDistroRefEl.textContent = `Host ${active.id}: OS unknown. Probe first (0 ticks).`;
     }
@@ -967,6 +982,9 @@
         tutSuggestedCmd = fix.cmd;
         tutTryBtn.textContent = `Try: ${tutSuggestedCmd}`;
         tutTryBtn.hidden = false;
+      } else if (active.fault) {
+        tutBodyEl.textContent = `Type the command that fixes ${active.fault} on ${active.id}. man <command> explains the tools.`;
+        tutTryBtn.hidden = true;
       } else {
         const target = pickOtherBlade(S);
         tutBodyEl.textContent = `${active.id} is healthy. Switch to ${target.id} to practice a fix.`;
@@ -1024,18 +1042,18 @@
     syncUI();
   }
 
-  function triggerAction(actionId, deferAudio = false, preLog = null) {
+  function triggerAction(actionId, deferAudio = false, preLog = null, typedReason = null) {
     const isViolate = K.api.actionTags(actionId).some((t) => t.endsWith(':violate'));
     if (learnMode && learnShieldOn && isViolate && K.api.status() === 'playing') {
-      const guardKey = `${K.S.tick}:${K.S.selectedBlade}:${actionId}`;
+      const guardKey = `${K.S.tick}:${K.S.selectedBlade}:${actionId}:${typedReason || ''}`;
       if (learnShieldArmedKey !== guardKey) {
         learnShieldArmedKey = guardKey;
         const active = K.S.blades[K.S.selectedBlade];
         const guide = active.fault ? LEARN_GUIDE[active.fault] : null;
         const fix = safeFixCmdFor(active);
-        const reason = guide
+        const reason = typedReason || (guide
           ? guide.violateExplain(active, actionId)
-          : 'That command causes a penalty on this blade.';
+          : 'That command causes a penalty on this blade.');
         const hint = fix
           ? ` Try "${fix.cmd}" instead, or repeat once more to test the penalty.`
           : ' Repeat once more to test the real penalty.';
@@ -1083,7 +1101,7 @@
       }
       if (learnMode) {
         learnExplainMsg = f
-          ? `Found ${active.distroShort} with ${f.ruleId}. Read the tip above and run Inspect or Fix.`
+          ? `Found ${active.distroShort} with ${f.ruleId}. Read the tip above and inspect it before you fix it.`
           : `Found ${active.distroShort}. This blade is healthy — switch to an alerting blade.`;
         learnExplainWarn = false;
       }
@@ -1131,9 +1149,9 @@
       if (learnMode) {
         const guide = LEARN_GUIDE[ev.rule];
         const active = S.blades[S.selectedBlade];
-        learnExplainMsg = guide
-          ? `Penalty applied: ${guide.violateExplain(active, actionId)}`
-          : 'Shortcut failed and drained SLA/Security. Try the safe Fix command above.';
+        learnExplainMsg = typedReason || guide
+          ? `Penalty applied: ${typedReason || guide.violateExplain(active, actionId)}`
+          : 'Shortcut failed and drained SLA/Security. Try a safer fix.';
         learnExplainWarn = true;
       }
     } else if (ev?.kind === 'wait') {
@@ -1223,10 +1241,10 @@
           learnExplainMsg = `Command did not run on ${active.distroShort}. Check the Distro Chart or use Inspect above.`;
           learnExplainWarn = true;
         } else if (probedNow) {
-          learnExplainMsg = `Detected ${active.distroShort}! Now read the concept and try the Inspect or Fix command.`;
+          learnExplainMsg = `Detected ${active.distroShort}! Now read the concept, inspect the fault and fix it.`;
           learnExplainWarn = false;
         } else {
-          learnExplainMsg = 'Read-only check cost 0 ticks. Review the output, then run the Fix command.';
+          learnExplainMsg = 'Read-only check cost 0 ticks. Review the output, then fix the fault.';
           learnExplainWarn = false;
         }
       }
@@ -1238,18 +1256,39 @@
       return;
     }
     if (parsed.kind === 'action') {
-      const preLog = parsed.text
-        ? {
-          text: parsed.text,
-          cls: parsed.actionId.includes('disable') || parsed.actionId.includes('sigkill') || parsed.actionId.includes('wipe') || parsed.actionId.includes('outofsubnet') || parsed.actionId.includes('777') || parsed.actionId.includes('notls') ? 'is-err' : 'is-ok',
-        }
-        : null;
-      triggerAction(parsed.actionId, false, preLog);
+      const preLog = parsed.text ? { text: parsed.text, cls: parsed.bad ? 'is-err' : 'is-ok' } : null;
+      triggerAction(parsed.actionId, false, preLog, parsed.reason);
+      return;
+    }
+    if (parsed.kind === 'unsupported') {
+      appendLine(`[LAB] ${parsed.out}`, 'is-warn');
+      if (learnMode) {
+        learnExplainMsg = 'That command is not simulated in this lab. No penalty.';
+        learnExplainWarn = false;
+        syncUI();
+      }
+      const occ = nextOcc('cli-unsupported');
+      terminalStatus.textContent = 'Not simulated in this lab. No penalty.';
+      terminalStatus.dataset.gaAudioOccurrence = occ;
+      AUDIO.playTick(occ);
+      return;
+    }
+    if (parsed.kind === 'info') {
+      appendLine(parsed.out);
+      if (learnMode) {
+        learnExplainMsg = parsed.out.split('\n')[0];
+        learnExplainWarn = false;
+        syncUI();
+      }
+      const occ = nextOcc('cli-info');
+      terminalStatus.textContent = parsed.out.split('\n')[0];
+      terminalStatus.dataset.gaAudioOccurrence = occ;
+      AUDIO.playTick(occ);
       return;
     }
     appendLine(parsed.out, parsed.exitCode === 0 ? 'is-ok' : 'is-err');
     if (learnMode) {
-      learnExplainMsg = `${parsed.out.split('\n')[0]} Click Inspect or Fix above to autofill a valid command.`;
+      learnExplainMsg = `${parsed.out.split('\n')[0]} Try man <command> for help.`;
       learnExplainWarn = true;
       syncUI();
     }
@@ -1348,6 +1387,16 @@
     btn.addEventListener('click', () => {
       selectedStage = btn.dataset.stageMode;
       if (!pinnedSeed) currentSeed = rollRandomSeed();
+      probeConfirmed = false;
+      delete terminalStatus.dataset.gaConfirmed;
+      applySessionReset(currentSeed, selectedStage);
+      syncUI();
+    });
+  }
+
+  for (const btn of document.querySelectorAll('[data-level]')) {
+    btn.addEventListener('click', () => {
+      selectedLevel = Number(btn.dataset.level);
       probeConfirmed = false;
       delete terminalStatus.dataset.gaConfirmed;
       applySessionReset(currentSeed, selectedStage);
@@ -1513,6 +1562,9 @@
       return;
     }
     if (e.code === 'Space' && !e.repeat) {
+      // Space belongs to the focused control. After a mouse click on the rack it still means "wait".
+      const control = document.activeElement?.closest('button, a, input, select, textarea, [tabindex]');
+      if (control && (!hotspots.contains(control) || !usingPointer)) return;
       e.preventDefault();
       triggerAction('wait');
     }

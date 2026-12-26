@@ -25,11 +25,11 @@
 
 ## Section 105.1 & 107.1-107.2: Shells, User Accounts, Groups & Cron
 - usermod -aG <group> <user> appends supplementary groups safely, whereas usermod -G <group> <user> without -a replaces all supplementary groups and locks out existing memberships.
-- Debian and Ubuntu grant administrative sudo privileges via the sudo group, whereas RHEL/Rocky, Fedora, and openSUSE use the wheel group.
+- Debian and Ubuntu grant administrative sudo privileges via the sudo group, whereas RHEL/Rocky and Fedora use the wheel group. openSUSE also has a wheel group, but its %wheel sudoers rule is commented out by default.
 - System-wide drop-in schedules in /etc/cron.d/* require six fields before the command (minute hour dom month dow USER command), unlike per-user crontabs (five time fields); omitting USER prevents execution.
 
 ## Section 108.1-108.2: System Logging & NTP Time Synchronization
-- Debian and Ubuntu record authentication and syslog messages in /var/log/auth.log and /var/log/syslog, whereas RHEL/Rocky and Fedora write to /var/log/secure and /var/log/messages; systemd hosts also expose structured logs via journalctl -u <unit> -p err.
+- Debian and Ubuntu record authentication and syslog messages in /var/log/auth.log and /var/log/syslog, whereas RHEL/Rocky and Fedora write to /var/log/secure and /var/log/messages. Debian 12 no longer installs rsyslog by default, so these files are absent there; systemd hosts also expose structured logs via journalctl -u <unit> -p err.
 - Accurate time via systemd-timesyncd or chrony (timedatectl set-ntp true / chronyc makestep) is required for TLS certificate validity and cluster token signatures; disabling TLS validation is insecure.
 
 ## Section 109.1-109.4: IPv4 CIDR Subnetting, Routing & Name Resolution

@@ -1,0 +1,82 @@
+// Plays whole shifts headlessly: the rules, ga.json and the reference agent must agree on action IDs.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { act } from '../agents/informed.mjs';
+
+const root = new URL('../', import.meta.url);
+const sandbox = { window: {} };
+vm.runInNewContext(readFileSync(new URL('game/rules.js', root), 'utf8'), sandbox);
+const { GAME_RULES: rules, RACK_ZERO_META: meta } = sandbox.window;
+const ids = Object.values(meta.FAULT_CATALOG).flatMap((f) => f.actions.map((a) => a.id));
+
+function tools(seed) {
+  let s = seed >>> 0;
+  const rand = () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), s | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return { rand, int: (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1)), log() {} };
+}
+
+test('ga.json lists exactly the actions the rules define', () => {
+  const ga = readFileSync(new URL('ga.json', root), 'utf8');
+  const listed = new Set(ga.match(/act-[a-z0-9-]+/g));
+  const space = [...ga.slice(ga.indexOf('"actionSpace"')).matchAll(/"(act-[^"]+)": \{\}/g)].map((m) => m[1]);
+  assert.deepEqual(space.sort(), [...ids].sort());
+  for (const id of listed) assert.ok(ids.includes(id), `${id} is not an action`);
+});
+
+test('the reference agent never takes a damaging action and wins most shifts', () => {
+  let won = 0;
+  for (let seed = 1; seed <= 200; seed++) {
+    const t = tools(seed);
+    const s = rules.init(seed, t);
+    for (let i = 0; i < 100 && rules.status(s) === 'playing'; i++) {
+      const legal = rules.actions(s);
+      const id = act({ observation: rules.env.observe(s), legal });
+      const action = legal.find((a) => a.id === id);
+      assert.ok(action, `${id} is not legal`);
+      assert.ok(!rules.tags(s, action).some((tag) => tag.endsWith(':violate')), `${id} damages the host`);
+      rules.apply(s, action, t);
+    }
+    assert.notEqual(rules.status(s), 'playing');
+    if (rules.status(s) === 'won') won++;
+  }
+  assert.ok(won > 100, `won ${won} of 200`);
+});
+
+test('levels get harder in order, and Levels 1 to 3 forgive one mistake', () => {
+  const wins = (scenario, difficulty, mistakes = 0) => {
+    let won = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const t = tools(seed);
+      const s = { log: [] };
+      rules.env.setup(s, { spec: rules.env.task({ scenario, difficulty }, t.rand), seed });
+      assert.equal(s.difficulty, difficulty);
+      const mistakeAt = mistakes ? seed % 5 : -1;
+      let fixes = 0;
+      for (let i = 0; i < 100 && rules.status(s) === 'playing'; i++) {
+        const legal = rules.actions(s);
+        let id = act({ observation: rules.env.observe(s), legal });
+        if (id.startsWith('act-') && fixes++ === mistakeAt) {
+          id = legal.find((a) => rules.tags(s, a).some((tag) => tag.endsWith(':violate'))).id;
+        }
+        rules.apply(s, legal.find((a) => a.id === id), t);
+      }
+      if (rules.status(s) === 'won') won++;
+    }
+    return won / 200;
+  };
+  for (const scenario of ['full', 'exam-101', 'exam-102']) {
+    for (const level of [1, 2, 3]) {
+      assert.ok(wins(scenario, level) >= 0.95, `${scenario} level ${level}`);
+      const forgiven = wins(scenario, level, 1);
+      assert.ok(forgiven >= 0.85, `${scenario} level ${level}, one mistake: ${forgiven}`);
+    }
+    assert.ok(wins(scenario, 4) <= wins(scenario, 3) && wins(scenario, 4) >= 0.5, `${scenario} level 4`);
+  }
+});
