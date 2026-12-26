@@ -66,7 +66,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {api: 36, profile: '7.6in Foldable', script: fold}
+          - {api: 36, profile: '7.6in Foldable', script: cover}
+          - {api: 36, profile: pixel_6, script: export}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8

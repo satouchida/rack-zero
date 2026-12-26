@@ -1,5 +1,5 @@
 C=$(ls ~/.android/avd/*.avd/config.ini ~/.config/.android/avd/*.avd/config.ini 2>/dev/null | head -1)
-[ "$1" = fold ] && cat >> $C <<'X'
+[ "$1" = cover ] && cat >> $C <<'X'
 hw.lcd.width=1768
 hw.lcd.height=2208
 hw.lcd.density=420
