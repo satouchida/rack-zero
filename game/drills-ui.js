@@ -104,6 +104,7 @@
 
     const work = WORK[d.kind]({ d, task, tell, solved, finish });
     show(
+      el('progress', { class: 'steps', max: run.list.length, value: run.at + 1, 'aria-hidden': 'true' }),
       el('p', { class: 'drill-where' }, `${run.at + 1} of ${run.list.length}${run.again.has(d.id) ? ' (once more)' : ''}  ·  ${o.id} ${o.name}  ·  weight ${o.weight}`),
       el('p', { class: 'drill-ask', id: 'drill-ask' }, d.ask),
       work.el, say, hintList, after,
@@ -121,7 +122,7 @@
   // One text field with a prompt. onLine gets the typed text.
   function lineForm(prompt, label, onLine, { keep = true } = {}) {
     const input = el('input', { type: 'text', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': label });
-    const form = el('form', { class: 'drill-line', autocomplete: 'off', onsubmit: (e) => { e.preventDefault(); const v = input.value; if (!keep) input.value = ''; onLine(v); } }, el('span', { 'aria-hidden': 'true' }, prompt), input, el('button', { type: 'submit' }, 'Enter'));
+    const form = el('form', { class: 'drill-line', autocomplete: 'off', onsubmit: (e) => { e.preventDefault(); const v = input.value; if (!keep) input.value = ''; onLine(v); } }, el('span', { 'aria-hidden': 'true' }, prompt), input, el('button', { type: 'submit', class: 'is-main' }, 'Enter'));
     return { form, input, stop: () => { input.disabled = true; form.querySelector('button').disabled = true; } };
   }
 

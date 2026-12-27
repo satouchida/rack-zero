@@ -244,13 +244,14 @@
     const H = innerHeight;
     const top = Math.ceil(hudEl.getBoundingClientRect().bottom) + 6;
     const phone = W < 760;
-    const bladeH = phone && !(fold?.mode === 'book' && H >= 700) ? 52 : 84;
+    const tall = fold?.mode === 'book' && H >= 700;
+    const bladeH = tall ? 108 : phone ? 52 : 84;
     const rackBottom = top + (phone ? bladeH * 2 + 6 : bladeH);
     const rows = Math.ceil(fixActions().length / (phone ? 2 : 4));
     const buttonRows = !suggestsFixes() ? 0 : phone ? rows : 1;
     // With the keyboard open there is no room for the rack: the console covers it.
     const bottom = document.documentElement.dataset.typing ? top - 12 : rackBottom + buttonRows * 52;
-    cachedBox = { W, H, top, bladeH, rackBottom, bottom };
+    cachedBox = { W, H, top, tall, bladeH, rackBottom, bottom };
     consoleEl.style.top = `${bottom + 6}px`;
     consoleEl.style.maxHeight = fold?.mode === 'table' ? `${fold.start - bottom - 6}px` : '';
     return cachedBox;
@@ -273,6 +274,12 @@
   }
 
   const SSH_BUTTON_W = 68;
+
+  function roundBox(r, pad = 0) {
+    g.beginPath();
+    if (g.roundRect) g.roundRect(r.x - pad, r.y - pad, r.w + pad * 2, r.h + pad * 2, 8 + pad);
+    else g.rect(r.x - pad, r.y - pad, r.w + pad * 2, r.h + pad * 2);
+  }
 
   function bladeRects(box) {
     const phone = box.W < 760;
@@ -361,15 +368,11 @@
       const faulted = Boolean(blade.fault);
 
       g.fillStyle = selected ? '#0b3575' : '#0a1222';
-      g.strokeStyle = st === 'lost' ? '#ff5252' : selected ? '#66e0ff' : faulted ? '#ffa81a' : '#8499bb';
+      g.strokeStyle = st === 'lost' ? '#ff5252' : selected ? '#66e0ff' : faulted ? '#ffa81a' : '#9db2d4';
       g.lineWidth = selected ? 4 : 2;
-      g.fillRect(r.x, r.y, r.w, r.h);
-      g.strokeRect(r.x, r.y, r.w, r.h);
-
-      if (selected) {
-        g.fillStyle = '#33c9ff';
-        g.fillRect(r.x + 2, r.y + 2, r.w - 4, 4);
-      }
+      roundBox(r);
+      g.fill();
+      g.stroke();
 
       const pulse = motion ? 0.8 + 0.2 * Math.sin(now / (faulted ? 180 : 620) + idx) : 0.9;
       g.fillStyle = st === 'lost'
@@ -385,12 +388,12 @@
       g.font = `700 ${phone ? 15 : 17}px ui-monospace, monospace`;
       g.fillText(blade.label, textX, r.y + (phone ? 27 : 32));
       g.font = `600 ${phone ? 14 : 15}px ui-monospace, monospace`;
-      if (!phone) {
+      if (!phone || box.tall) {
         g.fillStyle = blade.osProbed ? '#66e0ff' : '#bccade';
-        g.fillText(blade.osProbed ? blade.distroShort : 'OS UNKNOWN', textX, r.y + 52);
+        g.fillText(blade.osProbed ? blade.distroShort : 'OS UNKNOWN', textX, r.y + (phone ? 47 : 52));
       }
       g.fillStyle = faulted ? '#ffe62e' : '#5cffa5';
-      g.fillText(faulted ? (blade.diagProbed ? `TICKET ${blade.fault}` : 'TICKET') : 'OK', textX, r.y + (phone ? 43 : 72));
+      g.fillText(faulted ? (blade.diagProbed ? `TICKET ${blade.fault}` : 'TICKET') : 'OK', textX, r.y + (box.tall ? 84 : phone ? 43 : 72));
 
       const midX = textX + (phone ? 78 : 124);
       const barAreaW = r.x + r.w - SSH_BUTTON_W - 10 - midX;
@@ -440,7 +443,8 @@
           g.strokeStyle = reactionFlash.ok ? '#2eff8b' : '#ff6b6b';
           g.lineWidth = 5;
           const pad = 4 + 14 * age;
-          g.strokeRect(r.x - pad, r.y - pad, r.w + pad * 2, r.h + pad * 2);
+          roundBox(r, pad);
+          g.stroke();
           g.fillStyle = reactionFlash.ok ? 'rgba(46, 255, 139, 0.12)' : 'rgba(255, 107, 107, 0.12)';
           g.fillRect(r.x + 4, r.y + 4, r.w - 8, r.h - 8);
           g.restore();
@@ -546,7 +550,10 @@
     // 1) One button per blade: SSH to the others, probe the current one.
     for (const a of legal.filter((x) => x.id.startsWith('ssh-') || x.id === 'probe-host')) {
       const r = rects[a.id === 'probe-host' ? S.selectedBlade : a.targetIndex];
-      const place = px(r.x + r.w - SSH_BUTTON_W - 4, r.y + Math.round((r.h - 44) / 2) + (phone ? 2 : 4), SSH_BUTTON_W, 44);
+      // On the open Fold the whole system name stands above the button.
+      const place = box.tall
+        ? px(r.x + r.w - 66, r.y + r.h - 50, 60, 44)
+        : px(r.x + r.w - SSH_BUTTON_W - 4, r.y + Math.round((r.h - 44) / 2) + (phone ? 2 : 4), SSH_BUTTON_W, 44);
       const b = addButton(a, a.id === 'probe-host' ? 'Probe' : 'SSH', 'ga-card is-compact', place);
       if (a.id === 'probe-host' && !probeConfirmed) b.dataset.gaPrompt = a.id;
     }
@@ -602,6 +609,9 @@
     secBadge.textContent = `SEC ${S.security}%`;
     slaBadge.className = `badge ${S.sla <= 30 ? 'is-danger' : S.sla <= 60 ? 'is-warn' : ''}`.trim();
     secBadge.className = `badge ${S.security <= 30 ? 'is-danger' : S.security <= 60 ? 'is-warn' : ''}`.trim();
+
+    slaBadge.style.setProperty('--level', `${S.sla}%`);
+    secBadge.style.setProperty('--level', `${S.security}%`);
 
     goalEl.textContent = probeConfirmed
       ? 'Find the cause of each ticket, then fix it.'
@@ -1191,7 +1201,7 @@
       }
       if (learnMode) {
         if (parsed.exitCode !== 0) {
-          learnExplainMsg = `That command reported a problem on ${active.id}. The output says why, and the Distro Chart lists each distro's tools.`;
+          learnExplainMsg = `That command reported a problem on ${active.id}. The output says why, and the Chart button lists each distro's tools.`;
           learnExplainWarn = true;
         } else if (probedNow) {
           learnExplainMsg = `Detected ${active.distroShort}! Now find the cause of the ticket.`;
