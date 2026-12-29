@@ -1155,6 +1155,7 @@
       histPos = cmdHistory.length;
     }
     const parsed = SHELL.parseCommand(raw, S);
+    terminalPrompt.textContent = SHELL.promptFor(active);
     if (parsed.kind === 'noop') return;
     if (parsed.kind === 'clear') {
       terminalOutput.replaceChildren();
@@ -1212,7 +1213,10 @@
         }
       }
       const occ = nextOcc('diag');
-      terminalStatus.textContent = parsed.exitCode === 0 ? `Inspected ${active.id}.` : `Command error (exit ${parsed.exitCode}).`;
+      // Silence looks like a fault to a beginner, so the line above the terminal explains it.
+      terminalStatus.textContent = parsed.exitCode === 0
+        ? (parsed.out ? `Inspected ${active.id}.` : 'Done. No output is normal here.')
+        : (parsed.out ? `Command error (exit ${parsed.exitCode}).` : `Nothing found (exit ${parsed.exitCode}).`);
       terminalStatus.dataset.gaAudioOccurrence = occ;
       syncUI();
       AUDIO.playTick(occ);
@@ -1233,6 +1237,7 @@
     const ticket = ticketIndex(S, active);
     if (parsed.kind === 'unsupported') {
       noteFailure(ticket, raw.trim(), 'This lab does not simulate that command, so it may still be right on a real server.');
+      if (parsed.text) appendLine(parsed.text, 'is-ok');
       appendLine(`[LAB] ${parsed.out}`, 'is-warn');
       if (learnMode) {
         learnExplainMsg = 'That command is not simulated in this lab. No penalty.';

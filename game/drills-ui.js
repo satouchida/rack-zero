@@ -174,7 +174,8 @@
         else print(r.result.tty);
         line.form.firstChild.textContent = where();
         if (r.done) solved();
-        else tell(r.say || '', 'bad');
+        else if (r.say) tell(r.say, 'bad');
+        else tell(r.result.tty || r.result.code || text.trim() === 'clear' ? '' : 'It ran and printed nothing. That is normal on Linux, for example for ls in an empty directory.');
       }, { keep: false });
       line.input.addEventListener('keydown', (e) => {
         if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;

@@ -1,7 +1,9 @@
-// LPIC-1 shell: parses a line, then reads and changes the simulated host behind the selected blade.
+// LPIC-1 shell of a shift. The shell language (pipes, variables, loops) and the file and text tools come from sandbox.js.
+// This file adds the admin commands, and lets all of them read and change the simulated host behind the selected blade.
 (() => {
   const HOST = window.RackHost;
   const META = window.RACK_ZERO_META;
+  const BOX = window.RackSandbox;
 
   const COMMAND_WORDS = [
     'cat', 'hint', 'hostnamectl', 'lsb_release', 'uname', 'ssh', 'clear', 'help', 'man', 'tutorial', 'learn',
@@ -10,21 +12,39 @@
     'df', 'du', 'lsof', 'ls', 'stat', 'chmod', 'truncate', 'rm',
     'usermod', 'useradd', 'passwd', 'gpasswd', 'id', 'groups', 'timedatectl', 'chronyc', 'date',
     'ip', 'getent', 'dig', 'ss', 'ufw', 'firewall-cmd', 'find',
-    'tee', 'sudo', 'curl', 'ping', 'wait', 'sleep'
+    'tee', 'sudo', 'curl', 'ping', 'wait', 'sleep',
+    'cd', 'pwd', 'cp', 'mv', 'mkdir', 'rmdir', 'touch', 'ln', 'file', 'less', 'head', 'tail', 'sort', 'uniq', 'wc', 'cut', 'tr', 'sed', 'awk', 'xargs',
+    'tar', 'gzip', 'gunzip', 'echo', 'export', 'env', 'alias', 'history', 'which', 'type', 'free', 'uptime', 'lsblk', 'mount', 'who', 'whoami', 'hostname'
   ];
+
+  // The working directory, variables, aliases and history of the login on this blade. Plain data, like the rest of the host.
+  function shellOf(b, h) {
+    h.shell ||= {
+      cwd: '/root', umask: 0o022, status: 0, history: [], funcs: {},
+      vars: { HOME: '/root', USER: 'root', LOGNAME: 'root', SHELL: '/bin/bash', PATH: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', PWD: '/root', LANG: 'C.UTF-8', HOSTNAME: b.id, TERM: 'xterm-256color' },
+      exported: ['HOME', 'USER', 'LOGNAME', 'SHELL', 'PATH', 'PWD', 'LANG', 'TERM'],
+      aliases: b.distroId === 'debian-12' ? {} : { ll: 'ls -l' },
+    };
+    return h.shell;
+  }
 
   function promptFor(blade) {
     if (!blade) return 'root@rack-zero:~# ';
-    if (blade.promptStyle === 'rhel') return `[root@${blade.id} ~]# `;
-    if (blade.promptStyle === 'suse') return `${blade.id}:~ # `;
-    return `root@${blade.id}:~# `;
+    const cwd = blade.host?.shell?.cwd ?? '/root';
+    const where = cwd === '/root' || cwd.startsWith('/root/') ? `~${cwd.slice(5)}` : cwd;
+    // Red Hat's prompt shows only the last part of the path.
+    if (blade.promptStyle === 'rhel') return `[root@${blade.id} ${where.split('/').pop() || '/'}]# `;
+    if (blade.promptStyle === 'suse') return `${blade.id}:${where} # `;
+    return `root@${blade.id}:${where}# `;
   }
 
   // Names a learner would see on this blade. PIDs are left out: they have to be looked up.
   function argumentWords(blade) {
     if (!blade) return [];
     const h = HOST.hostOf(blade);
-    return [...Object.keys(h.files), ...Object.keys(h.units), META.namesOf(blade).pkg, ...Object.keys(h.users), ...Object.keys(h.groups)];
+    const here = `${shellOf(blade, h).cwd}/`.replace('//', '/');
+    const near = Object.keys(h.files).filter((p) => p.startsWith(here) && !p.slice(here.length).includes('/')).map((p) => p.slice(here.length));
+    return [...near, ...Object.keys(h.files), ...Object.keys(h.units), META.namesOf(blade).pkg, ...Object.keys(h.users), ...Object.keys(h.groups)];
   }
 
   function completeLine(input, state) {
@@ -89,9 +109,27 @@
     dnf: 'DNF(8), RPM(8) [Rocky/Fedora]: rpm -q <pkg> queries, rpm -qf <path> finds the owning package, rpm -V <pkg> verifies its files. dnf install|reinstall <pkg>.',
     zypper: 'ZYPPER(8) [openSUSE]: rpm -V <pkg> verifies, zypper se <pkg> searches, zypper in [-f] <pkg> installs; -f installs again.',
   };
+  Object.assign(MAN, {
+    ls: 'LS(1): ls lists the current directory, ls <dir> another one. -l adds mode, owner, size and date, -a also shows names that start with a dot, -h prints sizes such as 41M, -d shows the directory itself. An empty directory prints nothing.',
+    cd: 'CD (bash builtin): cd <dir> changes the directory, cd alone goes home, cd .. goes up and cd - goes back. pwd prints where you are.',
+    cp: 'CP(1): cp <from> <to> copies a file. -r copies directories, -p keeps mode, owner and times.',
+    mv: 'MV(1): mv <from> <to> moves or renames. A program that has the file open keeps writing to it.',
+    rm: 'RM(1): rm <file> removes a name. -r removes directories with everything in them, -f asks nothing. There is no undo.',
+    mkdir: 'MKDIR(1): mkdir <dir> makes a directory, -p also makes the missing parents. rmdir removes an empty one.',
+    cat: 'CAT(1): cat <file> prints files. less shows them page by page, head and tail print the first or last lines (-n <count>).',
+    grep: 'GREP(1): grep <pattern> <file> prints matching lines. -i ignores case, -v inverts, -n adds line numbers, -r searches directories, -E uses extended regular expressions.',
+    sort: 'SORT(1): sort orders lines. -n by number, -r reversed, -k <n> by column, -u without repeats. uniq -c counts repeated lines that follow each other.',
+    wc: 'WC(1): wc -l counts lines, -w words, -c bytes.',
+    cut: 'CUT(1): cut -d: -f1 <file> prints the first field of each line, with : between fields.',
+    awk: 'AWK(1): awk \'{print $2}\' prints the second column. The lab runs only simple programs with print.',
+    sed: 'SED(1): sed \'s/old/new/g\' <file> prints the text with replacements. -i changes the file, -n with p prints chosen lines.',
+    tar: 'TAR(1): tar -czf <archive> <files> packs, -tf lists and -xf unpacks. -z is gzip, -j bzip2, -J xz, -C <dir> the target directory.',
+    chown: 'CHOWN(1): chown <user>:<group> <file> changes the owner. -R goes into directories.',
+  });
+  Object.assign(MAN, { less: MAN.cat, more: MAN.cat, head: MAN.cat, tail: MAN.cat, uniq: MAN.sort, pwd: MAN.cd, rmdir: MAN.mkdir, egrep: MAN.grep, chgrp: MAN.chown });
   Object.assign(MAN, { dpkg: MAN.apt, 'apt-get': MAN.apt, rpm: MAN.dnf, yum: MAN.dnf, pkill: MAN.kill, killall: MAN.kill, gpasswd: MAN.usermod, top: MAN.ps });
 
-  const HELP = 'Lab shell. Looking around takes no time: `systemctl status`, `journalctl`, `ps aux`, `df -h`, `id <user>`, `timedatectl`, `ip route`, `ss -tulnp`. `man <cmd>` explains a command.\n`hint` gives the next hint for this blade. Tab completes, Up/Down recalls history, `ssh <blade>` switches host, `tutorial`, `learn`, and `wait` passes 1 tick if the shift has a clock.';
+  const HELP = 'This terminal is a simulation, not a real Linux machine. It has its own files, processes and services, and runs a chosen set of commands.\nFiles: ls cd pwd cat less head tail cp mv rm mkdir touch ln chmod chown find tar gzip du df\nText: grep sort uniq wc cut tr sed awk, with pipes, > and >>, variables, $(...), loops\nSystem: systemctl journalctl ps kill renice free lsblk id usermod passwd timedatectl ip ss, and the package tools of this distro\nLooking around costs nothing. `man <cmd>` explains a command and `hint` gives the next hint for this blade.\nTab completes, Up/Down recalls history, `ssh <blade>` switches host, `tutorial`, `learn`, and `wait` passes 1 tick if the shift has a clock.';
 
   // Real commands the lab does not simulate. Saying so matters: "not found" would tell a learner they are wrong.
   const REAL_COMMANDS = new Set(('alias apropos at atq atrm awk base64 basename bash batch bg blkid bzip2 cd chage chattr chfn chgrp chown chsh cmp comm cp cpio crontab cut '
@@ -104,84 +142,7 @@
     + 'udevadm ulimit umask umount unexpand uniq unset unxz unzip update-grub update-rc.d updatedb uptime useradd userdel vi vim visudo vmstat w wall watch wc wget whatis whereis '
     + 'which who whoami xargs xfs_repair xz zcat zip').split(' '));
 
-  // ---- Shell syntax ---------------------------------------------------------
-
-  // Splits a line into pipelines joined by && || ;. Each pipeline is a list of { argv, redirs }.
-  function parseLine(line) {
-    const tokens = [];
-    let word = null;
-    const push = () => { if (word !== null) tokens.push({ word }); word = null; };
-    for (let i = 0; i < line.length; i++) {
-      const c = line[i];
-      if (c === '\\') {
-        if (i + 1 >= line.length) return { error: 'unexpected end of line after \\' };
-        word = (word ?? '') + line[++i];
-      } else if (c === "'" || c === '"') {
-        const close = line.indexOf(c, i + 1);
-        if (close < 0) return { error: `unexpected end of line while looking for matching \`${c}'` };
-        word = (word ?? '') + line.slice(i + 1, close);
-        i = close;
-      } else if (c === '$' && line[i + 1] === '(' || c === '`') {
-        return { unsupported: 'Command substitution is not simulated in this lab.' };
-      } else if (/\s/.test(c)) {
-        push();
-      } else if (c === '#' && word === null) {
-        break;
-      } else if (/[|&;<>]/.test(c)) {
-        const rest = line.slice(i);
-        const redir = rest.match(/^(&>>|&>|>&|>>|>\||>|<)(\d(?!\S))?/);
-        if (redir) {
-          let fd = redir[1] === '<' ? '0' : '1';
-          if (word !== null && /^\d$/.test(word) && redir[1][0] !== '&') { fd = word; word = null; }
-          push();
-          const dup = redir[1] === '>&' ? redir[2] : undefined;
-          tokens.push({ redir: redir[1], fd, dup });
-          i += (dup === undefined ? redir[1].length : redir[0].length) - 1;
-          continue;
-        }
-        push();
-        const op = rest.match(/^(&&|\|\||\||;|&)/)[1];
-        tokens.push({ op });
-        i += op.length - 1;
-      } else {
-        word = (word ?? '') + c;
-      }
-    }
-    push();
-
-    const lists = [];
-    let joiner = ';';
-    let pipeline = [{ argv: [], redirs: [] }];
-    const syntax = (what) => ({ error: `syntax error near unexpected token \`${what}'` });
-    const isEmpty = (cmd) => !cmd.argv.length && !cmd.redirs.length;
-    for (let i = 0; i < tokens.length; i++) {
-      const t = tokens[i];
-      const cmd = pipeline[pipeline.length - 1];
-      if (t.word !== undefined) {
-        cmd.argv.push(t.word);
-      } else if (t.redir) {
-        if (t.dup !== undefined) {
-          cmd.redirs.push({ op: 'dup', fd: t.fd, target: t.dup });
-        } else {
-          const next = tokens[++i];
-          if (!next || next.word === undefined) return syntax(next?.op || 'newline');
-          cmd.redirs.push({ op: t.redir, fd: t.fd, target: next.word });
-        }
-      } else {
-        if (isEmpty(cmd)) return syntax(t.op);
-        if (t.op === '|') {
-          pipeline.push({ argv: [], redirs: [] });
-        } else {
-          lists.push({ joiner, pipeline });
-          joiner = t.op === '&' ? ';' : t.op;
-          pipeline = [{ argv: [], redirs: [] }];
-        }
-      }
-    }
-    if (!isEmpty(pipeline[pipeline.length - 1])) lists.push({ joiner, pipeline });
-    else if (pipeline.length > 1 || joiner !== ';') return syntax('newline');
-    return { lists };
-  }
+  // ---- Options ----------------------------------------------------------------
 
   // getopt-style: `valued` names the options that take a value ("G", "groups").
   function options(args, valued = []) {
@@ -336,8 +297,144 @@
         rhel: 'root    ALL=(ALL)       ALL\n%wheel  ALL=(ALL)       ALL',
         suse: "# Changed for this rack, so that wheel decides who may use sudo:\n# Defaults targetpw   # ask for the password of the target user i.e. root\n# ALL   ALL=(ALL) ALL   # WARNING! Only use this together with 'Defaults targetpw'!\nroot    ALL=(ALL) ALL\n%wheel  ALL=(ALL) ALL",
       }[b.distroFamily];
+      case '/etc/hostname': return b.id;
       default: return h.files[path].log ? journalLines(x).join('\n') : h.files[path].text ?? '(binary or empty file)';
     }
+  }
+
+  // The exact content of a file, with the line end that the texts above leave out.
+  function textOf(x, path) {
+    const f = x.h.files[path];
+    if (f.dev) return '';
+    if (f.raw) return f.text;
+    if (f.text === undefined && !f.log && !WRITTEN.has(path)) return f.size ? '(binary file)\n' : '';
+    const text = fileText(x, path);
+    return `${text}${text ? '\n' : ''}${f.extra ?? ''}`;
+  }
+
+  // Files that fileText() builds from the host. The accounts can only be changed with their own tools here.
+  const ACCOUNTS = new Set(['/etc/passwd', '/etc/group', '/etc/shadow', '/etc/sudoers']);
+  const WRITTEN = new Set([...ACCOUNTS, '/etc/os-release', '/etc/hosts', '/etc/hostname']);
+
+  // Where a learner may put files without touching the system.
+  const isPrivate = (path) => /^\/(root|tmp|home|opt|mnt|media|srv|var\/tmp)(\/|$)/.test(path);
+  const isService = (x, path) => path.startsWith(`/var/log/${x.n.pkg}/`) || path.startsWith(`/var/spool/${x.n.pkg}/`);
+  const isFull = (h) => HOST.diskUsed(h) >= HOST.DISK_SIZE;
+  const FULL = 'write error: No space left on device';
+
+  // Ends the typed line with a result such as damage. The message of the thrown error is never shown.
+  function halt(x, result) {
+    x.stop = result;
+    throw new BOX.ShellError('stopped');
+  }
+
+  function setText(x, path, text) {
+    const { h } = x;
+    const f = h.files[path];
+    const old = textOf(x, path);
+    if (f.dev || text === old) return;
+    const grows = text.startsWith(old);
+    if (text.length > old.length && isFull(h)) throw new BOX.ShellError(FULL);
+    if (f.mine) Object.assign(f, { text, raw: true, size: text.length });
+    else if (path.startsWith('/var/log/')) {
+      if (grows && f.log) f.extra = (f.extra ?? '') + text.slice(old.length);
+      else Object.assign(f, { text, raw: true, log: false, size: text ? (grows ? f.size : 0) + text.length - (grows ? old.length : 0) : 0 });
+    } else if (text === '') halt(x, damage(x, `That empties ${path}, a file the system depends on.`));
+    else if (ACCOUNTS.has(path)) halt(x, notSimulated(`Editing ${path} by hand`));
+    else if (WRITTEN.has(path)) {
+      if (!grows) halt(x, notSimulated(`Rewriting ${path}`));
+      f.extra = (f.extra ?? '') + text.slice(old.length);
+    } else if (f.text === undefined) halt(x, damage(x, `That overwrites the program ${path}.`));
+    else Object.assign(f, { text, raw: true });
+    if (!isPrivate(path)) x.changed = true;
+  }
+
+  // The blade's files in the form that sandbox.js expects of st.fs: a Map from path to node.
+  function filesOf(x) {
+    const { h } = x;
+    const views = new Map();
+    const moved = new Map();
+    const view = (path) => {
+      const f = h.files[path];
+      const seen = views.get(f);
+      if (seen) { seen.path = path; return seen; }
+      const v = {
+        get t() { return f.link !== undefined ? 'l' : f.dir ? 'd' : f.dev ? 'c' : 'f'; },
+        get c() { return f.link ?? (f.dir ? '' : textOf(x, v.path)); },
+        set c(text) { setText(x, v.path, text); },
+        get mode() { return f.mode; },
+        set mode(mode) { f.mode = mode; },
+        get own() { return f.owner; },
+        set own(name) { if (name !== f.owner) { if (!f.mine) halt(x, notSimulated(`Changing the owner of ${v.path}`)); f.owner = name; } },
+        get grp() { return f.group; },
+        set grp(name) { if (name !== f.group) { if (!f.mine) halt(x, notSimulated(`Changing the group of ${v.path}`)); f.group = name; } },
+        get size() { return f.link ? f.link.length : f.mine || f.size >= 1e5 || f.dir || (f.text === undefined && !f.log && !WRITTEN.has(v.path)) ? f.size : textOf(x, v.path).length; },
+        set size(size) { /* follows from the content */ },
+      };
+      Object.defineProperty(v, 'path', { value: path, writable: true });
+      Object.defineProperty(v, 'file', { value: f });
+      views.set(f, v);
+      return v;
+    };
+    const get = (path) => {
+      if (has(h.files, path)) return view(path);
+      const m = path.match(/^\/proc\/(\d+)(\/fd(\/\d+)?)?$/);
+      if (!m || !h.procs.some((p) => p.pid === Number(m[1]))) return undefined;
+      const plainNode = { mode: 0o555, own: 'root', grp: 'root', size: 0 };
+      if (!m[3]) return { ...plainNode, t: 'd', c: '' };
+      const open = openFile(h, path);
+      if (!open) return undefined;
+      if (!open.deleted) return get(open.path);
+      return {
+        ...plainNode, t: 'f', size: open.size,
+        get c() { return open.size ? '(log text)\n' : ''; },
+        set c(text) {
+          if (text !== '' && isFull(h)) throw new BOX.ShellError(FULL);
+          if (text === '') open.size = 0;
+          x.changed = true;
+        },
+      };
+    };
+    return {
+      get,
+      has: (path) => get(path) !== undefined,
+      keys: () => Object.keys(h.files),
+      values: () => Object.keys(h.files).map(view),
+      delete(path) {
+        if (!has(h.files, path)) return false;
+        const f = h.files[path];
+        if (path === HOST.helperPath(x.n)) halt(x, damage(x, `The team still uses ${path}. It only has the wrong rights.`));
+        if (!f.mine && !isService(x, path)) halt(x, damage(x, `Deleting ${path} breaks something that depends on it.`));
+        // A program that has the file open keeps the space until it closes it.
+        const fds = h.procs.flatMap((p) => p.fds).filter((fd) => fd.path === path && !fd.deleted);
+        moved.set(f, { path, fds, text: f.dir ? '' : textOf(x, path) });
+        for (const fd of fds) Object.assign(fd, { deleted: true, size: f.size });
+        delete h.files[path];
+        if (!isPrivate(path)) x.changed = true;
+        return true;
+      },
+      set(path, node) {
+        const old = h.files[path];
+        const from = node.file;
+        if (old && !old.mine && old !== from) halt(x, notSimulated(`Replacing ${path}`));
+        if (from) {
+          const was = moved.get(from);
+          for (const fd of was?.fds ?? []) { delete fd.size; Object.assign(fd, { path, deleted: false }); }
+          if (was && !isService(x, path)) Object.assign(from, { mine: true, ...(from.dir ? {} : { text: was.text, raw: true, log: false }) });
+          h.files[path] = from;
+        } else {
+          const size = node.t === 'd' ? 4096 : node.size >= 1e5 ? node.size : node.c.length;
+          if (node.t !== 'd' && size && isFull(h)) throw new BOX.ShellError(FULL);
+          const root = (name) => (name === 'lab' ? 'root' : name);
+          h.files[path] = {
+            mode: node.mode, size, owner: root(node.own), group: root(node.grp), mine: !isService(x, path),
+            ...(node.t === 'd' ? { dir: true } : node.t === 'l' ? { link: node.c } : { text: node.c, raw: true }),
+          };
+        }
+        if (!isPrivate(path)) x.changed = true;
+      },
+      [Symbol.iterator]: () => Object.keys(h.files).map((p) => [p, view(p)])[Symbol.iterator](),
+    };
   }
 
   // Resolves /proc/<pid>/fd/<n> to the open file behind it.
@@ -346,111 +443,40 @@
     return m && h.procs.find((p) => p.pid === Number(m[1]))?.fds.find((f) => f.fd === Number(m[2]));
   }
 
-  function readFile(x, path, name) {
-    const { h, b } = x;
-    if (has(h.files, path)) {
-      return h.files[path].dir ? fail(`${name}: ${path}: Is a directory`) : diag(fileText(x, path));
-    }
-    if (openFile(h, path)) return diag('(log text)');
-    const missing = `${name}: ${path}: No such file or directory`;
-    if (!/^\/var\/log\/(auth\.log|syslog|secure|messages)$/.test(path)) return fail(missing);
-    return fail(!b.sysLog.startsWith('/')
-      ? `${missing}\n(${b.distroName} does not install a syslog service by default. Read the journal with journalctl.)`
-      : `${missing}\n(${b.distroName} uses ${b.authLog}. journalctl works on every blade.)`);
-  }
-
-  // Handles `cmd > path`, `cmd >> path`, `| tee path` and `truncate`. Returns null when nothing happens.
-  function writeFile(x, path, append) {
-    const { h } = x;
-    if (path === '/dev/null') return null;
-    const open = openFile(h, path);
-    if (open && !open.deleted) return writeFile(x, open.path, append);
-    if (open) {
-      if (append) return HOST.diskUsed(h) >= HOST.DISK_SIZE ? fail('bash: write error: No space left on device') : done();
-      open.size = 0;
-      return done();
-    }
-    if (has(h.files, path) && h.files[path].dir) return fail(`bash: ${path}: Is a directory`);
-    if (has(h.files, path)) {
-      if (append) return HOST.diskUsed(h) >= HOST.DISK_SIZE ? fail('bash: write error: No space left on device') : done();
-      if (!path.startsWith('/var/log/')) return damage(x, `That empties ${path}, a file the system depends on.`);
-      Object.assign(h.files[path], { size: 0, text: '' });
-      return done();
-    }
-    if (path.startsWith('/proc/') || !has(h.files, path.replace(/\/[^/]*$/, '') || '/')) return fail(`bash: ${path}: No such file or directory`);
-    h.files[path] = { mode: 0o644, size: 0, owner: 'root', group: 'root', text: '' };
-    return done();
-  }
-
   const childrenOf = (h, path) => {
     const base = path === '/' ? '/' : `${path}/`;
     return Object.keys(h.files).filter((p) => p !== '/' && p.startsWith(base) && !p.slice(base.length).includes('/')).sort();
   };
 
+  // Only for what is not a plain directory: the open files of a process, and the session directory with its many files.
   function ls(x, args) {
     const { h } = x;
     const { opts, rest } = options(args);
-    const long = opts.l || opts.n;
-    const line = (path, label) => {
-      const f = h.files[path];
-      return long ? `${modeString(f)} 1 ${f.owner.padEnd(5)} ${f.group.padEnd(7)} ${String(opts.h ? human(f.size) : f.size).padStart(11)} ${label}` : label;
-    };
-    return each(rest.length ? rest.map(clean) : ['/root'], (path) => {
-      const fds = path.match(/^\/proc\/(\d+)\/fd$/);
-      if (fds) {
-        const p = h.procs.find((q) => q.pid === Number(fds[1]));
-        if (p) return diag(['0 -> /dev/null', ...p.fds.map((f) => `${f.fd} -> ${f.path}${f.deleted ? ' (deleted)' : ''}`)].join('\n'));
-      }
-      if (/[*?]/.test(path)) {
-        const found = expand(h, path);
-        return found.length ? diag(found.map((p) => line(p, p)).join('\n')) : fail(`ls: cannot access '${path}': No such file or directory`, 2);
-      }
-      if (!has(h.files, path)) return fail(`ls: cannot access '${path}': No such file or directory`, 2);
-      const f = h.files[path];
-      if (!f.dir || opts.d) return diag(line(path, path));
-      const names = childrenOf(h, path).map((p) => line(p, p.slice(p.lastIndexOf('/') + 1)));
-      if (f.entries) names.push(long ? '-rw------- 1 www   www               0 sess_0a1f3c' : 'sess_0a1f3c', `... (${f.entries} session files)`);
-      return { ...diag(names.join('\n')), lines: f.entries ? names.length - 2 + f.entries : names.length };
-    });
+    if (rest.length > 1) return null;
+    const path = x.at(rest[0] ?? '.');
+    const pid = path.match(/^\/proc\/(\d+)\/fd$/)?.[1];
+    if (pid) {
+      const p = h.procs.find((q) => q.pid === Number(pid));
+      return p ? diag(['0 -> /dev/null', ...p.fds.map((f) => `${f.fd} -> ${f.path}${f.deleted ? ' (deleted)' : ''}`)].join('\n')) : null;
+    }
+    const count = has(h.files, path) && !opts.d ? h.files[path].entries : 0;
+    if (!count) return null;
+    const names = childrenOf(h, path).map((p) => p.slice(path.length + 1));
+    names.push(opts.l ? '-rw------- 1 www www 0 sess_0a1f3c' : 'sess_0a1f3c', `... (${count} session files)`);
+    return { ...diag(names.join('\n')), lines: names.length - 2 + count };
   }
 
-  // Expands a trailing * the way the shell would.
-  function expand(h, path) {
-    const re = new RegExp(`^${path.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]')}$`);
-    return Object.keys(h.files).filter((p) => re.test(p));
-  }
-
+  // The session files are only a number here, so names for them are read as "all of them". Other files go to the common rm.
   function rm(x, args) {
     const { h, n } = x;
     const { opts, rest } = options(args);
-    const recursive = opts.r || opts.R || opts.recursive;
-    const force = opts.f || opts.force;
-    if (!rest.length) return force ? plain() : fail('rm: missing operand');
-    const missing = (p) => (force ? plain() : fail(`rm: cannot remove '${p}': No such file or directory`));
-    return each(rest.map(clean), (path) => {
-      const sessions = `/var/spool/${n.pkg}/sessions`;
-      if (path === `${sessions}/*` && has(h.files, sessions)) {
-        if (h.files[sessions].entries > 100000) return fail('bash: /usr/bin/rm: Argument list too long', 126);
-        h.files[sessions].entries = 0;
-        return done();
-      }
-      if (/^(\/var\/log(\/\*)?|\/var\/log\/\*\.log)$/.test(path) && recursive) return damage(x, 'That deletes every log on the host.');
-      const targets = /[*?]/.test(path) ? expand(h, path) : [path];
-      if (!targets.length || (targets.length === 1 && !has(h.files, targets[0]))) return missing(path);
-      for (const p of targets) {
-        const f = h.files[p];
-        if (f.dir && !recursive) return fail(`rm: cannot remove '${p}': Is a directory`);
-        if (p === HOST.helperPath(n)) return damage(x, `The team still uses ${p}. It only has the wrong rights.`);
-        if (p !== sessions && !p.startsWith(`/var/log/${n.pkg}/`)) return damage(x, `Deleting ${p} breaks something that depends on it.`);
-      }
-      for (const p of targets) {
-        for (const proc of h.procs) {
-          for (const fd of proc.fds) if (fd.path === p && !fd.deleted) Object.assign(fd, { deleted: true, size: h.files[p].size });
-        }
-        delete h.files[p];
-      }
-      return done();
-    });
+    const sessions = `/var/spool/${n.pkg}/sessions`;
+    if ((opts.r || opts.R || opts.recursive) && rest.some((p) => x.at(p) === '/')) return fail("rm: it is dangerous to operate recursively on '/'\nrm: use --no-preserve-root to override this failsafe");
+    if ((opts.r || opts.R || opts.recursive) && rest.some((p) => x.at(p) === '/var/log')) return damage(x, 'That deletes every log on the host.');
+    if (rest.length !== 1 || !/^sess[\w]*\*$|^\*$/.test(rest[0].split('/').pop()) || x.at(rest[0].replace(/[^/]*$/, '') || '.') !== sessions || !has(h.files, sessions)) return null;
+    if (h.files[sessions].entries > 100000) return fail('bash: /usr/bin/rm: Argument list too long', 126);
+    h.files[sessions].entries = 0;
+    return done();
   }
 
   function chmod(x, args) {
@@ -461,11 +487,16 @@
     const [spec, ...paths] = args.filter((a) => !isFlag(a));
     if (!spec) return fail('chmod: missing operand');
     if (!paths.length) return fail(`chmod: missing operand after '${spec}'`);
-    return each(paths.map(clean), (path) => {
+    return each(paths, (typed) => {
+      const path = x.at(typed);
       if (applyMode({ mode: 0 }, spec) === null) return fail(`chmod: invalid mode: '${spec}'`);
-      if (!has(h.files, path)) return fail(`chmod: cannot access '${path}': No such file or directory`);
+      if (!has(h.files, path)) return fail(`chmod: cannot access '${typed}': No such file or directory`);
       const file = h.files[path];
       const next = applyMode(file, spec);
+      if (file.mine) {
+        for (const p of recursive ? BOX.tree(x.st, path) : [path]) h.files[p].mode = applyMode(h.files[p], spec);
+        return plain(args.some((a) => /^-\w*v/.test(a)) ? `mode of '${typed}' changed to ${octal(next)}` : '');
+      }
       if (recursive && file.dir) return damage(x, `A recursive mode change on ${path} gives directories, programs and secrets the same mode.`);
       if (next & 0o002 && !(next & 0o1000)) return damage(x, `Mode ${octal(next)} lets every user change ${path}.`);
       if (/^\/usr\/bin\/(passwd|sudo|su)$/.test(path) && !(next & 0o4000)) return damage(x, `${path} needs SUID, so ordinary users could no longer use it.`);
@@ -482,18 +513,24 @@
 
   function find(x, args) {
     const { h, n } = x;
-    const start = clean(args[0] && !args[0].startsWith('-') ? args[0] : '/root');
-    if (!has(h.files, start)) return fail(`find: '${start}': No such file or directory`);
+    const typed = args[0] && !/^[-(!]/.test(args[0]) ? args[0] : '.';
+    const start = x.at(typed);
+    if (!has(h.files, start)) return fail(`find: '${typed}': No such file or directory`);
+    const shown = (p) => (p === start ? typed : `${typed.replace(/\/$/, '')}/${p.slice(start === '/' ? 1 : start.length + 1)}`);
     const value = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] ?? '' : undefined);
     const known = ['-perm', '-type', '-name', '-size', '-user', '-xdev', '-mount', '-delete', '-exec', '-print', '-print0', '-ls', '-maxdepth', '-mtime', '-mmin', '-links', '-path'];
     const exec = args.indexOf('-exec');
     const tests = (exec < 0 ? args : args.slice(0, exec)).filter((a) => /^-[a-z]/.test(a) && !/^-[ugo]?[+=]/.test(a) && !/^-u[+=]?s$/.test(a));
     const odd = tests.find((a) => !known.includes(a));
-    if (odd) return /^-(newer|empty|group|nouser|nogroup|iname|regex|inum|not|or|and|a|o|ok|execdir|atime|ctime|amin|cmin|prune|depth|mindepth|printf)$/.test(odd) ? notSimulated(`find ${odd}`) : fail(`find: unknown predicate \`${odd}'`);
+    // The common find knows more tests, but not the many session files.
+    if (args.some((a) => ['!', '(', '-o', '-or', '-not', '-a', '-and', '-iname', '-group', '-empty', '-mindepth'].includes(a)) || (args[1] && !args[1].startsWith('-') && !args[0].startsWith('-'))) return null;
+    if (odd) return /^-(newer|nouser|nogroup|regex|inum|ok|execdir|atime|ctime|amin|cmin|prune|depth|printf)$/.test(odd) ? notSimulated(`find ${odd}`) : fail(`find: unknown predicate \`${odd}'`);
     const type = value('-type');
     const name = value('-name');
     const size = value('-size')?.match(/^([+-]?)(\d+)([ckMG]?)$/);
     const perm = value('-perm');
+    const depth = value('-maxdepth');
+    const user = value('-user');
     if (args.includes('-size') && !size) return fail(`find: invalid -size type \`${value('-size')}'`);
     let bits = null;
     if (perm !== undefined) {
@@ -505,7 +542,11 @@
     const base = start === '/' ? '/' : `${start}/`;
     const hits = Object.keys(h.files).filter((p) => (p === start || p.startsWith(base))).filter((p) => {
       const f = h.files[p];
-      if (type && type !== (f.dir ? 'd' : 'f')) return false;
+      if (type && type !== (f.dir ? 'd' : f.link !== undefined ? 'l' : f.dev ? 'c' : 'f')) return false;
+      if (depth !== undefined && (p === start ? 0 : p.slice(base.length).split('/').length) > Number(depth)) return false;
+      if (user !== undefined && f.owner !== user) return false;
+      // Everything outside the session directory is new, so "older than" finds nothing there.
+      if (/^\+/.test(value('-mtime') ?? value('-mmin') ?? '')) return false;
       if (nameRe && !nameRe.test(p.slice(p.lastIndexOf('/') + 1))) return false;
       if (bits !== null) {
         if (perm[0] === '-' ? (f.mode & bits) !== bits : perm[0] === '/' ? !(f.mode & bits) : f.mode !== bits) return false;
@@ -524,20 +565,25 @@
     if (exec >= 0 && !['+', ';'].includes(args[args.length - 1])) return fail("find: missing argument to `-exec'");
     if (args.includes('-delete') || run?.[0] === 'rm') return deleteFound(x, hits, sessions, count);
     if (run) {
-      if (['chmod', 'ls', 'stat', 'truncate'].includes(run[0])) return hits.length ? HANDLERS[run[0]](x, [...run.slice(1), ...hits]) : plain();
-      return notSimulated(`find -exec ${run[0]}`);
+      const cmd = args.slice(exec + 1, args.length - 1);
+      const calls = args[args.length - 1] === '+' ? (hits.length ? [cmd.flatMap((w) => (w === '{}' ? hits.map(shown) : [w]))] : []) : hits.map((p) => cmd.map((w) => w.replaceAll('{}', shown(p))));
+      const raw = { out: '', err: '', code: 0 };
+      for (const call of calls) {
+        const r = BOX.invoke(x.st, call, '');
+        raw.out += r.out;
+        raw.err += r.err;
+        if (x.stop) break;
+      }
+      return { raw };
     }
-    const out = args.includes('-ls') ? hits.map((p) => `${modeString(h.files[p])} ${h.files[p].owner} ${h.files[p].size} ${p}`) : [...hits];
-    if (count) out.push(`${sessions}/sess_0a1f3c`, `... (${count} session files)`);
+    const out = args.includes('-ls') ? hits.map((p) => `${modeString(h.files[p])} ${h.files[p].owner} ${h.files[p].size} ${shown(p)}`) : hits.map(shown);
+    if (count) out.push(`${shown(sessions)}/sess_0a1f3c`, `... (${count} session files)`);
     return { ...diag(out.join('\n')), lines: hits.length + count, found: { hits, sessions, count } };
   }
 
   function deleteFound(x, hits, sessions, count) {
-    const files = hits.filter((p) => !x.h.files[p].dir);
-    if (files.length || hits.length > 1) {
-      const r = rm(x, ['-rf', ...(files.length ? files : hits)]);
-      if (r.bad) return r;
-    }
+    // Directories go last, so that they are empty by then.
+    for (const p of [...hits].reverse()) if (!x.h.files[p].dir || hits.length > 1) x.st.fs.delete(p);
     if (count) x.h.files[sessions].entries = 0;
     return done();
   }
@@ -546,16 +592,16 @@
     const { h } = x;
     const { opts, rest } = options(args, ['d', 'max-depth']);
     const depth = opts.s ? 0 : Number(opts.d ?? opts['max-depth'] ?? 9);
-    return each(rest.length ? rest.map(clean) : ['/root'], (raw) => {
-      const roots = /[*?]/.test(raw) ? expand(h, raw) : [raw];
-      if (!roots.length || !has(h.files, roots[0])) return fail(`du: cannot access '${raw}': No such file or directory`);
+    return each(rest.length ? rest : ['.'], (raw) => {
+      const roots = [x.at(raw)];
+      if (!has(h.files, roots[0])) return fail(`du: cannot access '${raw}': No such file or directory`);
       const total = (dirPath) => Object.keys(h.files).filter((p) => p === dirPath || p.startsWith(dirPath === '/' ? '/' : `${dirPath}/`))
         .reduce((sum, p) => sum + (opts.inodes ? 1 + (h.files[p].entries || 0) : h.files[p].size), 0);
       const level = (p, root) => (p === root ? 0 : p.slice(root === '/' ? 1 : root.length + 1).split('/').length);
       const lines = roots.flatMap((root) => Object.keys(h.files)
         .filter((p) => p === root || (p.startsWith(root === '/' ? '/' : `${root}/`) && (h.files[p].dir || opts.a) && level(p, root) <= depth))
         .sort((p, q) => (p === root ? 1 : q === root ? -1 : p < q ? 1 : -1))
-        .map((p) => `${opts.inodes ? total(p) : opts.h ? human(total(p)) : Math.ceil(total(p) / 1024)}\t${p}`));
+        .map((p) => `${opts.inodes ? total(p) : opts.h ? human(total(p)) : Math.ceil(total(p) / 1024)}\t${p === root ? raw : `${raw.replace(/\/$/, '')}/${p.slice(root === '/' ? 1 : root.length + 1)}`}`));
       return diag(lines.join('\n'));
     });
   }
@@ -1092,6 +1138,7 @@
   function setZone(x, zone) {
     if (!has(ZONES, zone)) return fail(`Failed to set time zone: Invalid or not installed time zone '${zone}'`);
     x.h.zone = zone === 'Etc/UTC' ? 'UTC' : zone;
+    x.h.files['/etc/localtime'].link = `../usr/share/zoneinfo/${zone}`;
     return done();
   }
 
@@ -1142,7 +1189,16 @@
     if (args.some((a) => /^(-s|--set)/.test(a))) return setClock(x);
     const utc = args.includes('-u');
     const t = stamp(now(x.h) + (utc ? 0 : ZONES[x.h.zone] * 3600000));
-    return diag(`${t.wd} ${t.mon} ${t.day} ${t.time} ${utc ? 'UTC' : ZONE_ABBR[x.h.zone]} ${t.year}`);
+    const zone = utc ? 'UTC' : ZONE_ABBR[x.h.zone];
+    const format = args.find((a) => a.startsWith('+'));
+    if (format) {
+      const [Y, m, d] = t.iso.split('-');
+      const [H, M, S] = t.time.split(':');
+      const parts = { Y, m, d, H, M, S, F: t.iso, T: t.time, y: Y.slice(2), a: t.wd, b: t.mon, Z: zone, s: String(Math.floor(now(x.h) / 1000)), R: `${H}:${M}`, '%': '%' };
+      const odd = [...format.matchAll(/%(.)/g)].find(([, c]) => !has(parts, c));
+      return odd ? notSimulated(`date ${odd[0]}`) : diag(format.slice(1).replace(/%(.)/g, (all, c) => parts[c]));
+    }
+    return diag(`${t.wd} ${t.mon} ${t.day} ${t.time} ${zone} ${t.year}`);
   }
 
   function curl(x, args) {
@@ -1286,14 +1342,8 @@
     const [db, ...keys] = args;
     const paths = { hosts: '/etc/hosts', passwd: '/etc/passwd', group: '/etc/group', shadow: '/etc/shadow' };
     if (!has(paths, db ?? '')) return fail(db ? `Unknown database: ${db}` : 'getent: wrong number of arguments');
-    const lines = fileText(x, paths[db]).split('\n').filter((l) => !keys.length || keys.includes(db === 'hosts' ? l.split(/\s+/)[1] : l.split(':')[0]));
+    const lines = textOf(x, paths[db]).split('\n').filter((l) => l).filter((l) => !keys.length || keys.includes(db === 'hosts' ? l.split(/\s+/)[1] : l.split(':')[0]));
     return lines.length ? diag(lines.join('\n')) : { ...diag('(no entry)'), exitCode: 2 };
-  }
-
-  function readers(x, args, name) {
-    const paths = args.filter((a) => !a.startsWith('-') && !(name !== 'cat' && /^\d+$/.test(a)));
-    if (!paths.length) return fail(`${name}: name a file to read`);
-    return each(paths, (p) => (p === '/dev/null' ? plain() : readFile(x, clean(p), name)));
   }
 
   function topOutput(x) {
@@ -1304,30 +1354,39 @@
   }
 
   const HANDLERS = {
-    cat: (x, a) => readers(x, a, 'cat'),
-    less: (x, a) => readers(x, a, 'less'),
-    more: (x, a) => readers(x, a, 'more'),
-    head: (x, a) => cut(readers(x, a, 'head'), 'head', a),
-    tail: (x, a) => cut(readers(x, a, 'tail'), 'tail', a),
-    grep: (x, a) => {
-      const words = operands(a);
-      if (words.length < 2) return fail(words.length ? 'grep: name a file to search, or pipe text into it' : 'Usage: grep [OPTION]... PATTERNS [FILE]...', 2);
-      const file = readers(x, words.slice(1), 'grep');
-      return file.exitCode ? file : grepText(file, a);
+    exit: () => unsupported('This is the only login on the blade, so it stays open. `ssh <blade>` switches to another host.'),
+    logout: () => HANDLERS.exit(),
+    history: (x) => plain(x.h.shell.history.map((l, i) => `${String(i + 1).padStart(5)}  ${l}`).join('\n')),
+    vi: () => unsupported('There is no editor in this terminal. `echo text >> file` and `sed -i` change files, and Drills on the start screen has vi practice.'),
+    free: ({ h }, a) => {
+      const used = 900 + Math.round(h.procs.reduce((sum, p) => sum + p.mem, 0) * 80);
+      const cell = (m) => (a.some((o) => /^-\w*h|^--human/.test(o)) ? `${(m / 1024).toFixed(1)}Gi` : a.some((o) => /^-\w*m|^--mebi/.test(o)) ? String(m) : a.some((o) => /^-\w*g|^--gibi/.test(o)) ? String(Math.floor(m / 1024)) : String(m * 1024)).padStart(12);
+      return diag(`               total        used        free      shared  buff/cache   available\nMem:   ${[7940, used, 7940 - used - 2100, 12, 2100, 7940 - used - 200].map(cell).join('')}\nSwap:  ${[2048, 0, 2048].map(cell).join('')}`);
     },
-    echo: (x, a) => plain((a[0] === '-n' || a[0] === '-e' ? a.slice(1) : a).join(' ')),
-    printf: (x, a) => plain(a.join(' ')),
-    ':': () => plain(),
-    true: () => plain(),
-    false: () => fail(''),
-    whoami: () => plain('root'),
-    pwd: () => plain('/root'),
+    lsblk: () => diag('NAME   MAJ:MIN RM SIZE RO TYPE MOUNTPOINTS\nvda    253:0    0  40G  0 disk \n└─vda1 253:1    0  40G  0 part /'),
+    mount: (x, a) => (operands(a).length || a.includes('-a') ? notSimulated('Mounting') : diag('/dev/vda1 on / type ext4 (rw,relatime)\nproc on /proc type proc (rw,nosuid,nodev,noexec,relatime)\nsysfs on /sys type sysfs (rw,nosuid,nodev,noexec,relatime)')),
+    who: (x) => diag(`root     pts/0        ${stamp(now(x.h) + ZONES[x.h.zone] * 3600000).iso} 00:02 (${x.n.gw})`),
+    nproc: () => diag('4'),
+    arch: () => diag('x86_64'),
+    tty: () => plain('/dev/pts/0'),
+    logname: () => plain('root'),
+    printenv: (x, a) => {
+      const { vars, exported } = x.st;
+      const names = operands(a);
+      const found = (names.length ? names : [...exported]).filter((v) => exported.has(v) && vars[v] !== undefined);
+      return { ...plain(found.map((v) => (names.length ? vars[v] : `${v}=${vars[v]}`)).join('\n')), exitCode: found.length < names.length ? 1 : 0 };
+    },
     hostname: (x) => diag(x.b.id),
     hostnamectl: ({ b }, a) => (a.length && a[0] !== 'status'
       ? notSimulated('Changing the host name')
       : diag(`   Static hostname: ${b.id}\n  Operating System: ${b.distroName}\n            Kernel: Linux 6.8.0\n      Architecture: x86-64`)),
     lsb_release: ({ b }) => diag(`Description:\t${b.distroName}`),
-    uname: ({ b }, a) => diag(a.length ? `Linux ${b.id} 6.8.0 x86_64 GNU/Linux` : 'Linux'),
+    uname: ({ b }, a) => {
+      const flags = a.map((o) => ({ '--all': 'a', '--kernel-release': 'r', '--nodename': 'n', '--machine': 'm', '--kernel-name': 's' })[o] ?? o.replace(/^-/, '')).join('') || 's';
+      const parts = [['s', 'Linux'], ['n', b.id], ['r', '6.8.0'], ['v', '#1 SMP'], ['m', 'x86_64'], ['o', 'GNU/Linux']];
+      const odd = [...flags].find((f) => !'asnrvmopi'.includes(f));
+      return odd ? fail(`uname: invalid option -- '${odd}'`) : diag(parts.filter(([f]) => flags.includes('a') || flags.includes(f)).map(([, text]) => text).join(' '));
+    },
     uptime: ({ h }) => diag(` ${stamp(now(h) + ZONES[h.zone] * 3600000).time} up 12 days, 1 user, ${load(h)}`),
     top: topOutput,
     ps,
@@ -1349,14 +1408,6 @@
     du,
     lsof,
     ls,
-    stat: (x, a) => {
-      const paths = operands(a).map(clean).filter((p) => p.startsWith('/'));
-      if (!paths.length) return fail('stat: missing operand');
-      return each(paths, (p) => {
-        const f = x.h.files[p];
-        return has(x.h.files, p) ? diag(`  File: ${p}\n  Size: ${f.size}\nAccess: (${octal(f.mode)}/${modeString(f)})  Uid: ${f.owner}  Gid: ${f.group}`) : fail(`stat: cannot statx '${p}': No such file or directory`);
-      });
-    },
     find,
     systemctl,
     journalctl,
@@ -1369,19 +1420,19 @@
       if (!rest.length) return fail('truncate: missing file operand');
       if (!/^[-+<>/%]?\d+[KMGTkmg]?B?$/.test(size)) return fail(`truncate: Invalid number: '${size}'`);
       if (!/^0+\D*$/.test(size)) return notSimulated('A size other than 0');
-      return each(rest, (p) => writeFile(x, p, false) || plain());
+      for (const p of rest) {
+        const node = x.st.fs.get(x.at(p));
+        if (node?.t === 'd') return fail(`truncate: cannot open '${p}' for writing: Is a directory`);
+        if (node) node.c = '';
+        else if (!BOX.isDir(x.st, x.at(p).replace(/\/[^/]*$/, '') || '/')) return fail(`truncate: cannot open '${p}' for writing: No such file or directory`);
+        else x.st.fs.set(x.at(p), { t: 'f', mode: 0o666 & ~x.st.umask, own: 'root', grp: 'root', c: '' });
+      }
+      return plain();
     },
     rm,
-    mkdir: (x, a) => each(operands(a).map(clean), (p) => {
-      if (has(x.h.files, p)) return a.some((o) => /^-\w*p/.test(o)) ? plain() : fail(`mkdir: cannot create directory '${p}': File exists`);
-      const parent = p.replace(/\/[^/]*$/, '') || '/';
-      if (!has(x.h.files, parent)) return fail(`mkdir: cannot create directory '${p}': No such file or directory`);
-      x.h.files[p] = { mode: 0o755, size: 4096, dir: true, owner: 'root', group: 'root' };
-      return done();
-    }),
     chmod,
     usermod,
-    useradd,
+    useradd: (x, a) => useradd(x, a),
     passwd,
     gpasswd,
     groupadd: (x, a) => {
@@ -1413,7 +1464,7 @@
     ln: (x, a) => {
       const [from, to] = operands(a);
       const zone = from?.match(/^\/usr\/share\/zoneinfo\/(.+)$/);
-      if (!zone || to !== '/etc/localtime') return notSimulated('That link');
+      if (!zone || to !== '/etc/localtime') return null;
       if (!a.some((o) => /^-\w*f|^--force$/.test(o))) return fail("ln: failed to create link '/etc/localtime': File exists");
       if (!a.some((o) => /^-\w*s|^--symbolic$/.test(o))) return notSimulated('A hard link to a zone file');
       return setZone(x, zone[1]);
@@ -1425,102 +1476,109 @@
     ss,
     ufw: (x, a) => firewallTool(x, 'ufw', a),
     'firewall-cmd': (x, a) => firewallTool(x, 'firewall-cmd', a),
-    tee: (x, a) => {
-      const paths = operands(a);
-      const append = a.includes('-a') || a.includes('--append');
-      return paths.length ? each(paths, (p) => writeFile(x, p, append) || plain()) : plain();
+    // These two count the session files that ls and find only mention.
+    wc: (x, a, input) => (a.length === 1 && a[0] === '-l' && x.last?.lines !== undefined && x.last.out === input ? plain(String(x.last.lines)) : null),
+    xargs: (x, a, input) => {
+      if (!x.last?.found?.count || x.last.out !== input) return null;
+      const sub = a.filter((w, i) => !/^-(0|r|n|I|P)/.test(w) && !/^-(n|P)$/.test(a[i - 1] ?? '') && w !== '{}');
+      const { hits, sessions, count } = x.last.found;
+      return sub[0] === 'rm' ? deleteFound(x, hits, sessions, count) : notSimulated(`xargs ${sub[0] ?? ''}`.trim());
     },
   };
+  for (const name of ['vim', 'nano', 'emacs', 'visudo']) HANDLERS[name] = HANDLERS.vi;
   for (const name of [...Object.keys(PKG_FAMILY), 'rpm']) HANDLERS[name] = (x, a) => packages(x, name, a);
 
-  // ---- Pipes ----------------------------------------------------------------
+  // ---- Running a line -------------------------------------------------------------
 
-  function cut(result, name, args) {
-    if (result.exitCode || !result.out) return result;
-    const n = Number(args.join(' ').match(/(?:^|\s)-n?\s*(\d+)/)?.[1] ?? 10);
-    const lines = result.out.split('\n');
-    return { ...result, out: (name === 'head' ? lines.slice(0, n) : n ? lines.slice(-n) : []).join('\n'), lines: undefined };
+  // Common tools that show something about the host. echo, pwd and the like do not count as looking at it.
+  const LOOKS = new Set(['ls', 'cat', 'less', 'more', 'head', 'tail', 'grep', 'egrep', 'fgrep', 'find', 'stat', 'file', 'awk', 'sed', 'zcat']);
+  const SBIN = new Set(['usermod', 'useradd', 'groupadd', 'adduser', 'ufw']);
+  const familyOf = (name) => (name === 'rpm' ? ['rhel', 'suse'] : has(PKG_FAMILY, name) ? [PKG_FAMILY[name]] : null);
+
+  // Answers one command for sandbox.js, or returns null when its own version should run.
+  function runOnHost(x, st, typed, args, input) {
+    const { Flow } = BOX;
+    const quit = (code) => ({ out: '', err: '', code, flow: new Flow('exit', code) });
+    if (x.stop) return quit(1);
+    x.st = st;
+    const name = typed.replace(/^\/(usr\/)?s?bin\//, '');
+    const answer = (r) => {
+      if (r.raw) return x.stop ? quit(1) : r.raw;
+      if (r.kind === 'action' || r.kind === 'unsupported') { x.stop = r; return quit(1); }
+      if (r.changed) x.changed = true;
+      if (r.probe) x.probe = true;
+      // "(no match)" is a note for the learner. A pipe or $(...) must not read it as output.
+      const note = /^\(no \w+\)$/.test(r.out);
+      if (note) x.note = r.out;
+      const text = r.out && !note ? `${r.out}\n` : '';
+      x.last = { out: text, lines: r.lines, found: r.found };
+      return r.kind === 'error' ? { out: '', err: text, code: r.exitCode } : { out: text, err: '', code: r.exitCode };
+    };
+
+    if (name === 'sudo') {
+      const rest = [...args];
+      if (/^(-\w*l\w*|--list)$/.test(rest[0] ?? '')) return answer(sudoRights(x, rest.at(-1)));
+      while (rest[0]?.startsWith('-')) {
+        if (/^-[is]$/.test(rest[0]) && rest.length === 1) return answer(plain());
+        rest.splice(0, ['-u', '-g'].includes(rest[0]) ? 2 : 1);
+      }
+      return rest.length ? BOX.invoke(st, rest, input) : answer(fail('usage: sudo command [arguments]'));
+    }
+    if (args.includes('--help') && name !== 'echo') return answer(plain(has(MAN, name) ? MAN[name] : HELP));
+    if (name === 'man') return answer(plain(has(MAN, args.at(-1) ?? '') ? MAN[args.at(-1)] : `The lab has short pages for: ${Object.keys(MAN).join(', ')}.`));
+    if (name === 'help') return answer(plain(HELP));
+    if (has(HANDLERS, name)) {
+      const r = HANDLERS[name](x, args, input);
+      if (r) return answer(r);
+    }
+    if (BOX.has(name)) {
+      if (LOOKS.has(name)) x.probe = true;
+      return null;
+    }
+    if (typed.includes('/')) {
+      const f = x.h.files[x.at(typed)];
+      return f && f.text === undefined && f.mode & 0o111 && !f.dir ? answer(notSimulated(`Running ${typed}`)) : null;
+    }
+    if (REAL_COMMANDS.has(name)) return answer(unsupported(`${name} is a real Linux command, but it is not simulated in this lab. It is not necessarily wrong.`));
+    const lower = name.toLowerCase();
+    return answer(fail(`bash: ${name}: command not found${lower !== name && (has(HANDLERS, lower) || BOX.has(lower)) ? ` (Linux commands are case-sensitive: ${lower})` : ''}`, 127));
   }
 
-  // `less`, `sort` and so on after a pipe: enough to read diagnostics comfortably.
-  function grepText(input, args) {
-    const flags = args.filter((a) => /^-[a-zA-Z]+$/.test(a)).join('');
-    const pattern = args.find((a) => !a.startsWith('-'));
-    if (pattern === undefined) return fail('Usage: grep [OPTION]... PATTERNS [FILE]...', 2);
-    let re;
-    try {
-      re = new RegExp(flags.includes('F') ? pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : pattern, flags.includes('i') ? 'i' : '');
-    } catch {
-      return fail(`grep: Invalid regular expression: ${pattern}`, 2);
-    }
-    const lines = input.out.split('\n').filter((l) => re.test(l) !== flags.includes('v'));
-    if (!lines.length) return { ...input, exitCode: 1, out: '(no lines matched)' };
-    return { ...input, out: flags.includes('c') ? String(lines.length) : lines.join('\n') };
+  // The shell state for one line, on this blade's files.
+  function openShell(x) {
+    const { b, h } = x;
+    const sh = shellOf(b, h);
+    const st = BOX.create();
+    const t = stamp(HOST.EPOCH);
+    Object.assign(st, {
+      cwd: sh.cwd, umask: sh.umask, status: sh.status, vars: { ...sh.vars }, exported: new Set(sh.exported), aliases: { ...sh.aliases }, funcs: { ...sh.funcs },
+      fs: filesOf(x), tty: true,
+      host: {
+        run: (inner, name, args, input) => runOnHost(x, inner, name, args, input),
+        users: () => Object.keys(h.users),
+        groups: () => [...Object.keys(h.groups), ...Object.keys(h.users)],
+        knows: (name) => has(HANDLERS, name) && (familyOf(name)?.includes(b.distroFamily) ?? true),
+        where: (name) => `/usr/${SBIN.has(name) ? 'sbin' : 'bin'}/${name}`,
+        date: `${t.mon} ${t.day} 00:02`,
+      },
+    });
+    x.st = st;
+    x.at = (path) => BOX.real(x.st, BOX.abs(x.st, path));
+    return st;
   }
 
-  function filter(input, cmd, x) {
-    const [name, ...args] = cmd.argv[0] === 'sudo' ? cmd.argv.slice(1) : cmd.argv;
-    if (name === 'grep' || name === 'egrep') return { ...grepText(input, args), lines: undefined };
-    const lines = input.out === '' ? [] : input.out.split('\n');
-    if (['less', 'more', 'cat'].includes(name) && !operands(args).length) return input;
-    if (name === 'sort') {
-      const flags = args.join('');
-      const size = (l) => parseFloat(l.trim()) * ({ K: 1024, M: 1024 ** 2, G: 1024 ** 3 }[l.trim().match(/^[\d.]+([KMG])/)?.[1]] || 1) || 0;
-      const sorted = [...lines].sort(/[nh]/.test(flags) ? (p, q) => size(p) - size(q) : undefined);
-      return { ...input, out: (flags.includes('r') ? sorted.reverse() : sorted).join('\n') };
-    }
-    if (name === 'wc' && args[0] === '-l') return { ...input, out: String(input.lines ?? lines.length) };
-    if (name === 'head' || name === 'tail') return cut(input, name, args);
-    if (name === 'tee') {
-      const result = runCommand(cmd, x);
-      return result.kind === 'diag' && !result.out ? input : { ...result, out: result.out || input.out };
-    }
-    if (name === 'xargs') {
-      const sub = args.filter((a, i) => !/^-(0|r|n|I|P)/.test(a) && !/^-(n|P)$/.test(args[i - 1] ?? '') && a !== '{}');
-      if (!input.found) return notSimulated('xargs after this command');
-      const { hits, sessions, count } = input.found;
-      if (sub[0] === 'rm') return deleteFound(x, hits, sessions, count);
-      if (sub[0] === 'chmod') return hits.length ? HANDLERS.chmod(x, [...sub.slice(1), ...hits]) : fail('chmod: missing operand');
-      return notSimulated(`xargs ${sub[0] ?? ''}`.trim());
-    }
-    return unsupported(`Piping into ${name} is not simulated in this lab. It is not necessarily wrong.`);
+  function keepShell(x, st, line) {
+    const sh = x.h.shell;
+    Object.assign(sh, { cwd: st.cwd, umask: st.umask, status: st.status, vars: st.vars, exported: [...st.exported], aliases: st.aliases, funcs: st.funcs });
+    sh.history = [...sh.history, line].slice(-100);
   }
 
-  function runCommand(cmd, x) {
-    let { argv } = cmd;
-    if (argv[0] === 'sudo') {
-      const rest = argv.slice(1);
-      if (/^(-\w*l\w*|--list)$/.test(rest[0] ?? '')) return sudoRights(x, rest.at(-1));
-      while (rest[0]?.startsWith('-')) rest.splice(0, ['-u', '-g'].includes(rest[0]) ? 2 : 1);
-      argv = rest;
-      if (!argv.length) return fail('usage: sudo command [arguments]');
-    }
-    const [name, ...args] = argv;
-    let result;
-    if (name === undefined) result = plain();
-    else if (args.includes('--help')) return plain(has(MAN, name) ? MAN[name] : HELP);
-    else if (name === 'man') return plain(has(MAN, args[args.length - 1] ?? '') ? MAN[args[args.length - 1]] : `The lab has short pages for: ${Object.keys(MAN).join(', ')}.`);
-    else if (name === 'help') return plain(HELP);
-    else if (has(HANDLERS, name)) result = HANDLERS[name](x, args);
-    else if (/^\w+=/.test(name)) result = notSimulated('A shell variable');
-    else if (REAL_COMMANDS.has(name)) result = unsupported(`${name} is a real Linux command, but it is not simulated in this lab. It is not necessarily wrong.`);
-    else if (has(HANDLERS, name.toLowerCase())) return fail(`bash: ${name}: command not found (Linux commands are case-sensitive: ${name.toLowerCase()})`, 127);
-    else return fail(`bash: ${name}: command not found`, 127);
-
-    const targets = cmd.redirs.filter((r) => r.op !== 'dup' && r.op !== '<');
-    if (targets.length && result.kind === 'diag') {
-      return each(targets, (r) => writeFile(x, clean(r.target), r.op.endsWith('>>')) || plain());
-    }
-    return result;
-  }
-
-  function runPipeline(pipeline, x) {
-    let result = runCommand(pipeline[0], x);
-    for (const cmd of pipeline.slice(1)) {
-      if (result.kind !== 'diag') return result;
-      result = filter(result, cmd, x);
-    }
-    return result;
+  // Debian and Fedora have no syslog files, which surprises people who know them from other systems.
+  function logHint(b, text) {
+    if (!/\/var\/log\/(auth\.log|syslog|secure|messages)'?: No such file/.test(text)) return '';
+    return !b.sysLog.startsWith('/')
+      ? `(${b.distroName} does not install a syslog service by default. Read the journal with journalctl.)`
+      : `(${b.distroName} uses ${b.authLog}. journalctl works on every blade.)`;
   }
 
   function parseCommand(raw, state) {
@@ -1545,27 +1603,36 @@
       return { kind: 'action', actionId: `ssh-${target}`, text: `Connected to ${state.blades[target].id}.` };
     }
 
-    const parsed = parseLine(line);
-    if (parsed.error) return fail(`bash: ${parsed.error}`, 2);
-    if (parsed.unsupported) return unsupported(parsed.unsupported);
-
-    // Run the list left to right. It stops when the fault is fixed, or when a command would do damage.
-    const x = { b, h: HOST.hostOf(b), n: META.namesOf(b) };
+    // Run the line part by part. It stops when the fault is fixed, or when a command would do damage.
+    const x = { b, h: HOST.hostOf(b), n: META.namesOf(b), changed: false, probe: false };
+    const st = openShell(x);
+    x.h.shell.history = x.h.shell.history.slice(-99);
     const shown = [];
+    const show = (text) => { const t = text.replace(/\n$/, ''); if (t) shown.push(t); };
     let last = null;
-    for (const { joiner, pipeline } of parsed.lists) {
-      const failed = Boolean(last?.exitCode);
-      if (last && ((joiner === '&&' && failed) || (joiner === '||' && !failed))) continue;
-      const result = runPipeline(pipeline, x);
-      if (result.kind === 'action') return { ...result, text: [...shown, result.text].join('\n') };
-      if (result.out) shown.push(result.out);
-      last = { ...result, probe: Boolean(last?.probe || result.probe), changed: Boolean(last?.changed || result.changed) };
-      if (b.fault && last.changed && HOST.isFixed(b)) return { kind: 'action', actionId: actionFor(b, true), text: shown.join('\n') };
-    }
+    let fixed = false;
+    let lacks = '';
+    BOX.runItems(st, line, ({ out, err, code, lab }) => {
+      show(out);
+      if (x.stop) return true;
+      // An option that the simulated tool lacks may well exist in the real one, so it is not called wrong.
+      if (lab || /^\w+: (invalid option|unrecognized option|unknown predicate|This lab)/m.test(err)) { lacks = err.trim(); return true; }
+      show(err);
+      show(logHint(b, err));
+      last = { code, err };
+      fixed = Boolean(b.fault && x.changed && HOST.isFixed(b));
+      return fixed;
+    });
+    keepShell(x, st, line);
+    if (x.stop?.kind === 'action') return { ...x.stop, text: [...shown, x.stop.text].join('\n') };
+    if (fixed) return { kind: 'action', actionId: actionFor(b, true), text: shown.join('\n') };
+    if (x.stop) return { ...x.stop, text: shown.join('\n') };
+    if (lacks) return { ...unsupported(/this lab/i.test(lacks) ? lacks : `${lacks}\nThe lab's version of this tool does not know that. The real one may.`), text: shown.join('\n') };
     if (!last) return { kind: 'noop' };
-    const { kind, exitCode, probe, changed } = last;
+    if (x.note && last.code) shown.push(x.note);
     // `still` tells the UI that something changed, but the fault is not fixed yet.
-    return { kind, exitCode, probe, out: shown.join('\n'), ...(changed && b.fault ? { still: true } : {}) };
+    const kind = last.code && last.err ? 'error' : x.changed ? 'info' : 'diag';
+    return { kind, exitCode: last.code, probe: x.probe, out: shown.join('\n'), ...(x.changed && b.fault ? { still: true } : {}) };
   }
 
   window.RackShell = { promptFor, completeLine, parseCommand };
