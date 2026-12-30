@@ -1,0 +1,29 @@
+name: Boots
+# Temporary: finds out which emulated processor makes Fedora hang.
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/boots.yml']
+permissions:
+  contents: read
+jobs:
+  boots:
+    name: ${{ matrix.cpu }}
+    strategy:
+      fail-fast: false
+      matrix:
+        cpu: ['max,pauth-impdef=on', 'cortex-a76', 'neoverse-n1', 'max,pauth-impdef=on,sve=off,sme=off', 'max,pauth-impdef=on,lpa2=off']
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    env:
+      RACK_FIRMWARE: /usr/share/qemu-efi-aarch64/QEMU_EFI.fd
+      CPU: ${{ matrix.cpu }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update -q >/dev/null && sudo apt-get install -y -q --no-install-recommends qemu-system-arm qemu-efi-aarch64 qemu-utils >/dev/null; qemu-system-aarch64 --version | head -1
+      - uses: actions/cache/restore@v4
+        with:
+          path: out/fedora.qcow2
+          fail-on-cache-miss: true
+          key: machine-fedora-arm64-${{ hashFiles('desktop/files/**', 'desktop/packages.sh', 'desktop/seed.yaml', 'desktop/images.json', 'desktop/make.mjs') }}
+      - run: sed -i "s/'max,pauth-impdef=on'/process.env.CPU/" desktop/machine.mjs && grep -n "env.CPU" desktop/machine.mjs && node .github/boots.mjs
