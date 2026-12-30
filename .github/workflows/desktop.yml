@@ -37,7 +37,7 @@ jobs:
         distro: [ubuntu, debian, rocky, fedora, opensuse]
         arch: [x64, arm64]
     runs-on: ${{ matrix.arch == 'x64' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
-    timeout-minutes: 120
+    timeout-minutes: 180
     env:
       RACK_FIRMWARE: /usr/share/qemu-efi-aarch64/QEMU_EFI.fd
       RACK_PATIENCE: ${{ matrix.arch == 'arm64' && 5 || 1 }}

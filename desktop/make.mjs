@@ -86,8 +86,11 @@ export async function make(distro, { dir, seed, programs, accel, qemuImg = 'qemu
     await img('convert', '-O', 'qcow2', from, file('work'));
     await img('resize', '-q', file('work'), '10G');
     const m = await start({ disk: file('work'), seed, programs, accel, memory: 1024, log: file('boot.log') });
+    // Linux gives up for good when its own start takes too long, and then nothing more comes.
+    let frozen = false;
+    const look = setInterval(() => { if (fs.readFileSync(file('boot.log'), 'latin1').includes('Freezing execution')) { frozen = true; m.stop(); } }, 5000);
     try {
-      await m.ready(1200);
+      try { await m.ready(1200); } catch (e) { throw frozen ? new Error(`${distro} gave up during its first start`) : e; } finally { clearInterval(look); }
       await m.ask('cloud-init status --wait', 900);
       const made = await m.ask('mkdir -p /run/seed; mount -o ro /dev/disk/by-label/cidata /run/seed && sh -x /run/seed/prepare.sh /run/seed', 2400);
       if (made.code) throw new Error(`${distro} could not be prepared (${made.code}): ${made.out.slice(-3000)}`);
@@ -97,8 +100,11 @@ export async function make(distro, { dir, seed, programs, accel, qemuImg = 'qemu
       clearTimeout(timer);
     } finally { await m.stop(); }
   };
-  // A second try from a fresh copy helps when a mirror or a first start hangs.
-  try { await prepare(); } catch (e) { console.error(`${e.message}\nTrying ${distro} once more.`); await prepare(); }
+  // Another try from a fresh copy helps when a mirror or a first start hangs. On GitHub's slower ARM computers
+  // about one in ten first starts of Fedora does, because their old emulator needs half a minute for single steps.
+  for (let left = 2; ; left--) {
+    try { await prepare(); break; } catch (e) { if (!left) throw e; console.error(`${e.message}\nTrying ${distro} once more.`); }
+  }
   // An image gets its final name only when it is complete.
   await img('convert', '-O', 'qcow2', '-c', '-o', 'compression_type=zstd', file('work'), file('new'));
   fs.rmSync(file('from'), { force: true });
