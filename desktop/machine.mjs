@@ -1,6 +1,7 @@
 // Starts one blade: a 64-bit Linux in QEMU, with two consoles.
 // hvc0 is the learner's terminal. hvc1 is a root shell for the game, which breaks things and looks whether they are repaired.
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,8 +13,6 @@ const TARGETS = {
 // The system's own virtual machine support. Without it QEMU falls back to its emulator (tcg), which is slower.
 const ACCEL = { darwin: 'hvf', win32: 'whpx', linux: 'kvm' };
 
-// A Mac that is itself a virtual machine may have no support for more of them, and there QEMU ends instead of falling back.
-const noSupport = () => { try { return execFileSync('/usr/sbin/sysctl', ['-n', 'kern.hv_support']).toString().trim() !== '1'; } catch { return false; } };
 // Slow test machines get more time for every answer.
 const PATIENCE = Number(process.env.RACK_PATIENCE || 1);
 
@@ -32,12 +31,20 @@ async function connect(port, seconds = 20) {
 // programs: directory with the app's own QEMU. Without it the installed one is used.
 // disk: a qcow2 file that this machine may write to. data: a second, empty one for tickets about full disks.
 // seed: an ISO for cloud-init, only for the first boot, which also needs the internet.
-export async function start({ disk, data, seed, programs, arch = os.arch(), accel = ACCEL[process.platform] ?? 'tcg', memory = 512, extra = [], log }) {
+export async function start(options) {
+  const accel = options.accel ?? ACCEL[process.platform] ?? 'tcg';
+  if (accel === 'tcg' || (accel === 'kvm' && !fs.existsSync('/dev/kvm'))) return launch({ ...options, accel: 'tcg' });
+  // On a Mac without this support QEMU ends at once instead of falling back.
+  try { return await launch({ ...options, accel }); } catch (e) { if (!/hvf|HV_/.test(e.message)) throw e; return launch({ ...options, accel: 'tcg' }); }
+}
+
+async function launch({ disk, data, seed, programs, arch = os.arch(), accel, memory = 512, extra = [], log }) {
   const t = TARGETS[arch];
-  if (accel === 'hvf' && noSupport()) accel = 'tcg';
+  // Linux on ARM signs its pointers, which older emulators do very slowly in the exact way of a real processor.
+  const cpu = arch === 'arm64' && accel === 'tcg' ? 'max,pauth-impdef=on' : 'max';
   const ports = [await freePort(), await freePort(), await freePort()];
   const args = [
-    '-machine', t.machine, ...[...new Set([accel, 'tcg'])].flatMap((a) => ['-accel', a]), '-cpu', 'max', '-m', String(memory), '-smp', '1',
+    '-machine', t.machine, ...[...new Set([accel, 'tcg'])].flatMap((a) => ['-accel', a]), '-cpu', cpu, '-m', String(memory), '-smp', '1',
     '-display', 'none', '-nodefaults', '-no-user-config',
     ...(programs ? ['-L', path.join(programs, 'share')] : []),
     ...(arch === 'arm64' ? ['-bios', programs ? path.join(programs, 'share', 'edk2-aarch64-code.fd') : process.env.RACK_FIRMWARE || 'edk2-aarch64-code.fd'] : []),
@@ -63,7 +70,7 @@ export async function start({ disk, data, seed, programs, arch = os.arch(), acce
   child.once('exit', () => process.removeListener('exit', reap));
   let errors = ''; let ended = null;
   child.stderr.on('data', (d) => { errors = (errors + d).slice(-4000); });
-  const exit = new Promise((done) => { child.on('error', (e) => { ended = e.message; done(ended); }); child.on('exit', (code) => { ended ??= `QEMU ended (${code}): ${errors}`; done(ended); }); });
+  const exit = new Promise((done) => { child.on('error', (e) => { ended = e.message; done(ended); }); child.on('close', (code) => { ended ??= `QEMU ended (${code}): ${errors}`; done(ended); }); });
   const [terminal, control] = await Promise.race([Promise.all([connect(ports[0]), connect(ports[1])]), exit.then((e) => { throw new Error(e); })]);
   let heard = ''; let wake = () => {};
   control.on('data', (d) => { heard = (heard + d).slice(-400000); wake(); });

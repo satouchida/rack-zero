@@ -136,7 +136,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with: { name: 'qemu-${{ matrix.os }}', path: qemu }
       - if: runner.os == 'macOS'
-        run: chmod +x qemu/qemu-*; echo "$PWD/qemu" >> "$GITHUB_PATH"; sysctl kern.hv_support || true
+        run: chmod +x qemu/qemu-*; echo "$PWD/qemu" >> "$GITHUB_PATH"
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |

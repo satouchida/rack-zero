@@ -56,11 +56,14 @@ export class Rack {
     const b = this.blades[index]; const shift = this.shift;
     b.turn = b.turn.catch(() => {}).then(async () => {
       if (this.shift !== shift) return null;
+      // The last machine goes first. Otherwise the learner would still type into it while the new one starts.
+      const old = b.m; b.m = null; this.#close(old);
       this.tell('starting', index);
       const f = familyOf(b.distro); const names = {};
       let m;
       try {
-        m = await (b.spare ?? this.#spare(b, shift)); b.spare = null;
+        const { spare } = b; b.spare = null;
+        m = await (spare ?? this.#spare(b, shift));
         await m.ask(setup(n, b.distro, b.id), 90);
         if (incident) {
           const t = TICKETS[incident];
@@ -71,9 +74,7 @@ export class Rack {
         await m.ask(`stty -F /dev/hvc0 cols ${this.size[0]} rows ${this.size[1]}; systemctl restart serial-getty@hvc0`);
       } catch (e) { this.#close(m); if (this.shift === shift) this.tell('failed', index, e.message); return null; }
       if (this.shift !== shift) { this.#close(m); return null; }
-      const old = b.m;
       Object.assign(b, { m, n: { ...n, ...names }, incident, known: new Set() });
-      this.#close(old);
       this.tell('up', index);
       return names;
     });
@@ -85,10 +86,14 @@ export class Rack {
     const b = this.blades[index]; const { m, n, incident } = b;
     if (!m || !incident) return { fixed: false, harm: [] };
     const f = familyOf(b.distro);
-    const found = (await m.ask(harm(incident, n, f))).out.trim().split(/\s+/).filter(Boolean);
+    const none = { fixed: false, harm: [] };
+    let seen; let fixed;
+    try { seen = await m.ask(harm(incident, n, f)); fixed = (await m.ask(TICKETS[incident].ok(n, f))).code === 0; } catch (e) { if (m.closing || b.m !== m) return none; throw e; }
+    if (b.m !== m) return none;
+    const found = seen.out.trim().split(/\s+/).filter(Boolean);
     const fresh = found.filter((x) => !b.known.has(x));
     b.known = new Set(found);
-    return { fixed: (await m.ask(TICKETS[incident].ok(n, f))).code === 0, harm: fresh };
+    return { fixed, harm: fresh };
   }
 
   write(index, text) { this.blades[index]?.m?.terminal.write(text); }
