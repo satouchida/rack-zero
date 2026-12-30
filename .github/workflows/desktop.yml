@@ -1,9 +1,12 @@
 name: Desktop app
 
+# Makes the Linux machines and the Mac and Windows apps, and tests them. On main, both are published:
+# https://github.com/satouchida/rack-zero/releases/tag/desktop and .../tag/machines-1 (which the app downloads by itself)
+
 on:
   workflow_dispatch:
   push:
-    branches: ['claude/**']
+    branches: [main, 'claude/**']
     paths: ['desktop/**', 'game/**', '.github/workflows/desktop.yml']
 
 permissions:
@@ -26,7 +29,7 @@ jobs:
     env:
       RACK_FIRMWARE: /usr/share/qemu-efi-aarch64/QEMU_EFI.fd
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: |
           sudo apt-get update -q >/dev/null
           sudo apt-get install -y -q --no-install-recommends ${{ matrix.arch == 'x64' && 'qemu-system-x86' || 'qemu-system-arm qemu-efi-aarch64' }} qemu-utils genisoimage dpkg-dev rpm createrepo-c >/dev/null
@@ -47,7 +50,7 @@ jobs:
         if: "!cancelled()"
       - if: failure()
         run: tail -c 1500 out/*.log
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: "!cancelled()"
         with: { name: 'image-${{ matrix.arch }}-${{ matrix.distro }}', path: 'out/${{ matrix.distro }}.qcow2', compression-level: 0, retention-days: 5 }
 
@@ -58,8 +61,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with: { pattern: image-x64-*, path: out, merge-multiple: true }
       - run: |
           sudo apt-get update -q >/dev/null && sudo apt-get install -y -q --no-install-recommends qemu-system-x86 qemu-utils xvfb >/dev/null
@@ -76,7 +79,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: cache
         uses: actions/cache@v4
         with: { path: desktop/out/qemu, key: "qemu-${{ matrix.os }}-${{ hashFiles('desktop/qemu-*') }}" }
@@ -101,9 +104,9 @@ jobs:
         run: |
           cp -r game desktop/game
           cd desktop && npm ci --no-audit --no-fund && npm run pack && ls -lh dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: 'app-${{ matrix.os }}', path: "desktop/dist/rack-zero-*", compression-level: 0, retention-days: 5 }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: 'qemu-${{ matrix.os }}', path: desktop/out/qemu, retention-days: 5 }
 
   # Runs the machines with the app's own QEMU on the systems the app is for.
@@ -123,10 +126,10 @@ jobs:
     env:
       RACK_QEMU: ${{ github.workspace }}/qemu
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with: { pattern: 'image-${{ matrix.arch }}-*', path: out, merge-multiple: true }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: 'qemu-${{ matrix.os }}', path: qemu }
       - if: runner.os == 'macOS'
         run: chmod +x qemu/qemu-*; echo "$PWD/qemu" >> "$GITHUB_PATH"; sysctl kern.hv_support
@@ -141,3 +144,41 @@ jobs:
         if: "!cancelled()"
         env: { ACCEL: tcg }
         run: node desktop/check.mjs out debian
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: [image, play, app, system]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'image-*', path: in }
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'app-*', path: app, merge-multiple: true }
+      - name: Publish the machines
+        run: |
+          mkdir out
+          for arch in x64 arm64; do
+            for d in ubuntu debian rocky fedora opensuse; do
+              sum=$(sha256sum "in/image-$arch-$d/$d.qcow2" | cut -c1-64)
+              # The checksum in the name keeps a file apart from its earlier versions while a new one is being uploaded.
+              name=$d-$arch-${sum:0:12}.qcow2; mv "in/image-$arch-$d/$d.qcow2" "out/$name"
+              jq -n --arg d "$d" --arg file "$name" --arg sha256 "$sum" --argjson size "$(stat -c %s "out/$name")" '{($d): {file: $file, size: $size, sha256: $sha256}}'
+            done | jq -s add > "machines-$arch.json"
+          done
+          gh release view machines-1 >/dev/null 2>&1 || gh release create machines-1 --latest=false --target "$GITHUB_SHA" \
+            --title "Linux machines for the desktop app" --notes "The desktop app downloads these by itself. They are made from the official cloud images of Ubuntu, Debian, Rocky Linux, Fedora and openSUSE. The build steps are in desktop/."
+          gh release view machines-1 --json assets --jq '.assets[].name' > there
+          for f in out/*; do grep -qxF "$(basename "$f")" there || gh release upload machines-1 "$f"; done
+          gh release upload machines-1 --clobber machines-x64.json machines-arm64.json
+          # Files that no list names any more can go.
+          grep '\.qcow2$' there | while read -r old; do [ -e "out/$old" ] || gh release delete-asset machines-1 "$old" -y; done
+      - name: Publish the apps
+        run: |
+          gh release view desktop >/dev/null 2>&1 || gh release create desktop --latest=false --target "$GITHUB_SHA" \
+            --title "Desktop app for Mac and Windows" --notes "Mac with an Apple chip: rack-zero-mac-arm64.dmg. Mac with an Intel chip: rack-zero-mac-x64.dmg. Windows: rack-zero-win-x64.exe. The app is not signed by a registered developer, so the system warns when you first open it. See the README."
+          gh release upload desktop --clobber app/*.dmg app/*.exe

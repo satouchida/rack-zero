@@ -60,6 +60,19 @@ If you have `game-anything` installed:
 npx ga serve .
 ```
 
+## Desktop App: Shifts on Real Linux
+
+In the Mac and Windows app, the four blades of a shift are real virtual machines with Ubuntu 24.04, Debian 12, Rocky 9, Fedora 41 and openSUSE Leap 15.6. The terminal is a full Linux console: every program, option and editor of the system works. The game breaks something for each ticket and looks at the machine itself to see whether it is repaired, so any repair that works counts.
+
+- **Install:** get the file for your computer from [the desktop release](https://github.com/satouchida/rack-zero/releases/tag/desktop). The app has no paid developer signature. On a Mac, allow it under System Settings > Privacy & Security > Open Anyway. On Windows, choose More info > Run anyway.
+- **First start:** the app downloads the five Linux machines once, and then works without a network. The machines have no network of their own either.
+- **Speed on Windows:** turn on "Windows Hypervisor Platform" under "Turn Windows features on or off" and restart. Without it the app still works, but the machines are slower.
+- **Memory:** a shift runs four machines with 512 MB each.
+
+The parts are in `desktop/`: `machine.mjs` starts one machine in QEMU, `rack.mjs` runs a shift, `tickets.mjs` has the scripts that break and check each ticket, and `build.mjs` makes the images from the distros' official cloud images. To run it from the repository you need QEMU and the images: `cd desktop && npm install && RACK_IMAGES=<directory> npm start`.
+
+The browser and Android versions keep the simulated terminal.
+
 ## Android App
 
 The **Android APK** workflow (`.github/workflows/android.yml`) packs `game/` into an Android app for Android 8 or later. The app works offline and has no internet permission.
@@ -83,6 +96,7 @@ node --test "tests/*.test.mjs"
 ## Project Layout
 
 - `game/` — Playable HTML5 Canvas + SSH terminal simulation (`index.html`, `main.js`, `rules.js`, `host.js`, `shell-parser.js`, `progress.js`, `drills.js`, `drills-ui.js`, `sandbox.js`, `vi.js`, `drills/`, `audio.js`, `ga-kernel.js`, `fold.js`, `style.css`, `i18n/en.json`) and the exam page (`exam.html`, `exam.css`, `exam-ui.js`, `exam.js`, `exam/`). `rules.js` decides which faults arrive, `host.js` models each server and holds the hints, `shell-parser.js` holds the admin commands and runs typed lines on it with the shell from `sandbox.js`, `progress.js` keeps the saved progress and decides when a fault or drill comes back. `drills/` holds the drills as data, `drills.js` checks answers and picks what comes next, `sandbox.js` is the shell and `vi.js` the editor for them. `exam/` holds the exam questions as data, and `exam.js` builds exams, checks answers and adds up results
+- `desktop/` — Mac and Windows app that runs shifts on real Linux machines
 - `android/` — Android app around `game/`: one screen with a web view, file saving and the Back button
 - `tests/` — Command-checking tests (which commands fix, damage, or do nothing), full-shift checks, and checks of every drill. The drill shell and editor are compared with the real bash, GNU tools and vim when those are installed
 - `agents/informed.mjs` — Deterministic reference agent policy for RL & verification suites
