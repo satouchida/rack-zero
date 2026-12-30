@@ -5,9 +5,10 @@ import net from 'node:net';
 import os from 'node:os';
 
 const TARGETS = {
-  x64: { program: 'qemu-system-x86_64', machine: 'q35', cpu: { tcg: 'max', any: 'host' } },
-  arm64: { program: 'qemu-system-aarch64', machine: 'virt', cpu: { tcg: 'max', any: 'host' } },
+  x64: { program: 'qemu-system-x86_64', machine: 'q35' },
+  arm64: { program: 'qemu-system-aarch64', machine: 'virt' },
 };
+// The system's own virtual machine support. Without it QEMU falls back to its emulator (tcg), which is slower.
 const ACCEL = { darwin: 'hvf', win32: 'whpx', linux: 'kvm' };
 
 const freePort = () => new Promise((done, fail) => {
@@ -28,7 +29,7 @@ export async function start({ disk, data, seed, firmware, arch = os.arch(), acce
   const t = TARGETS[arch];
   const ports = [await freePort(), await freePort(), await freePort()];
   const args = [
-    '-machine', t.machine, '-accel', accel, '-cpu', accel.startsWith('tcg') ? t.cpu.tcg : t.cpu.any, '-m', String(memory), '-smp', '1',
+    '-machine', t.machine, ...[...new Set([accel, 'tcg'])].flatMap((a) => ['-accel', a]), '-cpu', 'max', '-m', String(memory), '-smp', '1',
     '-display', 'none', '-nodefaults', '-no-user-config',
     ...(firmware ? ['-bios', firmware] : []),
     '-drive', `file=${disk},if=virtio,format=qcow2,discard=unmap`,
@@ -69,7 +70,7 @@ export async function start({ disk, data, seed, firmware, arch = os.arch(), acce
   };
   const ask = (script, seconds = 30) => (queue = queue.catch(() => {}).then(() => run(script, seconds)));
   return {
-    terminal, ask, exit, pid: child.pid,
+    terminal, ask, exit, pid: child.pid, warnings: () => errors.trim(),
     // Waits until the control shell answers.
     async ready(seconds = 120) {
       const end = Date.now() + seconds * 1000;

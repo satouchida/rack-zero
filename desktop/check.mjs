@@ -1,12 +1,15 @@
 // Starts copies of finished images at the same time and prints how long they take and what works in them.
 // Usage: node desktop/check.mjs <directory> <distro>...
 import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { start } from './machine.mjs';
 
-const [dir, ...distros] = process.argv.slice(2);
+const [dir, ...wanted] = process.argv.slice(2);
+const distros = wanted.filter((d) => fs.existsSync(path.join(dir, `${d}.qcow2`)));
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 let bad = 0;
+if (distros.length < wanted.length) { bad++; console.log(`no image for ${wanted.filter((d) => !distros.includes(d)).join(', ')}`); }
 await Promise.all(distros.map(async (d, i) => {
   const t = Date.now(); const s = () => `${((Date.now() - t) / 1000).toFixed(1)} s`;
   const copy = path.resolve(dir, `${d}-${i}.copy`);
@@ -15,7 +18,7 @@ await Promise.all(distros.map(async (d, i) => {
   try {
     m = await start({ disk: copy, accel: process.env.ACCEL, log: `${copy}.log` });
     let seen = ''; m.terminal.on('data', (x) => { seen += x; });
-    await m.ready(180); say.push(`control shell after ${s()}`);
+    await m.ready(180); say.push(`control shell after ${s()}, on ${(await m.ask('systemd-detect-virt')).out.trim()}${m.warnings() ? `, QEMU says: ${m.warnings()}` : ''}`);
     say.push((await m.ask('. /etc/os-release; echo "$PRETTY_NAME"; timeout 100 systemctl is-system-running --wait; systemctl --failed --no-legend --plain; uname -r; free -m | sed -n 2p; df -h / | tail -1; for c in vi man less lsof ss awk perl python3 crontab chronyc timedatectl sudo; do command -v $c >/dev/null || echo "missing: $c"; done', 120)).out.trim(), `settled after ${s()}`);
     seen = ''; const key = Date.now(); m.terminal.write('echo typed$((40+2)) $(id -un) $(tty) $TERM\n');
     while (!/typed42/.test(seen) && Date.now() - key < 15000) await pause(10);
