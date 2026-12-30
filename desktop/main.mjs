@@ -48,7 +48,7 @@ app.whenReady().then(() => {
     told = Date.now();
     if (!window.isDestroyed()) window.webContents.send('news', 'progress', null, x);
   };
-  ipcMain.handle('make', () => (making ??= makeAll({ dir: images, seed, programs, accel, qemuImg, get: (...x) => net.fetch(...x), tell: progress }).finally(() => { making = null; })));
+  ipcMain.handle('make', () => (making ??= makeAll({ dir: images, seed, programs, accel, qemuImg, tell: progress }).finally(() => { making = null; })));
   ipcMain.handle('open', (_, blades) => rack.open(blades.map(({ id, distro }) => {
     if (!DISTROS.includes(distro) || !/^[a-z]+-\d\d$/.test(id)) throw new Error('unknown blade');
     return { id, distro };

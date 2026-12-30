@@ -19,21 +19,22 @@ export function missing(dir) {
   return { names, size: names.reduce((sum, d) => sum + IMAGES[d].size, 0) };
 }
 
-async function fetched(get, url, headers) {
-  const r = await get(url, { headers });
+async function fetched(url, headers, method = 'GET') {
+  // Without this a server may send a packed copy, which has another size and checksum.
+  const r = await fetch(url, { method, headers: { 'Accept-Encoding': 'identity', ...headers }, cache: 'no-store' });
   if (!r.ok) throw new Error(`${new URL(url).host} answers with HTTP ${r.status}`);
   return r;
 }
 
 // Goes on where an earlier try stopped, also when the server breaks off in the middle, as archives often do.
-export async function download(get, url, file, tell, pause = 3000) {
-  const size = Number((await fetched((u, o) => get(u, { ...o, method: 'HEAD' }), url)).headers.get('content-length'));
+export async function download(url, file, tell, pause = 3000) {
+  const size = Number((await fetched(url, {}, 'HEAD')).headers.get('content-length'));
   let at = fs.existsSync(file) ? fs.statSync(file).size : 0;
   if (at > size) at = 0;
   for (let stuck = 0; !size || at < size;) {
     const from = at; let trouble;
     try {
-      const r = await fetched(get, url, at ? { Range: `bytes=${at}-` } : {});
+      const r = await fetched(url, at ? { Range: `bytes=${at}-` } : {});
       if (r.status !== 206) at = 0;
       const out = fs.createWriteStream(file, { flags: at ? 'a' : 'w' });
       try {
@@ -58,34 +59,38 @@ async function sum(kind, file) {
 }
 
 // seed: the ISO from packages.sh. programs, accel: as for start(). tell(step, done, total): step is 'download' or 'prepare'.
-export async function make(distro, { dir, seed, programs, accel, qemuImg = 'qemu-img', get = fetch, tell = () => {} }) {
+export async function make(distro, { dir, seed, programs, accel, qemuImg = 'qemu-img', tell = () => {} }) {
   fs.mkdirSync(dir, { recursive: true });
   const fill = (x) => x.replaceAll('{deb}', os.arch() === 'arm64' ? 'arm64' : 'amd64').replaceAll('{rpm}', os.arch() === 'arm64' ? 'aarch64' : 'x86_64');
   const file = (x) => path.resolve(dir, `${distro}.${x}`);
   const url = fill(IMAGES[distro].url);
-  await download(get, url, file('download'), (done, total) => tell('download', done, total));
+  await download(url, file('download'), (done, total) => tell('download', done, total));
 
   // Only a line about this very file counts. A list that names one file may leave the name out or use its dated name.
-  const lines = (await (await fetched(get, fill(IMAGES[distro].sums))).text()).split('\n').filter((l) => /[0-9a-f]{64}/.test(l));
+  const lines = (await (await fetched(fill(IMAGES[distro].sums))).text()).split('\n').filter((l) => /[0-9a-f]{64}/.test(l));
   const about = lines.length === 1 ? lines : lines.filter((l) => l.includes(path.posix.basename(url)));
   const sums = [await sum('sha256', file('download')), await sum('sha512', file('download'))];
-  if (!about.some((l) => sums.some((x) => l.includes(x)))) { fs.rmSync(file('download')); throw new Error(`${distro} arrived damaged`); }
+  if (!about.some((l) => sums.some((x) => l.includes(x)))) { const got = fs.statSync(file('download')).size; fs.rmSync(file('download')); throw new Error(`${distro} arrived damaged (${got} bytes, ${sums[0].slice(0, 12)}, ${about.length} of ${lines.length} checksums are about it)`); }
 
   tell('prepare');
   const img = (...args) => exec(qemuImg, args);
-  await img('convert', '-O', 'qcow2', file('download'), file('work'));
-  await img('resize', '-q', file('work'), '10G');
-  const m = await start({ disk: file('work'), seed, programs, accel, memory: 1024, log: file('boot.log') });
-  try {
-    await m.ready(2400);
-    await m.ask('cloud-init status --wait', 900);
-    const made = await m.ask('mkdir -p /run/seed; mount -o ro /dev/disk/by-label/cidata /run/seed && sh -x /run/seed/prepare.sh /run/seed', 2400);
-    if (made.code) throw new Error(`${distro} could not be prepared (${made.code}): ${made.out.slice(-3000)}`);
-    await m.ask('umount /run/seed; journalctl -q --rotate --vacuum-size=1; rm -rf /var/log/cloud-init*; sync; fstrim /; (sleep 1; systemctl poweroff) >/dev/null 2>&1 &', 60);
-    let timer;
-    await Promise.race([m.exit, new Promise((_, fail) => { timer = setTimeout(() => fail(new Error(`${distro} did not switch off`)), 90000); })]);
-    clearTimeout(timer);
-  } finally { await m.stop(); }
+  const prepare = async () => {
+    await img('convert', '-O', 'qcow2', file('download'), file('work'));
+    await img('resize', '-q', file('work'), '10G');
+    const m = await start({ disk: file('work'), seed, programs, accel, memory: 1024, log: file('boot.log') });
+    try {
+      await m.ready(1200);
+      await m.ask('cloud-init status --wait', 900);
+      const made = await m.ask('mkdir -p /run/seed; mount -o ro /dev/disk/by-label/cidata /run/seed && sh -x /run/seed/prepare.sh /run/seed', 2400);
+      if (made.code) throw new Error(`${distro} could not be prepared (${made.code}): ${made.out.slice(-3000)}`);
+      await m.ask('umount /run/seed; journalctl -q --rotate --vacuum-size=1; rm -rf /var/log/cloud-init*; sync; fstrim /; (sleep 1; systemctl poweroff) >/dev/null 2>&1 &', 60);
+      let timer;
+      await Promise.race([m.exit, new Promise((_, fail) => { timer = setTimeout(() => fail(new Error(`${distro} did not switch off`)), 90000); })]);
+      clearTimeout(timer);
+    } finally { await m.stop(); }
+  };
+  // A second try from a fresh copy helps when a mirror or a first start hangs.
+  try { await prepare(); } catch (e) { console.error(`${e.message}\nTrying ${distro} once more.`); await prepare(); }
   // An image gets its final name only when it is complete.
   await img('convert', '-O', 'qcow2', '-c', '-o', 'compression_type=zstd', file('work'), file('new'));
   fs.renameSync(file('new'), file('qcow2'));
