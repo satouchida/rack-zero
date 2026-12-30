@@ -136,7 +136,7 @@ ip addr add ${n.ip}/${n.prefix} dev ${n.nic}; ip link set ${n.nic} up
 ip netns exec uplink sh -c 'ip link set lo up; ip addr add ${n.gw}/${n.prefix} dev port1; ip addr add ${OUTSIDE}/32 dev lo; ip addr add ${VAULT}/32 dev lo; ip link set port1 up'
 ip route replace default via ${n.gw}
 systemd-run -q --unit=rack-router ip netns exec uplink /usr/lib/rack/router
-${f === 'deb' ? `mkdir -p /etc/systemd/timesyncd.conf.d; printf '[Time]\\nNTP=${n.gw}\\nFallbackNTP=\\n' >/etc/systemd/timesyncd.conf.d/rack.conf` : `echo 'server ${n.gw} iburst' >/run/rack/time.conf; mkdir -p /etc/chrony.d; cp /run/rack/time.conf /etc/chrony.d/rack.conf`}
+${f === 'deb' ? `mkdir -p /etc/systemd/timesyncd.conf.d; printf '[Time]\\nNTP=${n.gw}\\nFallbackNTP=\\n' >/etc/systemd/timesyncd.conf.d/rack.conf` : `echo 'server ${n.gw} iburst' >>/etc/chrony.conf; restorecon /etc/chrony.conf 2>/dev/null`}
 systemctl restart ${timeUnit(f)}
 useradd -m -s /bin/bash -G ${adminOf(f)},backup ${n.user}; echo '${n.user}:rack-${n.user}' | chpasswd
 cp "$(command -v id)" /usr/local/bin/${n.helper}; chmod 755 /usr/local/bin/${n.helper}

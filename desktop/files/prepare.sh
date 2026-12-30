@@ -32,7 +32,7 @@ install -m 644 "$from/rack.sh" /etc/profile.d/zz-rack.sh
 
 # Time comes from the router at the far end of the blade's cable. Its address is known only when a shift starts.
 if [ $family = deb ]; then systemctl enable systemd-timesyncd; else
-  printf 'include /run/rack/time.conf\nmakestep 1 -1\ndriftfile /var/lib/chrony/drift\nrtcsync\n' >/etc/chrony.conf
+  printf 'makestep 1 -1\ndriftfile /var/lib/chrony/drift\nrtcsync\n' >/etc/chrony.conf
   systemctl enable chronyd
 fi
 # Nothing may wait for a network or look for updates.
