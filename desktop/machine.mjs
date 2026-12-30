@@ -22,8 +22,9 @@ async function connect(port, seconds = 20) {
   }
 }
 
-// disk: a qcow2 file that this machine may write to. seed: an ISO for cloud-init, only for the first boot.
-export async function start({ disk, seed, firmware, arch = os.arch(), accel = ACCEL[process.platform] ?? 'tcg', memory = 512, extra = [], log }) {
+// disk: a qcow2 file that this machine may write to. data: a second, empty one for tickets about full disks.
+// seed: an ISO for cloud-init, only for the first boot, which also needs the internet.
+export async function start({ disk, data, seed, firmware, arch = os.arch(), accel = ACCEL[process.platform] ?? 'tcg', memory = 512, extra = [], log }) {
   const t = TARGETS[arch];
   const ports = [await freePort(), await freePort(), await freePort()];
   const args = [
@@ -32,8 +33,9 @@ export async function start({ disk, seed, firmware, arch = os.arch(), accel = AC
     ...(firmware ? ['-bios', firmware] : []),
     '-drive', `file=${disk},if=virtio,format=qcow2,discard=unmap`,
     ...(seed ? ['-drive', `file=${seed},if=virtio,format=raw,readonly=on`] : []),
-    // No way out of the machine: the game must work without a network, and a learner's mistake must stay inside.
-    '-nic', 'user,model=virtio-net-pci,restrict=on',
+    ...(data ? ['-drive', `file=${data},if=none,id=data,format=qcow2`, '-device', 'virtio-blk-pci,drive=data,serial=data'] : []),
+    // A finished blade has no way out: the game must work without a network, and a learner's mistake must stay inside.
+    '-nic', seed ? 'user,model=virtio-net-pci' : 'none',
     '-device', 'virtio-rng-pci',
     '-serial', log ? `file:${log}` : 'null',
     '-device', 'virtio-serial-pci',

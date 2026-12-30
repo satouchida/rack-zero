@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: desktop-${{ github.ref }}
+  group: desktop-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -24,13 +24,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          sudo apt-get update -q >/dev/null && sudo apt-get install -y -q --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils >/dev/null
+          sudo apt-get update -q >/dev/null && sudo apt-get install -y -q --no-install-recommends qemu-system-x86 qemu-utils genisoimage dpkg-dev rpm createrepo-c >/dev/null
           sudo chmod 666 /dev/kvm
+      - run: desktop/packages.sh out/rack
       - run: node desktop/build.mjs ${{ matrix.distro }} out
       - run: node desktop/check.mjs out ${{ matrix.distro }}
+      - run: node desktop/check-tickets.mjs out ${{ matrix.distro }}
+        if: '!cancelled()'
       - if: failure()
         run: tail -c 3000 out/*.log
       - uses: actions/upload-artifact@v4
+        if: '!cancelled()'
         with:
           name: image-${{ matrix.distro }}
           path: out/${{ matrix.distro }}.qcow2
