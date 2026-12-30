@@ -4,35 +4,31 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Rack Zero: Night Shift</title>
+  <meta name="color-scheme" content="dark" />
+  <link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="base.css" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <main id="world" data-ga-world data-ga-art-stage>
-    <canvas id="stage"></canvas>
-    <div id="hotspots" aria-label="Rack hardware controls"></div>
+    <canvas id="stage" aria-hidden="true"></canvas>
   </main>
 
   <header id="hud" data-ga-hud>
-    <div class="hud-top">
-      <div class="hud-brand">
-        <h1 data-ga-copy="title">Rack Zero: Night Shift</h1>
-        <p id="subtitle" data-ga-copy="subtitle">Keep Linux blades online until dawn.</p>
-      </div>
-      <div class="hud-actions">
-        <button id="btn-learn" data-ga-learn="toggle" type="button" aria-pressed="false">Learn: Off</button>
-        <button id="btn-tutorial" data-ga-tutorial="toggle" type="button" aria-expanded="false">Tutorial</button>
-        <button id="mute" data-ga-audio="mute" type="button" aria-pressed="false">Sound: On</button>
-        <button id="pause" type="button">Pause</button>
-      </div>
+    <div class="hud-brand">
+      <h1 data-ga-copy="title">Rack Zero: Night Shift</h1>
+      <span id="stage-badge" class="badge">Full Shift</span>
     </div>
-    <div class="hud-bottom">
-      <p id="goal" data-ga-goal>Check which Linux this is, then read the ticket.</p>
-      <div class="hud-meters">
-        <span id="stage-badge" class="badge badge-stage">Full Shift</span>
-        <span id="clock-badge" class="badge">Tick 0/6</span>
-        <span id="sla-badge" class="badge">SLA 100%</span>
-        <span id="sec-badge" class="badge">SEC 100%</span>
-      </div>
+    <div class="hud-meters">
+      <span id="clock-badge" class="badge">Tick 0/6</span>
+      <span id="sla-badge" class="badge is-meter">SLA 100%</span>
+      <span id="sec-badge" class="badge is-meter">SEC 100%</span>
+    </div>
+    <div class="hud-actions">
+      <button id="btn-learn" data-ga-learn="toggle" type="button" aria-pressed="false">Learn: Off</button>
+      <button id="btn-tutorial" data-ga-tutorial="toggle" type="button" aria-expanded="false">Tutorial</button>
+      <button id="mute" data-ga-audio="mute" type="button" aria-pressed="false">Sound: On</button>
+      <button id="pause" type="button">Pause</button>
     </div>
   </header>
 
@@ -43,6 +39,7 @@
       <span id="loss-cause-text"></span>
     </p>
     <p id="result-summary"></p>
+    <dl id="result-figures"></dl>
     <div class="result-actions">
       <button id="retry" class="is-main" data-ga-ui="retry" type="button">New Shift</button>
       <button id="retry-missed" type="button" hidden>Retry Missed</button>
@@ -105,12 +102,20 @@
     <p class="guide-note">Tracks: Stage 1 covers 101-500 (K1–K4). Stage 2 covers 102-500 (K5–K8). Debian 12 and Fedora do not install a syslog service by default, so use <code>journalctl</code> there. Debian does not install <code>ufw</code> by default either. A fresh openSUSE lets anyone use <code>sudo</code> with the root password. Its <code>wheel</code> rule is off until an admin turns it on in <code>/etc/sudoers</code>, as this rack did. Terminal tips: Tab completes, Up/Down recalls history, <code>tutorial</code> runs the walkthrough, and <code>learn</code> toggles Learning Mode.</p>
   </dialog>
 
+  <section id="rack" aria-label="Rack">
+    <div id="hotspots" role="group" aria-label="Rack hardware controls"></div>
+    <p id="goal" data-ga-goal>Keep four Linux servers running until dawn.</p>
+  </section>
+
   <div id="console">
     <section id="ticket-bar" aria-label="Current ticket">
-      <p id="ticket-text" aria-live="polite"></p>
-      <button id="toggle-hints" type="button" aria-pressed="false">Hide Labels</button>
-      <button id="btn-hint" type="button">Hint</button>
-      <div id="ticket-actions"></div>
+      <p id="ticket-text" aria-live="polite"><span id="ticket-host"></span> <strong id="ticket-symptom"></strong></p>
+      <div class="ticket-tools">
+        <button id="toggle-hints" type="button" aria-pressed="false">Hide Labels</button>
+        <button id="btn-hint" type="button">Hint</button>
+        <div id="ticket-actions"></div>
+      </div>
+      <div id="ticket-fixes" role="group" aria-label="Possible fixes"></div>
     </section>
 
     <aside id="tutorial-coach" aria-label="Interactive LPIC-1 Tutorial" aria-live="polite" hidden>
@@ -181,46 +186,63 @@
     </section>
   </div>
 
-  <dialog data-ga-run-ready class="ga-panel" aria-labelledby="ready-title" open>
-    <h2 id="ready-title">Rack Zero: Night Shift</h2>
-    <p data-ga-goal>Read each ticket, find the cause, and fix it from the shell.</p>
-    <p id="rules" class="visually-hidden">Pick an exam track and start.</p>
-    <div class="setup">
-      <h3 id="setup-exam">Exam</h3>
-      <div class="toggles" role="group" aria-labelledby="setup-exam">
-        <button type="button" data-stage-mode="exam-101" aria-pressed="false">101-500</button>
-        <button type="button" data-stage-mode="exam-102" aria-pressed="false">102-500</button>
-        <button type="button" data-stage-mode="full" aria-pressed="true">Full Shift</button>
-        <button type="button" data-ga-review aria-pressed="false" hidden>Review Due</button>
-      </div>
-      <h3 id="setup-level">Level</h3>
-      <div class="toggles" role="group" aria-labelledby="setup-level" aria-describedby="level-note">
-        <button type="button" data-level="1" aria-label="Level 1" aria-pressed="true">1</button>
-        <button type="button" data-level="2" aria-label="Level 2" aria-pressed="false">2</button>
-        <button type="button" data-level="3" aria-label="Level 3" aria-pressed="false">3</button>
-        <button type="button" data-level="4" aria-label="Level 4 Pro" aria-pressed="false">4 Pro</button>
-      </div>
-      <p id="level-note">Level 1 shows fix buttons beside the shortcuts to avoid.</p>
-      <h3 id="setup-clock">Clock</h3>
-      <div class="toggles" role="group" aria-labelledby="setup-clock" aria-describedby="clock-note">
-        <button type="button" data-clock="on" aria-pressed="true">Clock On</button>
-        <button type="button" data-clock="off" aria-pressed="false">No Clock</button>
-      </div>
-      <p id="clock-note">Each fix uses up time, and open tickets cost SLA and Security.</p>
+  <dialog data-ga-run-ready aria-labelledby="ready-title" open>
+    <div class="ready-page">
+      <header class="ready-head">
+        <h2 id="ready-title">Rack Zero: Night Shift</h2>
+        <p data-ga-goal>Keep four Linux servers running until dawn.</p>
+        <p id="rules" class="visually-hidden">Pick an exam track and start.</p>
+      </header>
+      <nav class="ready-modes" aria-label="Practice without a shift">
+        <button type="button" id="btn-exam" data-exam><strong>Exam Mode</strong> <span>Timed mock exams and practice questions</span></button>
+        <button type="button" id="btn-drills" data-drills><strong>Drills</strong> <span>Short hands-on tasks for every objective</span></button>
+        <button type="button" data-ga-progress><strong>My Progress</strong> <span>What is strong and what to repeat</span></button>
+      </nav>
+      <div class="ready-art" aria-hidden="true"></div>
+      <section class="ready-shift" aria-labelledby="setup-title">
+        <h3 id="setup-title">Set up your shift</h3>
+        <div class="setup">
+          <div class="setup-row">
+            <h4 id="setup-exam">Exam</h4>
+            <div class="toggles" role="group" aria-labelledby="setup-exam">
+              <button type="button" data-stage-mode="exam-101" aria-pressed="false">101-500</button>
+              <button type="button" data-stage-mode="exam-102" aria-pressed="false">102-500</button>
+              <button type="button" data-stage-mode="full" aria-pressed="true">Full Shift</button>
+              <button type="button" data-ga-review aria-pressed="false" hidden>Review Due</button>
+            </div>
+          </div>
+          <div class="setup-row">
+            <h4 id="setup-level">Level</h4>
+            <div class="toggles" role="group" aria-labelledby="setup-level" aria-describedby="level-note">
+              <button type="button" data-level="1" aria-label="Level 1" aria-pressed="true">1</button>
+              <button type="button" data-level="2" aria-label="Level 2" aria-pressed="false">2</button>
+              <button type="button" data-level="3" aria-label="Level 3" aria-pressed="false">3</button>
+              <button type="button" data-level="4" aria-label="Level 4 Pro" aria-pressed="false">4 Pro</button>
+            </div>
+            <p id="level-note">Level 1 shows fix buttons beside the shortcuts to avoid.</p>
+          </div>
+          <div class="setup-row">
+            <h4 id="setup-clock">Clock</h4>
+            <div class="toggles" role="group" aria-labelledby="setup-clock" aria-describedby="clock-note">
+              <button type="button" data-clock="on" aria-pressed="true">Clock On</button>
+              <button type="button" data-clock="off" aria-pressed="false">No Clock</button>
+            </div>
+            <p id="clock-note">Each fix uses up time, and open tickets cost SLA and Security.</p>
+          </div>
+        </div>
+        <div class="ready-start">
+          <button type="button" class="is-main" data-ga-ui="start">Start Shift</button>
+        </div>
+        <div class="ready-actions">
+          <button type="button" id="btn-ready-tutorial" data-ga-tutorial="start">Tutorial</button>
+          <button type="button" id="btn-ready-learn" data-ga-learn="toggle" aria-pressed="false">Learning Mode: Off</button>
+          <button type="button" data-new-seed="1">New Random Distros</button>
+          <button type="button" id="sound" aria-pressed="false">Sound: On</button>
+        </div>
+        <p id="progress-note"></p>
+        <p id="session-seed-note">Each shift assigns random LPIC-1 distros across the four blades.</p>
+      </section>
     </div>
-    <div class="ready-start">
-      <button type="button" class="is-main" data-ga-ui="start">Start Shift</button>
-    </div>
-    <p id="progress-note"></p>
-    <div class="ready-actions">
-      <button type="button" id="btn-drills" data-drills>Drills</button>
-      <button type="button" id="btn-exam" data-exam>Exam Mode</button>
-      <button type="button" data-ga-progress>My Progress</button>
-      <button type="button" id="btn-ready-tutorial" data-ga-tutorial="start">Tutorial</button>
-      <button type="button" id="btn-ready-learn" data-ga-learn="toggle" aria-pressed="false">Learning Mode: Off</button>
-      <button type="button" data-new-seed="1">New Random Distros</button>
-    </div>
-    <p id="session-seed-note">Each shift assigns random LPIC-1 distros across the four blades.</p>
   </dialog>
 
   <dialog id="progress-dialog" class="ga-panel" closedby="any" aria-labelledby="progress-title">
@@ -228,6 +250,7 @@
       <h2 id="progress-title" tabindex="-1" autofocus>My Progress</h2>
       <form method="dialog"><button value="close">Close</button></form>
     </div>
+    <div id="readiness" aria-hidden="true"></div>
     <p id="progress-summary"></p>
     <h3>Weakest objectives</h3>
     <ol id="weakest-list"></ol>

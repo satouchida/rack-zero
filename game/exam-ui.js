@@ -239,7 +239,7 @@
           'data-done': String(done), 'data-flag': String(flag), 'aria-current': i === run.at && 'true', 'aria-label': `Question ${i + 1}, ${done ? 'answered' : 'open'}${flag ? ', flagged' : ''}`,
         }));
       })),
-      el('p', { class: 'note' }, 'Blue: answered. Dashed: open. Yellow line: flagged.'),
+      el('p', { class: 'note' }, 'Filled: answered. Dashed: open. Orange line: flagged.'),
     ], button('Go Back', close(), { class: 'is-main' }), button('Finish Exam', confirmFinish));
   }
 

@@ -279,6 +279,7 @@ public class MainActivity extends Activity {
             if (path.endsWith(".css")) return "text/css";
             if (path.endsWith(".js")) return "text/javascript";
             if (path.endsWith(".json")) return "application/json";
+            if (path.endsWith(".woff2")) return "font/woff2";
             return "application/octet-stream";
         }
     }

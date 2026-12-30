@@ -1,4 +1,4 @@
-// Rack Zero: Night Shift — 2D Canvas Rack Renderer, Spatial Hotspots, Live SSH Terminal & Game API.
+// Rack Zero: Night Shift — rack, ticket, terminal, start and result screens & Game API.
 (async function () {
   window.__GA_READY__ = false;
 
@@ -62,19 +62,21 @@
   applySessionReset();
 
   const canvas = document.getElementById('stage');
-  const g = canvas.getContext('2d', { alpha: false, desynchronized: true });
+  const g = canvas.getContext('2d', { alpha: false });
   const hotspots = document.getElementById('hotspots');
   const stageBadge = document.getElementById('stage-badge');
   const clockBadge = document.getElementById('clock-badge');
   const slaBadge = document.getElementById('sla-badge');
   const secBadge = document.getElementById('sec-badge');
   const goalEl = document.getElementById('goal');
-  const muteBtn = document.getElementById('mute');
+  const readyArt = document.querySelector('.ready-art');
+  const muteBtns = [document.getElementById('mute'), document.getElementById('sound')];
   const resultBanner = document.getElementById('result-banner');
   const resultTitle = document.getElementById('result-title');
   const lossCauseEl = document.getElementById('loss-cause');
   const lossCauseText = document.getElementById('loss-cause-text');
   const resultSummary = document.getElementById('result-summary');
+  const resultFigures = document.getElementById('result-figures');
   const debriefList = document.getElementById('debrief-list');
   const retryBtn = document.getElementById('retry');
   const retryMissedBtn = document.getElementById('retry-missed');
@@ -83,7 +85,9 @@
   const progressDialog = document.getElementById('progress-dialog');
   const progressStatus = document.getElementById('progress-status');
   const consoleEl = document.getElementById('console');
-  const ticketText = document.getElementById('ticket-text');
+  const ticketHost = document.getElementById('ticket-host');
+  const ticketSymptom = document.getElementById('ticket-symptom');
+  const ticketFixes = document.getElementById('ticket-fixes');
   const ticketActions = document.getElementById('ticket-actions');
   const hintBtn = document.getElementById('btn-hint');
   const terminalStatus = document.getElementById('terminal-status');
@@ -95,7 +99,6 @@
   const clockNote = document.getElementById('clock-note');
   const levelNote = document.getElementById('level-note');
   const toggleHintsBtn = document.getElementById('toggle-hints');
-  const hudEl = document.getElementById('hud');
   const hudTutBtn = document.getElementById('btn-tutorial');
   const readyTutBtn = document.getElementById('btn-ready-tutorial');
   const tutCoach = document.getElementById('tutorial-coach');
@@ -135,7 +138,6 @@
   let lastFrameNow = 0;
   let reactionFlash = null;
   let probeConfirmed = false;
-  let cachedBox = null;
   let tutActive = false;
   let tutStep = 0;
   let tutStartResolved = 0;
@@ -194,7 +196,9 @@
     const el = (tag, ...parts) => { const e = document.createElement(tag); e.append(...parts); return e; };
     const outcome = outcomeOf(S, i);
     const result = outcome === 'missed' ? 'Not fixed.' : outcome === 'unaided' ? 'Fixed on your own.' : 'Fixed with help.';
-    const li = el('li', el('strong', `${x.resolved ? '✓' : '✗'} ${lesson.title} (${x.blade}, objective ${META.objectivesOf(x.rule, x.incident, x.family).join(' and ')})`));
+    const mark = el('span', x.resolved ? '✓' : '✗');
+    mark.className = 'mark';
+    const li = el('li', el('strong', mark, ` ${lesson.title} (${x.blade}, objective ${META.objectivesOf(x.rule, x.incident, x.family).join(' and ')})`));
     li.className = x.resolved ? 'is-fixed' : 'is-open';
     li.append(el('p', `${result} Next review: ${backWhen(itemOf(x))}.`));
     const tries = failedTries.get(i) || [];
@@ -219,7 +223,7 @@
   function appendLine(text, cls = '') {
     if (!text) return;
     const p = document.createElement('p');
-    p.className = `term-line ${cls}`.trim();
+    p.className = `term-line ${text.startsWith('[OK]') ? 'is-good' : cls}`.trim();
     p.textContent = text;
     terminalOutput.append(p);
     while (terminalOutput.children.length > 200) {
@@ -236,223 +240,67 @@
     return '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 7l-9-5-9 5v10l9 5 9-5V7zm-9 2l5.5-3.1L12 12 6.5 8.9 12 9z"/></svg>';
   }
 
-  // The rack is a strip under the HUD. The console (ticket, coaching, terminal) takes the rest of the screen.
-  // On an open foldable it stays left of the crease, and the terminal is on the right.
-  function computeRackBox() {
-    const fold = window.RackFold.now();
-    const W = fold?.mode === 'book' ? fold.start : innerWidth;
-    const H = innerHeight;
-    const top = Math.ceil(hudEl.getBoundingClientRect().bottom) + 6;
-    const phone = W < 760;
-    const tall = fold?.mode === 'book' && H >= 700;
-    const bladeH = tall ? 108 : phone ? 52 : 84;
-    const rackBottom = top + (phone ? bladeH * 2 + 6 : bladeH);
-    const rows = Math.ceil(fixActions().length / (phone ? 2 : 4));
-    const buttonRows = !suggestsFixes() ? 0 : phone ? rows : 1;
-    // With the keyboard open there is no room for the rack: the console covers it.
-    const bottom = document.documentElement.dataset.typing ? top - 12 : rackBottom + buttonRows * 52;
-    cachedBox = { W, H, top, tall, bladeH, rackBottom, bottom };
-    consoleEl.style.top = `${bottom + 6}px`;
-    consoleEl.style.maxHeight = fold?.mode === 'table' ? `${fold.start - bottom - 6}px` : '';
-    return cachedBox;
-  }
-
   const fixActions = () => (suggestsFixes() ? K.api.legalActions().filter((a) => a.id.startsWith('act-')) : []);
-
-  function safeRackBox() {
-    return cachedBox || computeRackBox();
-  }
 
   function resize() {
     const dpr = window.devicePixelRatio || 1;
     canvas.width = Math.round(innerWidth * dpr);
     canvas.height = Math.round(innerHeight * dpr);
-    canvas.style.width = `${innerWidth}px`;
-    canvas.style.height = `${innerHeight}px`;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    computeRackBox();
+    artDrawn = -1;
   }
 
-  const SSH_BUTTON_W = 68;
-
-  function roundBox(r, pad = 0) {
-    g.beginPath();
-    if (g.roundRect) g.roundRect(r.x - pad, r.y - pad, r.w + pad * 2, r.h + pad * 2, 8 + pad);
-    else g.rect(r.x - pad, r.y - pad, r.w + pad * 2, r.h + pad * 2);
-  }
-
-  function bladeRects(box) {
-    const phone = box.W < 760;
-    const padX = phone ? 8 : 12;
-    const gap = phone ? 6 : 10;
-    const cols = phone ? 2 : 4;
-    const w = Math.floor((box.W - padX * 2 - gap * (cols - 1)) / cols);
-    return [0, 1, 2, 3].map((i) => ({
-      x: padX + (i % cols) * (w + gap),
-      y: box.top + Math.floor(i / cols) * (box.bladeH + gap),
-      w,
-      h: box.bladeH,
-    }));
-  }
-
-  function drawWorld(now) {
-    const S = K.S;
-    const st = K.api.status();
-    const box = safeRackBox();
-    const W = box.W;
-    const H = box.H;
-    const phone = W < 760;
-    const rects = bladeRects(box);
+  // The picture on the start screen: a cabinet of servers whose drive lights form a slashed zero.
+  let artDrawn = -1;
+  function drawArt(now) {
     const motion = !reducedMotion.matches;
-    const playClipBottom = box.bottom + 4;
-
+    // The lights change slowly, so a few pictures a second are enough.
+    const frame = motion ? Math.floor(now / 90) : 0;
+    if (document.documentElement.dataset.gaState !== 'ready' || frame === artDrawn) return;
+    artDrawn = frame;
     g.fillStyle = '#000000';
-    g.fillRect(0, 0, W, H);
-
-    // Rack strip: fans, packets, alerts and reaction flashes stay above the console.
-    g.save();
-    g.beginPath();
-    g.rect(0, 0, W, playClipBottom);
-    g.clip();
-
-    if (st === 'won') {
-      const grad = g.createLinearGradient(0, 0, 0, playClipBottom);
-      grad.addColorStop(0, '#062c22');
-      grad.addColorStop(1, '#071426');
-      g.fillStyle = grad;
-      g.fillRect(0, 0, W, playClipBottom);
-    } else if (st === 'lost') {
-      const grad = g.createLinearGradient(0, 0, 0, playClipBottom);
-      grad.addColorStop(0, '#2b090e');
-      grad.addColorStop(1, '#090910');
-      g.fillStyle = grad;
-      g.fillRect(0, 0, W, playClipBottom);
+    g.fillRect(0, 0, innerWidth, innerHeight);
+    const box = readyArt.getBoundingClientRect();
+    if (!box.width) return;
+    const units = 7;
+    const rowsPerUnit = 4;
+    const pitch = Math.min(box.height / (units * (rowsPerUnit + 1)), box.width / 34);
+    const cols = Math.floor(box.width / pitch);
+    const rows = units * (rowsPerUnit + 1) - 1;
+    const top = box.top + (box.height - rows * pitch) / 2;
+    const dot = pitch * 0.62;
+    const mid = cols / 2;
+    for (let row = 0; row < rows; row++) {
+      // An empty row is the gap between two servers.
+      if (row % (rowsPerUnit + 1) === rowsPerUnit) continue;
+      for (let col = 0; col < cols; col++) {
+        const x = (col + 0.5 - mid) / 11;
+        const y = (row + 0.5 - rows / 2) / (rows / 2);
+        const r = Math.abs(x) ** 2.6 + Math.abs(y) ** 2.6;
+        const inner = Math.abs(x / 0.62) ** 2.6 + Math.abs(y / 0.76) ** 2.6;
+        const lit = (r <= 1 && inner >= 1) || (inner < 1 && Math.abs(x + y * 0.62) < 0.13);
+        const seed = Math.abs(Math.sin(row * 91.7 + col * 47.3) * 43758.5) % 1;
+        if (lit) {
+          const wave = motion ? Math.sin(now / 700 + seed * 40) : seed * 2 - 1;
+          g.fillStyle = wave > 0.985 ? '#ffd9b8' : wave < -0.86 ? '#b3540d' : '#ff7a14';
+        } else {
+          g.fillStyle = seed > 0.985 ? '#35e07f' : '#242422';
+        }
+        g.fillRect(box.left + col * pitch, top + row * pitch, dot, dot);
+      }
     }
+  }
 
-    g.strokeStyle = 'rgba(51, 201, 255, 0.08)';
-    g.lineWidth = 1;
-    for (let gx = 0; gx < W; gx += 48) {
-      g.beginPath(); g.moveTo(gx, box.top); g.lineTo(gx, playClipBottom); g.stroke();
-    }
-
-    // Inter-blade fiber links & moving telemetry packets
-    const linkPairs = W < 760 ? [[0, 1], [1, 3], [2, 3]] : [[0, 1], [1, 2], [2, 3]];
-    linkPairs.forEach(([i, j], idx) => {
-      const a = rects[i];
-      const b = rects[j];
-      const ax = a.x + a.w / 2;
-      const ay = a.y + a.h / 2;
-      const bx = b.x + b.w / 2;
-      const by = b.y + b.h / 2;
-      const faulted = Boolean(S.blades[i].fault || S.blades[j].fault);
-      g.strokeStyle = st === 'lost' ? '#ff5252' : faulted ? '#ffa81a' : '#2eff8b';
-      g.lineWidth = 3;
-      g.beginPath();
-      g.moveTo(ax, ay);
-      g.lineTo(bx, by);
-      g.stroke();
-
-      const t = motion ? ((now / (faulted ? 900 : 1400) + idx * 0.27) % 1) : 0.5;
-      const px = ax + (bx - ax) * t;
-      const py = ay + (by - ay) * t;
-      g.fillStyle = st === 'lost' ? '#ffc9c9' : faulted ? '#ffe62e' : '#5cffa5';
-      g.beginPath();
-      g.arc(px, py, 4.5, 0, Math.PI * 2);
-      g.fill();
-    });
-
-    // Server blades
-    S.blades.forEach((blade, idx) => {
-      const r = rects[idx];
-      const selected = idx === S.selectedBlade;
-      const faulted = Boolean(blade.fault);
-
-      g.fillStyle = selected ? '#0b3575' : '#0a1222';
-      g.strokeStyle = st === 'lost' ? '#ff5252' : selected ? '#66e0ff' : faulted ? '#ffa81a' : '#9db2d4';
-      g.lineWidth = selected ? 4 : 2;
-      roundBox(r);
-      g.fill();
-      g.stroke();
-
-      const pulse = motion ? 0.8 + 0.2 * Math.sin(now / (faulted ? 180 : 620) + idx) : 0.9;
-      g.fillStyle = st === 'lost'
-        ? `rgba(255, 82, 82, ${pulse})`
-        : faulted
-          ? `rgba(255, 168, 26, ${pulse})`
-          : `rgba(46, 255, 139, ${pulse})`;
-      g.fillRect(r.x + 8, r.y + 8, r.w - 16, 4);
-
-      // Text on the left, fan and activity bars in the middle, and room for the SSH button on the right.
-      const textX = r.x + 10;
-      g.fillStyle = '#ffffff';
-      g.font = `700 ${phone ? 15 : 17}px ui-monospace, monospace`;
-      g.fillText(blade.label, textX, r.y + (phone ? 27 : 32));
-      g.font = `600 ${phone ? 14 : 15}px ui-monospace, monospace`;
-      if (!phone || box.tall) {
-        g.fillStyle = blade.osProbed ? '#66e0ff' : '#bccade';
-        g.fillText(blade.osProbed ? blade.distroShort : 'OS UNKNOWN', textX, r.y + (phone ? 47 : 52));
-      }
-      g.fillStyle = faulted ? '#ffe62e' : '#5cffa5';
-      g.fillText(faulted ? (blade.diagProbed ? `TICKET ${blade.fault}` : 'TICKET') : 'OK', textX, r.y + (box.tall ? 84 : phone ? 43 : 72));
-
-      const midX = textX + (phone ? 78 : 124);
-      const barAreaW = r.x + r.w - SSH_BUTTON_W - 10 - midX;
-      if (barAreaW >= 30 && !phone) {
-        const fanCx = midX + barAreaW / 2;
-        const fanCy = r.y + 30;
-        const fanR = 9;
-        g.strokeStyle = faulted ? '#ffc21a' : '#33c9ff';
-        g.lineWidth = 2;
-        g.beginPath();
-        g.arc(fanCx, fanCy, fanR, 0, Math.PI * 2);
-        g.stroke();
-        const angle = motion ? (now / (faulted ? 110 : 280) + idx) : idx;
-        for (let b = 0; b < 3; b++) {
-          const a = angle + (b * Math.PI * 2) / 3;
-          g.beginPath();
-          g.moveTo(fanCx, fanCy);
-          g.lineTo(fanCx + Math.cos(a) * fanR, fanCy + Math.sin(a) * fanR);
-          g.stroke();
-        }
-        const barCount = 6;
-        const barStep = Math.floor(barAreaW / barCount);
-        const barMaxH = 22;
-        const barBaseY = r.y + r.h - 10;
-        for (let bi = 0; bi < barCount; bi++) {
-          const wave = motion
-            ? 0.5 + 0.5 * Math.sin(now / 159 + idx * 1.15 + bi * (Math.PI / 4))
-            : 0.45 + 0.2 * ((bi + idx) % 2);
-          const barH = Math.max(3, Math.round(barMaxH * wave));
-          const barX = midX + bi * barStep;
-          const barW = Math.max(3, barStep - 3);
-          g.fillStyle = '#000000';
-          g.fillRect(barX, barBaseY - barMaxH, barW, barMaxH);
-          g.fillStyle = wave > 0.52
-            ? (st === 'lost' ? '#ff6b6b' : faulted ? '#ffe62e' : '#33c9ff')
-            : '#10203f';
-          g.fillRect(barX, barBaseY - barH, barW, barH);
-        }
-      }
-
-      // Action reaction flash (expanding animated halo under normal motion, sharp static mark in reduced motion)
-      if (reactionFlash && reactionFlash.blade === blade.id) {
-        const elapsed = Math.max(0, now - reactionFlash.at);
-        const age = motion ? elapsed / 900 : 0;
-        if (age < 1) {
-          g.save();
-          g.strokeStyle = reactionFlash.ok ? '#2eff8b' : '#ff6b6b';
-          g.lineWidth = 5;
-          const pad = 4 + 14 * age;
-          roundBox(r, pad);
-          g.stroke();
-          g.fillStyle = reactionFlash.ok ? 'rgba(46, 255, 139, 0.12)' : 'rgba(255, 107, 107, 0.12)';
-          g.fillRect(r.x + 4, r.y + 4, r.w - 8, r.h - 8);
-          g.restore();
-        }
-      }
-    });
-
-    g.restore();
+  // Shows on the blade itself whether the last action helped or did harm.
+  function showReaction() {
+    if (!reactionFlash) return;
+    const { blade, ok } = reactionFlash;
+    reactionFlash = null;
+    const color = ok ? '#35e07f' : '#ff8078';
+    hotspots.querySelector(`[data-ga-world-object="${blade}"]`)?.animate(
+      reducedMotion.matches ? [{ outline: `3px solid ${color}` }, { outline: `3px solid ${color}` }] : [{ outline: `3px solid ${color}`, outlineOffset: '0px' }, { outline: '3px solid transparent', outlineOffset: '8px' }],
+      { duration: 900, easing: 'ease-out' },
+    );
   }
 
   let suppressNextHotspotClick = false;
@@ -480,54 +328,46 @@
     });
   }
 
-  function bladeActionAtPoint(clientX, clientY) {
-    if (document.documentElement.dataset.gaState !== 'playing' || K.api.status() !== 'playing') return null;
-    const rects = bladeRects(safeRackBox());
-    const idx = rects.findIndex((r) => clientX >= r.x && clientX <= r.x + r.w && clientY >= r.y && clientY <= r.y + r.h);
-    if (idx < 0) return null;
-    const legal = K.api.legalActions();
-    if (idx !== K.S.selectedBlade) {
-      const sshId = `ssh-${idx}`;
-      return legal.some((a) => a.id === sshId) ? sshId : null;
-    }
-    return legal.some((a) => a.id === 'probe-host') ? 'probe-host' : null;
-  }
-
-  canvas.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'touch' || e.button > 0) return;
-    const act = bladeActionAtPoint(e.clientX, e.clientY);
-    if (!act) return;
-    suppressNextHotspotClick = true;
-    triggerAction(act, true);
-  });
-  canvas.addEventListener('click', (e) => {
-    if (suppressNextHotspotClick) {
-      suppressNextHotspotClick = false;
-      return;
-    }
-    const act = bladeActionAtPoint(e.clientX, e.clientY);
-    if (act) triggerAction(act, false);
-  });
-  canvas.addEventListener('mousemove', (e) => {
-    canvas.style.cursor = bladeActionAtPoint(e.clientX, e.clientY) ? 'pointer' : 'default';
-  });
-
+  // The blades, the fix buttons of Level 1 and the clock.
   function layoutHotspots() {
     const S = K.S;
     const legal = K.api.legalActions();
     const bladeSig = S.blades.map((b) => `${b.fault || '-'}:${b.osProbed ? 1 : 0}:${b.diagProbed ? 1 : 0}`).join('|');
-    const key = `${S.seed}:${S.turn}:${S.tick}:${S.selectedBlade}:${S.freeOpsLeft}:${K.api.status()}:${hintsHidden}:${probeConfirmed}:${bladeSig}:${innerWidth}x${innerHeight}:${safeRackBox().W}:${safeRackBox().top}:${legal.map((a) => a.id).join(',')}`;
+    const key = `${S.seed}:${S.turn}:${S.tick}:${S.selectedBlade}:${S.freeOpsLeft}:${K.api.status()}:${hintsHidden}:${probeConfirmed}:${bladeSig}:${legal.map((a) => a.id).join(',')}`;
     if (key === lastActionKey) return;
     lastActionKey = key;
 
-    const wasFocused = hotspots.contains(document.activeElement) || ticketActions.contains(document.activeElement);
+    const inRack = hotspots.contains(document.activeElement);
+    const wasFocused = inRack || ticketActions.contains(document.activeElement) || ticketFixes.contains(document.activeElement);
     const prevAction = document.activeElement?.dataset?.gaAction;
+    const span = (cls, text) => { const e = document.createElement('span'); e.className = cls; e.textContent = text; return e; };
 
-    const box = computeRackBox();
-    const rects = bladeRects(box);
-    const phone = box.W < 760;
-    hotspots.replaceChildren();
+    // 1) The whole blade is the button: SSH to the others, probe the current one.
+    hotspots.replaceChildren(...S.blades.map((blade, idx) => {
+      const current = idx === S.selectedBlade;
+      const act = legal.find((a) => a.id === (current ? 'probe-host' : `ssh-${idx}`));
+      const el = document.createElement(act ? 'button' : 'div');
+      el.className = 'blade';
+      el.dataset.gaWorldObject = blade.id;
+      if (blade.fault) el.dataset.fault = blade.fault;
+      if (current) el.setAttribute('aria-current', 'true');
+      const os = blade.osProbed ? blade.distroShort : 'OS unknown';
+      const state = blade.fault ? (blade.diagProbed ? `Ticket ${blade.fault}` : 'Ticket open') : 'Healthy';
+      el.append(span('blade-led', ''), span('blade-name', blade.id), span('blade-os', os), span('blade-state', state));
+      if (act) {
+        el.type = 'button';
+        el.dataset.gaCard = act.id;
+        el.dataset.gaAction = act.id;
+        el.setAttribute('aria-label', `${act.label}. ${blade.id}, ${os}, ${state}`);
+        if (current && !probeConfirmed) el.dataset.gaPrompt = act.id;
+        el.append(span('blade-go', current ? 'Probe' : 'SSH'));
+        bindHotspotAction(el, act.id);
+      }
+      return el;
+    }));
+    showReaction();
     ticketActions.replaceChildren();
+    ticketFixes.replaceChildren();
 
     if (K.api.status() !== 'playing') return;
 
@@ -540,45 +380,23 @@
       b.dataset.gaWorldObject = a.at || 'noc-clock';
       b.setAttribute('aria-label', a.label);
       b.innerHTML = `${iconSvg(a.type)}<span class="hs-label">${label}</span>`;
-      if (place) Object.assign(b.style, place);
       bindHotspotAction(b, a.id);
-      (place ? hotspots : ticketActions).append(b);
+      place.append(b);
       return b;
     };
-    const px = (left, top, width, height) => ({ left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
-
-    // 1) One button per blade: SSH to the others, probe the current one.
-    for (const a of legal.filter((x) => x.id.startsWith('ssh-') || x.id === 'probe-host')) {
-      const r = rects[a.id === 'probe-host' ? S.selectedBlade : a.targetIndex];
-      // On the open Fold the whole system name stands above the button.
-      const place = box.tall
-        ? px(r.x + r.w - 66, r.y + r.h - 50, 60, 44)
-        : px(r.x + r.w - SSH_BUTTON_W - 4, r.y + Math.round((r.h - 44) / 2) + (phone ? 2 : 4), SSH_BUTTON_W, 44);
-      const b = addButton(a, a.id === 'probe-host' ? 'Probe' : 'SSH', 'ga-card is-compact', place);
-      if (a.id === 'probe-host' && !probeConfirmed) b.dataset.gaPrompt = a.id;
-    }
 
     // 2) Level 1 only: fixes and shortcuts for the current blade.
-    const fixes = fixActions();
-    const cols = phone ? 2 : Math.max(1, fixes.length);
-    const gap = 8;
-    const btnW = Math.min(250, Math.floor((box.W - 16 - gap * (cols - 1)) / cols));
-    fixes.forEach((a, idx) => {
-      const row = Math.floor(idx / cols);
-      const inRow = Math.min(cols, fixes.length - row * cols);
-      const left = Math.round((box.W - inRow * btnW - (inRow - 1) * gap) / 2) + (idx % cols) * (btnW + gap);
-      const cls = `ga-card ${a.type === 'shortcut' ? 'is-shortcut' : 'is-follow'}${hintsHidden ? ' hints-hidden' : ''}`;
-      const b = addButton(a, a.label, cls, px(left, box.rackBottom + 8 + row * 52, btnW, 44));
+    fixActions().forEach((a, idx) => {
+      const b = addButton(a, a.label, `ga-card ${a.type === 'shortcut' ? 'is-shortcut' : 'is-follow'}${hintsHidden ? ' hints-hidden' : ''}`, ticketFixes);
       if (probeConfirmed && idx === 0) b.dataset.gaPrompt = a.id;
     });
 
-    // 3) The clock lives in the ticket bar.
+    // 3) The clock.
     const wait = legal.find((a) => a.id === 'wait');
-    if (wait) addButton(wait, 'Wait', 'is-idle');
+    if (wait) addButton(wait, 'Wait', 'is-idle', ticketActions);
 
     if (wasFocused) {
-      const nextFocus = (prevAction && hotspots.querySelector(`[data-ga-action="${prevAction}"]`))
-        || hotspots.querySelector('[data-ga-action]:not([data-ga-action="wait"])')
+      const nextFocus = (prevAction && document.querySelector(`#rack [data-ga-action="${prevAction}"], #ticket-bar [data-ga-action="${prevAction}"]`))
         || hotspots.querySelector('[data-ga-action]');
       nextFocus?.focus({ preventScroll: true });
     }
@@ -590,10 +408,7 @@
     const bladeSig = S.blades.map((b) => `${b.fault || '-'}:${b.osProbed ? 1 : 0}:${b.diagProbed ? 1 : 0}`).join('|');
     const gaState = document.documentElement.dataset.gaState || '';
     const syncKey = `${S.seed}:${S.turn}:${S.tick}:${S.selectedBlade}:${S.freeOpsLeft}:${st}:${gaState}:${tutActive ? 1 : 0}:${tutStep}:${learnMode ? 1 : 0}:${learnCollapsed ? 1 : 0}:${learnShieldOn ? 1 : 0}:${learnExplainMsg}:${hintsUsedFor(S)}:${probeConfirmed}:${selectedStage}:${selectedLevel}:${untimed}:${bladeSig}:${terminalStatus.textContent}`;
-    if (syncKey === lastSyncKey && lastActionKey !== '') {
-      drawWorld(lastFrameNow);
-      return;
-    }
+    if (syncKey === lastSyncKey && lastActionKey !== '') return;
     lastSyncKey = syncKey;
     const active = S.blades[S.selectedBlade];
 
@@ -607,8 +422,8 @@
     document.documentElement.dataset.clock = S.untimed ? 'off' : 'on';
     slaBadge.textContent = `SLA ${S.sla}%`;
     secBadge.textContent = `SEC ${S.security}%`;
-    slaBadge.className = `badge ${S.sla <= 30 ? 'is-danger' : S.sla <= 60 ? 'is-warn' : ''}`.trim();
-    secBadge.className = `badge ${S.security <= 30 ? 'is-danger' : S.security <= 60 ? 'is-warn' : ''}`.trim();
+    slaBadge.className = `badge is-meter ${S.sla <= 30 ? 'is-danger' : S.sla <= 60 ? 'is-warn' : ''}`.trim();
+    secBadge.className = `badge is-meter ${S.security <= 30 ? 'is-danger' : S.security <= 60 ? 'is-warn' : ''}`.trim();
 
     slaBadge.style.setProperty('--level', `${S.sla}%`);
     secBadge.style.setProperty('--level', `${S.security}%`);
@@ -616,8 +431,9 @@
     goalEl.textContent = probeConfirmed
       ? 'Find the cause of each ticket, then fix it.'
       : 'Check which Linux this is, then read the ticket.';
-    ticketText.textContent = ticketLine(S, active);
-    ticketText.classList.toggle('is-open', Boolean(active.fault));
+    const ticket = ticketLine(S, active);
+    ticketHost.textContent = ticket.host;
+    ticketSymptom.textContent = ticket.text;
     hintBtn.hidden = !active.fault || st !== 'playing';
     hintBtn.textContent = hintLabel(active);
     consoleEl.hidden = st !== 'playing';
@@ -662,14 +478,11 @@
       resultBanner.hidden = true;
       lossCauseEl.hidden = true;
     } else {
-      const bannerTop = computeRackBox().rackBottom + 8;
-      resultBanner.style.top = `${bannerTop}px`;
-      resultBanner.style.maxHeight = `${innerHeight - bannerTop - 12}px`;
       resultBanner.hidden = false;
       const planned = META.plannedFaults(S);
       const certified = st === 'won' && S.faultsResolved >= planned;
       resultBanner.dataset.outcome = st === 'lost' ? 'lost' : certified ? 'certified' : 'survived';
-      resultTitle.textContent = st === 'lost' ? 'RACK TRIPPED — POSTMORTEM' : certified ? 'RACK CERTIFIED' : 'SHIFT SURVIVED — NOT CERTIFIED';
+      resultTitle.textContent = st === 'lost' ? 'Rack tripped' : certified ? 'Rack certified' : 'Shift survived, not certified';
       if (st === 'lost') {
         const cause = S.lossCause || (S.sla <= 0 ? 'sla-breach' : 'security-compromise');
         lossCauseEl.dataset.gaCause = cause;
@@ -681,7 +494,12 @@
         lossCauseEl.hidden = true;
       }
       const unaided = S.incidents.filter((x, i) => x.resolved && !hintsShown.get(i)).length;
-      resultSummary.textContent = `${stageBadge.textContent} · Fixed ${S.faultsResolved} of ${planned}, ${unaided} without hints · SLA ${S.sla}% · SEC ${S.security}%${st === 'won' && !certified ? ' · Fix every ticket to certify the rack.' : ''}`;
+      resultSummary.textContent = `${stageBadge.textContent}.${st === 'won' && !certified ? ' Fix every ticket to certify the rack.' : ''}`;
+      resultFigures.replaceChildren(...[['Tickets fixed', `${S.faultsResolved} of ${planned}`], ['Without hints', unaided], ['SLA', `${S.sla}%`], ['Security', `${S.security}%`]].map(([name, value]) => {
+        const row = document.createElement('div');
+        row.append(Object.assign(document.createElement('dt'), { textContent: name }), Object.assign(document.createElement('dd'), { textContent: value }));
+        return row;
+      }));
       debriefList.replaceChildren(...S.incidents.map((x, i) => debriefItem(S, x, i)));
       const again = retryItems(S).length;
       retryMissedBtn.hidden = !again;
@@ -691,7 +509,6 @@
     layoutHotspots();
     renderTutorial();
     renderLearnPanel();
-    drawWorld(lastFrameNow);
   }
 
   // Which ticket of the shift is open on this blade.
@@ -706,9 +523,9 @@
     reviewBtn.setAttribute('aria-pressed', String(inReview));
     const weak = PROGRESS.weakest(PROGRESS.objectiveMap(data, CATALOG)).map((o) => `${o.id} ${o.name}`);
     const drills = drillsDue(data);
-    document.getElementById('btn-drills').textContent = drills ? `Drills (${drills} due)` : 'Drills';
+    document.querySelector('#btn-drills strong').textContent = drills ? `Drills (${drills} due)` : 'Drills';
     const questions = PROGRESS.dueQuestions(data, PROGRESS.dayOf()).length;
-    document.getElementById('btn-exam').textContent = questions ? `Exam Mode (${questions} due)` : 'Exam Mode';
+    document.querySelector('#btn-exam strong').textContent = questions ? `Exam Mode (${questions} due)` : 'Exam Mode';
     progressNote.hidden = !weak.length;
     const waiting = [due && `${due} ${due === 1 ? 'fault' : 'faults'}`, drills && `${drills} ${drills === 1 ? 'drill' : 'drills'}`].filter(Boolean).join(' and ');
     progressNote.textContent = `${waiting ? `Due for review: ${waiting}.` : 'Nothing is due for review today.'} Weakest: ${weak.join(', ')}.`;
@@ -722,6 +539,14 @@
     const covered = rows.filter((o) => o.items);
     const weight = (list) => list.reduce((sum, o) => sum + o.weight, 0);
     document.getElementById('progress-summary').textContent = `Due for review: ${PROGRESS.dueItems(data, ITEMS, today).length} faults and ${drillsDue(data)} drills. The game has practice for ${covered.length} of ${rows.length} objectives, ${weight(covered)} of ${weight(rows)} exam weight points.${store.isSaving() ? '' : ' This browser is not saving progress. Export a file before you close the page.'}`;
+    // The table below says the same in words.
+    document.getElementById('readiness').replaceChildren(...['101-500', '102-500'].map((exam) => {
+      const line = el('div', '', { class: 'ready-exam' });
+      const bar = el('div', '', { class: 'ready-bar' });
+      bar.append(...rows.filter((o) => o.exam === exam).map((o) => el('i', '', { 'data-status': o.status, style: `--w:${o.weight};--level:${Math.round((o.level || 0) * 100)}%`, title: `${o.id} ${o.name}` })));
+      line.append(el('b', exam), bar);
+      return line;
+    }));
     const weak = PROGRESS.weakest(rows, 5);
     document.getElementById('weakest-list').replaceChildren(...(weak.length
       ? weak.map((o) => el('li', `${o.id} ${o.name} (weight ${o.weight}): ${o.unaided} of ${o.attempts} solved on your own.`))
@@ -780,9 +605,9 @@
 
   function ticketLine(S, active) {
     const host = `${active.id} · ${active.osProbed ? active.distroName : 'OS unknown'}`;
-    if (active.fault) return `${host} · Ticket: ${META.symptomOf(active)}.`;
+    if (active.fault) return { host, text: `${META.symptomOf(active)}.` };
     const others = S.blades.filter((b) => b.fault).map((b) => b.id);
-    return `${host} · No open ticket. ${others.length ? `Needs you: ${others.join(', ')}.` : 'All clear for now. Wait for the next ticket.'}`;
+    return { host, text: `No open ticket. ${others.length ? `Needs you: ${others.join(', ')}.` : 'All clear for now. Wait for the next ticket.'}` };
   }
 
   // A first place to look, used by the tutorial.
@@ -1336,12 +1161,16 @@
     layoutHotspots();
   });
 
-  muteBtn.addEventListener('click', () => {
-    AUDIO.unlock();
-    const next = AUDIO.toggleMute();
-    muteBtn.setAttribute('aria-pressed', String(next));
-    muteBtn.textContent = next ? 'Sound: Off' : 'Sound: On';
-  });
+  for (const btn of muteBtns) {
+    btn.addEventListener('click', () => {
+      AUDIO.unlock();
+      const next = AUDIO.toggleMute();
+      for (const b of muteBtns) {
+        b.setAttribute('aria-pressed', String(next));
+        b.textContent = next ? 'Sound: Off' : 'Sound: On';
+      }
+    });
+  }
 
   function startAgain(items) {
     AUDIO.unlock();
@@ -1606,14 +1435,6 @@
   };
   window.addEventListener('resize', relayout);
   window.addEventListener('rackfold', relayout);
-  // The Pause button and longer goals can give the header another line.
-  let hudHeight = 0;
-  new ResizeObserver(() => {
-    if (hudEl.offsetHeight === hudHeight) return;
-    hudHeight = hudEl.offsetHeight;
-    relayout();
-  }).observe(hudEl);
-
   window.addEventListener('keydown', (e) => {
     if (document.documentElement.dataset.gaState !== 'playing') return;
     if (document.querySelector('dialog:modal')) return;
@@ -1634,19 +1455,16 @@
 
   function loop(now) {
     lastFrameNow = now;
-    drawWorld(now);
+    drawArt(now);
     requestAnimationFrame(loop);
   }
 
   window.__GA_LIFE__ = () => {
     const S = K.S;
-    const rects = bladeRects(safeRackBox());
     return {
       actors: S.blades.map((blade, idx) => ({
         id: blade.id,
-        x: Math.round(rects[idx].x + 28),
-        y: Math.round(rects[idx].y + (innerHeight < 660 ? 1 : 6)),
-        height: innerHeight < 660 ? 24 : 32,
+        ...(({ x, y, height }) => ({ x: Math.round(x), y: Math.round(y), height: Math.round(height) }))(hotspots.children[idx].getBoundingClientRect()),
         revision: idx === S.selectedBlade ? lifeRevision : 0,
         action: idx === S.selectedBlade ? lifeLastAction : null,
         state: idx === S.selectedBlade && lifeLastAction ? 'reacting' : (blade.fault ? 'alert' : 'idle'),
