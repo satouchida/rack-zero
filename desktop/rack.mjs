@@ -11,19 +11,22 @@ const exec = promisify(execFile);
 export class Rack {
   // images: directory with <distro>.qcow2. work: directory for the copies that a shift may change. tell(kind, blade, data): news for the game.
   constructor({ images, work, tell, qemuImg = 'qemu-img', machine = {} }) {
-    Object.assign(this, { images, work, tell, qemuImg, machine, blades: [], shift: 0, files: 0, size: [80, 24] });
+    Object.assign(this, { images, work, tell, qemuImg, machine, blades: [], running: new Set(), shift: 0, files: 0, size: [80, 24] });
   }
 
   async #boot(b) {
+    const { shift } = this;
     const name = path.join(this.work, `${b.id}-${++this.files}`);
     const [disk, data] = [`${name}.qcow2`, `${name}-data.qcow2`];
     await fs.mkdir(this.work, { recursive: true });
     await exec(this.qemuImg, ['create', '-q', '-f', 'qcow2', '-F', 'qcow2', '-b', path.resolve(this.images, `${b.distro}.qcow2`), disk]);
     await exec(this.qemuImg, ['create', '-q', '-f', 'qcow2', data, '256M']);
     const m = await start({ ...this.machine, disk, data });
-    m.backlog = '';
+    this.running.add(m);
+    if (this.shift !== shift) this.#close(m);
     m.terminal.on('data', (x) => { if (b.m === m) this.tell('output', b.index, x); });
     m.exit.then(async () => {
+      this.running.delete(m);
       await Promise.allSettled([fs.rm(disk), fs.rm(data)]);
       if (b.m === m && !m.closing) { b.m = null; this.tell('down', b.index); }
     });
@@ -97,7 +100,7 @@ export class Rack {
 
   async close() {
     this.shift++;
-    const going = this.blades.map((b) => b.m).filter(Boolean);
+    const going = [...this.running];
     for (const m of going) this.#close(m);
     this.blades = [];
     await Promise.all(going.map((m) => m.exit));

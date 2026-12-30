@@ -31,7 +31,8 @@ async function one({ inc, i, way }) {
     const b = await m.ask(t2.set(n, f), 60); if (b.out.trim()) notes.push(`breaking said: ${b.out.trim().slice(0, 500)}`);
     if (await fixed()) notes.push('counts as repaired although it is broken');
     if (t2.names) for (const [, key, value] of (await m.ask(t2.names(n))).out.matchAll(/(\w+)=(\S*)/g)) { n[key] = value; if (!value) notes.push(`no value for ${key}`); }
-    const command = inc[way](n, f);
+    // Zypper asks its question on the terminal itself, which this shell does not have.
+    const command = inc[way](n, f).replace(/^zypper in/, 'zypper -n in');
     const r = await m.ask(`yes | (${command})`, 60);
     let good = false; for (let k = 0; k < 15 && !good; k++) { good = await fixed(); if (!good) await m.ask('sleep 1'); if (way === 'bad' && k > 3) break; }
     const hurt = (await m.ask(harm(inc.id, n, f))).out.trim().replace(/\s+/g, ' ');

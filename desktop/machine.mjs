@@ -39,7 +39,7 @@ export async function start({ disk, data, seed, programs, arch = os.arch(), acce
     ...(seed ? ['-drive', `file=${seed},if=virtio,format=raw,readonly=on`] : []),
     ...(data ? ['-drive', `file=${data},if=none,id=data,format=qcow2`, '-device', 'virtio-blk-pci,drive=data,serial=data'] : []),
     // A finished blade has no way out: the game must work without a network, and a learner's mistake must stay inside.
-    '-nic', seed ? 'user,model=virtio-net-pci' : 'none',
+    ...(seed ? ['-netdev', 'user,id=net', '-device', 'virtio-net-pci,netdev=net,romfile='] : ['-nic', 'none']),
     '-device', 'virtio-rng-pci',
     // The boot loader of Rocky and openSUSE stops without a display card, even with no window to show it in.
     ...(arch === 'x64' ? ['-vga', 'std'] : ['-device', 'ramfb']),
@@ -49,7 +49,12 @@ export async function start({ disk, data, seed, programs, arch = os.arch(), acce
     '-qmp', `tcp:127.0.0.1:${ports[2]},server=on,wait=off`,
     ...extra,
   ];
+  process.setMaxListeners(0);
   const child = spawn(programs ? path.join(programs, t.program) : t.program, args, { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+  // No machine may outlive the app.
+  const reap = () => child.kill('SIGKILL');
+  process.once('exit', reap);
+  child.once('exit', () => process.removeListener('exit', reap));
   let errors = ''; let ended = null;
   child.stderr.on('data', (d) => { errors = (errors + d).slice(-4000); });
   const exit = new Promise((done) => { child.on('error', (e) => { ended = e.message; done(ended); }); child.on('exit', (code) => { ended ??= `QEMU ended (${code}): ${errors}`; done(ended); }); });
@@ -57,8 +62,8 @@ export async function start({ disk, data, seed, programs, arch = os.arch(), acce
   let heard = ''; let wake = () => {};
   control.on('data', (d) => { heard = (heard + d).slice(-400000); wake(); });
   for (const s of [terminal, control]) s.on('error', () => {});
-  const wait = (test, seconds) => new Promise((done, fail) => {
-    const timer = setTimeout(() => { wake = () => {}; fail(new Error(`no answer from the machine after ${seconds} s: ${heard.slice(-500)}`)); }, seconds * 1000);
+  const wait = (test, seconds, what) => new Promise((done, fail) => {
+    const timer = setTimeout(() => { wake = () => {}; fail(new Error(`no answer from the machine after ${seconds} s to "${what.slice(0, 300)}": ${heard.slice(-500)}`)); }, seconds * 1000);
     wake = () => { const x = test(heard); if (x) { clearTimeout(timer); wake = () => {}; done(x); } };
     exit.then((e) => { clearTimeout(timer); fail(new Error(e)); });
     wake();
@@ -69,7 +74,7 @@ export async function start({ disk, data, seed, programs, arch = os.arch(), acce
     const id = `${process.pid}-${++n}`;
     heard = '';
     control.write(`{ echo ${Buffer.from(script).toString('base64')} | base64 -d >/run/rack-ask; sh /run/rack-ask 2>&1 </dev/null; echo "<<$?:${id}>>"; }\n`);
-    return wait((x) => { const m = x.match(new RegExp(`([\\s\\S]*)<<(\\d+):${id}>>`)); return m && { out: m[1].replace(/\r/g, '').replace(/^\s*(\{ echo [^\n]*\n)?/, ''), code: Number(m[2]) }; }, seconds);
+    return wait((x) => { const m = x.match(new RegExp(`([\\s\\S]*)<<(\\d+):${id}>>`)); return m && { out: m[1].replace(/\r/g, '').replace(/^\s*(\{ echo [^\n]*\n)?/, ''), code: Number(m[2]) }; }, seconds, script);
   };
   const ask = (script, seconds = 30) => (queue = queue.catch(() => {}).then(() => run(script, seconds)));
   return {

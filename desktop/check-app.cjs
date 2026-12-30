@@ -6,7 +6,7 @@ const { _electron } = require('playwright');
 (async () => {
   const t = Date.now(); const s = () => `${((Date.now() - t) / 1000).toFixed(1)} s`;
   const app = await _electron.launch({ executablePath: require('electron'), args: [__dirname, '--no-sandbox'], env: { ...process.env } });
-  app.process().stderr.on('data', (d) => { if (!/dbus|gpu|vaapi|gl_/i.test(d)) process.stderr.write(d); });
+  app.process().stderr.on('data', (d) => { if (!/dbus|gpu|vaapi|gl_|raster/i.test(d)) process.stderr.write(d); });
   const page = await app.firstWindow();
   const wrong = [];
   page.on('pageerror', (e) => wrong.push(`page error: ${e.message}`));
@@ -51,7 +51,8 @@ const { _electron } = require('playwright');
     await shot('end');
     if (!done) wrong.push('no ticket was closed');
   } catch (e) { wrong.push(e.message); await shot('failure').catch(() => {}); }
-  await app.close();
   console.log(wrong.length ? `WRONG:\n${wrong.join('\n')}` : 'the app works');
+  const closed = await Promise.race([app.close().then(() => true), new Promise((r) => setTimeout(() => r(false), 15000))]);
+  if (!closed) { console.log('WRONG: the app does not close'); wrong.push('close'); app.process().kill('SIGKILL'); }
   process.exit(wrong.length ? 1 : 0);
 })();

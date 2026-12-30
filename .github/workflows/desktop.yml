@@ -82,7 +82,15 @@ jobs:
         with: { path: desktop/out/qemu, key: "qemu-${{ matrix.os }}-${{ hashFiles('desktop/qemu-*') }}" }
       - if: runner.os == 'macOS' && steps.cache.outputs.cache-hit != 'true'
         run: |
-          HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet meson ninja pkgconf glib zstd 2>&1 | tail -5
+          if [ "$(uname -m)" = arm64 ]; then
+            HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet meson ninja pkgconf glib zstd 2>&1 | tail -5
+          else
+            # Homebrew no longer has finished packages for Intel Macs, and building them takes over half an hour.
+            curl -fsSL -o mamba https://github.com/mamba-org/micromamba-releases/releases/latest/download/micromamba-osx-64 && chmod +x mamba
+            ./mamba create -y -q -p "$RUNNER_TEMP/conda" -c conda-forge meson ninja pkg-config glib zstd python=3.12
+            export CONDA_PREFIX="$RUNNER_TEMP/conda"
+            export PATH="$CONDA_PREFIX/bin:$PATH" PKG_CONFIG_PATH="$CONDA_PREFIX/lib/pkgconfig" LDFLAGS="-L$CONDA_PREFIX/lib -Wl,-rpath,$CONDA_PREFIX/lib"
+          fi
           desktop/qemu-mac.sh desktop/out/qemu
       - if: runner.os == 'Windows' && steps.cache.outputs.cache-hit != 'true'
         shell: pwsh

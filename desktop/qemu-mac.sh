@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds a small QEMU for the Mac app: one system, no windows, no sound, only what machine.mjs uses.
-# Usage: desktop/qemu-mac.sh <output directory>. Needs Xcode's tools, meson, ninja, pkgconf, glib and zstd.
+# Usage: desktop/qemu-mac.sh <output directory>. Needs Xcode's tools, meson, ninja, pkgconf, glib and zstd,
+# from Homebrew or from an active conda environment.
 set -euo pipefail
 version=10.1.2
 out=$(mkdir -p "$1" && cd "$1" && pwd); work=$(mktemp -d)
@@ -19,9 +20,9 @@ if [ $target = x86_64 ]; then cp pc-bios/{bios-256k.bin,vgabios-stdvga.bin,kvmva
 else bunzip2 -kc pc-bios/edk2-aarch64-code.fd.bz2 >"$out/share/edk2-aarch64-code.fd"; fi
 cp COPYING "$out/QEMU-LICENSE.txt"
 # Every library that is not part of macOS moves next to the programs.
-copy() { otool -L "$1" | awk 'NR>1{print $1}' | grep -v '^/usr/lib\|^/System\|^@' | while read -r lib; do
-  name=$(basename "$lib")
-  if [ ! -e "$out/lib/$name" ]; then cp -L "$lib" "$out/lib/$name"; chmod u+w "$out/lib/$name"; install_name_tool -id "@executable_path/lib/$name" "$out/lib/$name"; copy "$out/lib/$name"; fi
+copy() { otool -L "$1" | awk 'NR>1{print $1}' | { grep -v '^/usr/lib\|^/System\|^@executable_path' || true; } | while read -r lib; do
+  name=$(basename "$lib"); from=${lib/#@rpath/${CONDA_PREFIX:-}/lib}
+  if [ ! -e "$out/lib/$name" ]; then cp -L "$from" "$out/lib/$name"; chmod u+w "$out/lib/$name"; install_name_tool -id "@executable_path/lib/$name" "$out/lib/$name"; copy "$out/lib/$name"; fi
   install_name_tool -change "$lib" "@executable_path/lib/$name" "$1"
 done; }
 printf '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>com.apple.security.hypervisor</key><true/></dict></plist>' >"$work/hv.plist"

@@ -24,7 +24,7 @@ const packageOk = (n, f) => (f === 'deb' ? `dpkg -s ${n.pkg} 2>/dev/null | grep 
 const isAdmin = (n, f, group = adminOf(f)) => `id -nG ${n.user} 2>/dev/null | tr ' ' '\\n' | grep -qx ${group}`;
 const clockOff = (n, by) => `systemctl stop ${timeUnit(n.family)}; date -s "@$(($(date +%s) ${by}))" >/dev/null; hwclock -w 2>/dev/null\n`;
 const clockOk = (n, f) => `systemctl -q is-active ${timeUnit(f)} && systemctl -q is-enabled ${timeUnit(f)} && d=$(($(date +%s) - $(cut -d. -f1 /proc/uptime) - $(cat /run/rack/clock))) && [ $d -gt -30 ] && [ $d -lt 30 ]`;
-const networkOk = () => `ping -c 1 -W 1 ${OUTSIDE} >/dev/null 2>&1`;
+const networkOk = () => `ping -n -c 1 -W 1 ${OUTSIDE} >/dev/null 2>&1`;
 const spaceOk = (at) => (n) => `[ "$(df --output=pcent ${at(n)} | tr -dc 0-9)" -lt 90 ] && [ "$(df --output=ipcent ${at(n)} | tr -dc 0-9)" -lt 90 ]`;
 const logDir = (n) => `/var/log/${n.pkg}`;
 const spool = (n) => `/var/spool/${n.pkg}`;
@@ -125,10 +125,12 @@ logger -t ${n.pkg} "write failed: No space left on device"`,
 
 // Gives a freshly started machine its name, its network and its user, before a ticket breaks something.
 // The far end of the cable is a small router in a network namespace: it answers pings, NTP and HTTPS.
+// There is no name server, and programs must learn that at once instead of waiting for one.
 export const setup = (n, distro, host) => {
   const f = familyOf(distro);
   return `exec 2>&1
 echo ${host} >/etc/hostname; hostname ${host}; printf '127.0.0.1 localhost\\n127.0.1.1 ${host}\\n${VAULT} vault-04\\n' >/etc/hosts
+systemctl -q is-active systemd-resolved || { rm -f /etc/resolv.conf; echo '# No name server on this network' >/etc/resolv.conf; }
 mkdir -p /run/rack; echo $(($(date +%s) - $(cut -d. -f1 /proc/uptime))) >/run/rack/clock
 ip netns add uplink
 ip link add ${n.nic} type veth peer name port1 netns uplink
