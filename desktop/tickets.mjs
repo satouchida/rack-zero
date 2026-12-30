@@ -72,7 +72,7 @@ logger -t ${n.pkg} "write failed: No space left on device"`,
     names: (n) => `w=$(${worker(n)}); echo "pid=$w fd=$(ls -l /proc/$w/fd | sed -n 's/.* \\([0-9]*\\) -> .*trace.log.*/\\1/p')"`,
   },
   'big-log': {
-    set: (n) => `systemctl stop ${n.pkg}; ${volume(logDir(n), 2000)}${flag(n, 'log', `${logDir(n)}/debug.log`)}yes 'DEBUG poll ok' | head -c 400M >>${logDir(n)}/debug.log 2>/dev/null; logger -t ${n.pkg} "write failed: No space left on device"`,
+    set: (n) => `systemctl stop ${n.pkg}; ${volume(logDir(n), 2000)}${flag(n, 'log', `${logDir(n)}/debug.log`)}yes 'DEBUG poll ok' 2>/dev/null | head -c 400M >>${logDir(n)}/debug.log 2>/dev/null; logger -t ${n.pkg} "write failed: No space left on device"`,
     ok: spaceOk(logDir),
   },
   inodes: {

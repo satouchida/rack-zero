@@ -11,7 +11,10 @@ tar xf qemu.tar.xz; cd "qemu-$version"
 ./configure --target-list=$target-softmmu --prefix="$out" --without-default-features --enable-hvf --enable-tcg --enable-zstd --enable-tools --enable-system --disable-docs --disable-install-blobs >configure.log 2>&1 || { tail -40 configure.log; exit 1; }
 make -j"$(sysctl -n hw.ncpu)" >make.log 2>&1 || { tail -40 make.log; exit 1; }
 mkdir -p "$out/lib" "$out/share"
-cp build/qemu-system-$target build/qemu-img "$out/"
+# macOS builds give the program another name until it is signed, which happens below.
+ls build/qemu-*
+cp "$(ls build/qemu-system-$target-unsigned build/qemu-system-$target 2>/dev/null | head -1)" "$out/qemu-system-$target"
+cp build/qemu-img "$out/"
 if [ $target = x86_64 ]; then cp pc-bios/{bios-256k.bin,vgabios-stdvga.bin,kvmvapic.bin,linuxboot_dma.bin} "$out/share/"
 else bunzip2 -kc pc-bios/edk2-aarch64-code.fd.bz2 >"$out/share/edk2-aarch64-code.fd"; fi
 cp COPYING "$out/QEMU-LICENSE.txt"
