@@ -25,9 +25,10 @@ jobs:
         distro: [ubuntu, debian, rocky, fedora, opensuse]
         arch: [x64, arm64]
     runs-on: ${{ matrix.arch == 'x64' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
       RACK_FIRMWARE: /usr/share/qemu-efi-aarch64/QEMU_EFI.fd
+      RACK_PATIENCE: ${{ matrix.arch == 'arm64' && 5 || 1 }}
     steps:
       - uses: actions/checkout@v7
       - run: |
@@ -37,16 +38,19 @@ jobs:
           desktop/packages.sh out/rack
       # An image only depends on the files it is made from, so it is built again only when they change.
       - id: cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: out/${{ matrix.distro }}.qcow2
           key: machine-${{ matrix.distro }}-${{ matrix.arch }}-${{ hashFiles('desktop/files/**', 'desktop/packages.sh', 'desktop/seed.yaml', 'desktop/images.json', 'desktop/build.mjs') }}
       - if: steps.cache.outputs.cache-hit != 'true'
         run: node desktop/build.mjs ${{ matrix.distro }} out
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with: { path: 'out/${{ matrix.distro }}.qcow2', key: '${{ steps.cache.outputs.cache-primary-key }}' }
       - run: node desktop/check.mjs out ${{ matrix.distro }}
       # GitHub's ARM machines have no virtual machine support, so only some tickets are tested there.
       - run: node desktop/check-tickets.mjs out ${{ matrix.distro }} ${{ matrix.arch == 'arm64' && 'socket corrupt big-log fast gateway' || '' }}
-        env: { JOBS: "${{ matrix.arch == 'x64' && 5 || 3 }}" }
+        env: { JOBS: "${{ matrix.arch == 'x64' && 5 || 2 }}" }
         if: "!cancelled()"
       - if: failure()
         run: tail -c 1500 out/*.log

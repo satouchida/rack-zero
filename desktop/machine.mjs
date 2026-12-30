@@ -1,6 +1,6 @@
 // Starts one blade: a 64-bit Linux in QEMU, with two consoles.
 // hvc0 is the learner's terminal. hvc1 is a root shell for the game, which breaks things and looks whether they are repaired.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,6 +11,11 @@ const TARGETS = {
 };
 // The system's own virtual machine support. Without it QEMU falls back to its emulator (tcg), which is slower.
 const ACCEL = { darwin: 'hvf', win32: 'whpx', linux: 'kvm' };
+
+// A Mac that is itself a virtual machine may have no support for more of them, and there QEMU ends instead of falling back.
+const noSupport = () => { try { return execFileSync('/usr/sbin/sysctl', ['-n', 'kern.hv_support']).toString().trim() !== '1'; } catch { return false; } };
+// Slow test machines get more time for every answer.
+const PATIENCE = Number(process.env.RACK_PATIENCE || 1);
 
 const freePort = () => new Promise((done, fail) => {
   const s = net.createServer().on('error', fail).listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); });
@@ -29,6 +34,7 @@ async function connect(port, seconds = 20) {
 // seed: an ISO for cloud-init, only for the first boot, which also needs the internet.
 export async function start({ disk, data, seed, programs, arch = os.arch(), accel = ACCEL[process.platform] ?? 'tcg', memory = 512, extra = [], log }) {
   const t = TARGETS[arch];
+  if (accel === 'hvf' && noSupport()) accel = 'tcg';
   const ports = [await freePort(), await freePort(), await freePort()];
   const args = [
     '-machine', t.machine, ...[...new Set([accel, 'tcg'])].flatMap((a) => ['-accel', a]), '-cpu', 'max', '-m', String(memory), '-smp', '1',
@@ -73,12 +79,12 @@ export async function start({ disk, data, seed, programs, arch = os.arch(), acce
   const run = (script, seconds) => {
     const id = `${process.pid}-${++n}`;
     heard = '';
-    // In short lines, because a terminal drops what does not fit into its buffer.
+    // What comes before the first mark is left over from earlier. In short lines, because a terminal drops what does not fit into its buffer.
     const code = Buffer.from(script).toString('base64').match(/.{1,900}/g) ?? [''];
-    control.write(`:>/run/rack-ask.b\n${code.map((x) => `echo ${x} >>/run/rack-ask.b\n`).join('')}{ base64 -d /run/rack-ask.b >/run/rack-ask; SYSTEMD_PAGER=cat PAGER=cat sh /run/rack-ask 2>&1 </dev/null; echo "<<$?:${id}>>"; }\n`);
-    return wait((x) => { const m = x.match(new RegExp(`([\\s\\S]*)<<(\\d+):${id}>>`)); return m && { out: m[1].replace(/\r/g, '').replace(/^\s*(\{ echo [^\n]*\n)?/, ''), code: Number(m[2]) }; }, seconds, script);
+    control.write(`:>/run/rack-ask.b\n${code.map((x) => `echo ${x} >>/run/rack-ask.b\n`).join('')}{ base64 -d /run/rack-ask.b >/run/rack-ask; echo "<<$?+${id}>>"; SYSTEMD_PAGER=cat PAGER=cat sh /run/rack-ask 2>&1 </dev/null; echo "<<$?:${id}>>"; }\n`);
+    return wait((x) => { const m = x.match(new RegExp(`<<\\d+\\+${id}>>\\s*([\\s\\S]*)<<(\\d+):${id}>>`)); return m && { out: m[1].replace(/\r/g, ''), code: Number(m[2]) }; }, seconds, script);
   };
-  const ask = (script, seconds = 30) => (queue = queue.catch(() => {}).then(() => run(script, seconds)));
+  const ask = (script, seconds = 30) => (queue = queue.catch(() => {}).then(() => run(script, seconds * PATIENCE)));
   return {
     terminal, ask, exit, pid: child.pid, warnings: () => errors.trim(),
     // Waits until the control shell answers.
@@ -88,7 +94,7 @@ export async function start({ disk, data, seed, programs, arch = os.arch(), acce
       // So they hold nothing that a shell would wait for the end of. The backslash tells an answer from an echo.
       for (let k = 0; ; k++) {
         control.write(`\necho rack\\-here${k}\n`);
-        try { await wait((x) => /rack-here\d/.test(x), 3, 'are you there'); return; } catch (e) { if (Date.now() > end || ended) throw e; }
+        try { await wait((x) => /rack-here\d/.test(x), Math.min(3 + k, 15), 'are you there'); return; } catch (e) { if (Date.now() > end || ended) throw e; }
       }
     },
     stop() { child.kill(); return exit; },

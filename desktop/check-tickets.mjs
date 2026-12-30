@@ -24,7 +24,7 @@ async function one({ inc, i, way }) {
   const t = Date.now(); const m = await start({ disk: copy, data, accel: process.env.ACCEL }); const notes = [];
   const t2 = TICKETS[inc.id]; const fixed = async () => (await m.ask(t2.ok(n, f))).code === 0;
   try {
-    await m.ready(300); up++;
+    await m.ready(600); up++;
     const s = await m.ask(setup(n, distro, 'app-02'), 60); if (s.out.trim() || s.code) notes.push(`setup said: ${s.out.trim().slice(0, 500)}`);
     await m.ask('sleep 1');
     const before = (await m.ask(harm(inc.id, n, f))).out.trim(); if (before && !['no-user', 'nice', 'group', 'locked', 'two-groups'].includes(inc.id)) notes.push(`harm before the ticket: ${before}`);

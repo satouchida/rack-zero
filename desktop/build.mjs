@@ -34,7 +34,7 @@ run('genisoimage', '-quiet', '-o', file('seed.iso'), '-V', 'cidata', '-J', '-r',
 
 const m = await start({ disk: file(`${distro}.work`), seed: file('seed.iso'), memory: 1024, accel: process.env.ACCEL, log: file(`${distro}.boot.log`) });
 try {
-  await m.ready(900);
+  await m.ready(2400);
   await m.ask('cloud-init status --wait', 900);
   const made = await m.ask('mkdir -p /run/seed; mount -o ro /dev/disk/by-label/cidata /run/seed && sh -x /run/seed/prepare.sh /run/seed', 2400);
   if (made.code) throw new Error(`prepare.sh failed (${made.code}): ${made.out.slice(-3000)}`);
