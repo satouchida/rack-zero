@@ -64,7 +64,7 @@
   applySessionReset();
 
   const canvas = document.getElementById('stage');
-  const g = canvas.getContext('2d', { alpha: false, desynchronized: true });
+  const g = canvas.getContext('2d', { alpha: false });
   const hotspots = document.getElementById('hotspots');
   const stageBadge = document.getElementById('stage-badge');
   const clockBadge = document.getElementById('clock-badge');
