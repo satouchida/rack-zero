@@ -17,6 +17,7 @@ export class Rack {
   async #boot(b) {
     const name = path.join(this.work, `${b.id}-${++this.files}`);
     const [disk, data] = [`${name}.qcow2`, `${name}-data.qcow2`];
+    await fs.mkdir(this.work, { recursive: true });
     await exec(this.qemuImg, ['create', '-q', '-f', 'qcow2', '-F', 'qcow2', '-b', path.resolve(this.images, `${b.distro}.qcow2`), disk]);
     await exec(this.qemuImg, ['create', '-q', '-f', 'qcow2', data, '256M']);
     const m = await start({ ...this.machine, disk, data });
@@ -33,10 +34,9 @@ export class Rack {
   #close(m) { if (m) { m.closing = true; m.stop(); } }
 
   // Starts a shift. blades: [{ id, distro }]. The machines start at the same time; tickets wait until theirs is up.
-  async open(blades) {
-    await this.close();
+  open(blades) {
+    this.close();
     const shift = this.shift;
-    await fs.mkdir(this.work, { recursive: true });
     this.blades = blades.map((x, index) => ({ ...x, index, m: null, turn: Promise.resolve(), known: new Set() }));
     for (const b of this.blades) b.spare = this.#spare(b, shift);
   }
@@ -101,5 +101,6 @@ export class Rack {
     for (const m of going) this.#close(m);
     this.blades = [];
     await Promise.all(going.map((m) => m.exit));
+    if (!this.blades.length) await fs.rm(this.work, { recursive: true, force: true }).catch(() => {});
   }
 }

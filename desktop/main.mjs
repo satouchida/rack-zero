@@ -24,7 +24,7 @@ app.whenReady().then(() => {
 
   const window = new BrowserWindow({
     width: 1360, height: 900, minWidth: 800, minHeight: 600, backgroundColor: '#000000', title: 'Rack Zero',
-    webPreferences: { preload: path.join(here, 'preload.cjs'), contextIsolation: true, sandbox: true },
+    webPreferences: { preload: path.join(here, 'preload.cjs'), contextIsolation: true, sandbox: true, spellcheck: false },
   });
   window.setMenuBarVisibility(false);
   window.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) shell.openExternal(url); return { action: 'deny' }; });

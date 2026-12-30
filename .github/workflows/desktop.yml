@@ -71,3 +71,18 @@ jobs:
         if: always()
         env: { ACCEL: tcg }
         run: node desktop/check.mjs out debian
+
+  app:
+    needs: image
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - run: |
+          sudo apt-get update -q >/dev/null && sudo apt-get install -y -q --no-install-recommends qemu-system-x86 qemu-utils xvfb >/dev/null
+          sudo chmod 666 /dev/kvm
+          cd desktop && npm ci --no-audit --no-fund && node node_modules/electron/install.js && npm install --no-save --no-audit --no-fund playwright
+      - run: RACK_IMAGES=$PWD/out xvfb-run -a -s '-screen 0 1400x950x24' node desktop/check-app.cjs
