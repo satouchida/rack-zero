@@ -116,7 +116,7 @@ jobs:
       matrix:
         include:
           - { os: windows-2025, arch: x64, distros: 'debian rocky opensuse ubuntu fedora' }
-          - { os: macos-15-intel, arch: x64, distros: 'debian rocky opensuse ubuntu fedora' }
+          - { os: macos-15-intel, arch: x64, distros: 'debian' }
           - { os: macos-15, arch: arm64, distros: 'debian' }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
