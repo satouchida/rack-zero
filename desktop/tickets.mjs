@@ -124,7 +124,8 @@ logger -t ${n.pkg} "write failed: No space left on device"`,
 };
 
 // Gives a freshly started machine its name, its network and its user, before a ticket breaks something.
-// The far end of the cable is a small router in a network namespace: it answers pings, NTP and HTTPS.
+// The far end of the cable is a small router in a network namespace: it answers pings and NTP.
+// nsenter and perl are named because SELinux does not let "ip netns exec" start other programs from a service.
 // There is no name server, and programs must learn that at once instead of waiting for one.
 export const setup = (n, distro, host) => {
   const f = familyOf(distro);
@@ -135,9 +136,9 @@ mkdir -p /run/rack; echo $(($(date +%s) - $(cut -d. -f1 /proc/uptime))) >/run/ra
 ip netns add uplink
 ip link add ${n.nic} type veth peer name port1 netns uplink
 ip addr add ${n.ip}/${n.prefix} dev ${n.nic}; ip link set ${n.nic} up
-ip netns exec uplink sh -c 'ip link set lo up; ip addr add ${n.gw}/${n.prefix} dev port1; ip addr add ${OUTSIDE}/32 dev lo; ip addr add ${VAULT}/32 dev lo; ip link set port1 up'
+nsenter --net=/run/netns/uplink sh -c 'ip link set lo up; ip addr add ${n.gw}/${n.prefix} dev port1; ip addr add ${OUTSIDE}/32 dev lo; ip addr add ${VAULT}/32 dev lo; ip link set port1 up'
 ip route replace default via ${n.gw}
-systemd-run -q --unit=rack-router ip netns exec uplink /usr/lib/rack/router
+systemd-run -q --unit=rack-router nsenter --net=/run/netns/uplink perl /usr/lib/rack/router
 ${f === 'deb' ? `mkdir -p /etc/systemd/timesyncd.conf.d; printf '[Time]\\nNTP=${n.gw}\\nFallbackNTP=\\n' >/etc/systemd/timesyncd.conf.d/rack.conf` : `echo 'server ${n.gw} iburst' >>/etc/chrony.conf; restorecon /etc/chrony.conf 2>/dev/null`}
 systemctl restart ${timeUnit(f)}
 useradd -m -s /bin/bash -G ${adminOf(f)},backup ${n.user}; echo '${n.user}:rack-${n.user}' | chpasswd

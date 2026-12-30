@@ -24,6 +24,8 @@ const { _electron } = require('playwright');
     let done = 0;
     for (let k = 0; k < 4; k++) {
       let S = await state();
+      const prompt = async (id) => { const x = await text(); return x.includes(`${id}`) && /[#$]$/.test(x); };
+      await until(() => prompt(S.blades[S.selected].id), 180, `${S.blades[S.selected].id} gives no prompt`);
       if (!S.blades[S.selected].fault) {
         const next = S.blades.find((b) => b.fault); if (!next) break;
         await page.keyboard.type(`ssh ${next.id}\n`);

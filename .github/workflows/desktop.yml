@@ -42,7 +42,7 @@ jobs:
         run: node desktop/build.mjs ${{ matrix.distro }} out
       - run: node desktop/check.mjs out ${{ matrix.distro }}
       # GitHub's ARM machines have no virtual machine support, so only some tickets are tested there.
-      - run: node desktop/check-tickets.mjs out ${{ matrix.distro }} ${{ matrix.arch == 'arm64' && 'socket corrupt runaway big-log two-groups fast gateway listener' || '' }}
+      - run: node desktop/check-tickets.mjs out ${{ matrix.distro }} ${{ matrix.arch == 'arm64' && 'socket corrupt big-log fast gateway' || '' }}
         env: { JOBS: "${{ matrix.arch == 'x64' && 5 || 3 }}" }
         if: "!cancelled()"
       - if: failure()

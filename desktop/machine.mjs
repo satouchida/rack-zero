@@ -73,7 +73,7 @@ export async function start({ disk, data, seed, programs, arch = os.arch(), acce
   const run = (script, seconds) => {
     const id = `${process.pid}-${++n}`;
     heard = '';
-    control.write(`{ echo ${Buffer.from(script).toString('base64')} | base64 -d >/run/rack-ask; sh /run/rack-ask 2>&1 </dev/null; echo "<<$?:${id}>>"; }\n`);
+    control.write(`{ echo ${Buffer.from(script).toString('base64')} | base64 -d >/run/rack-ask; SYSTEMD_PAGER=cat PAGER=cat sh /run/rack-ask 2>&1 </dev/null; echo "<<$?:${id}>>"; }\n`);
     return wait((x) => { const m = x.match(new RegExp(`([\\s\\S]*)<<(\\d+):${id}>>`)); return m && { out: m[1].replace(/\r/g, '').replace(/^\s*(\{ echo [^\n]*\n)?/, ''), code: Number(m[2]) }; }, seconds, script);
   };
   const ask = (script, seconds = 30) => (queue = queue.catch(() => {}).then(() => run(script, seconds)));

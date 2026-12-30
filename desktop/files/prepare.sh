@@ -36,7 +36,7 @@ if [ $family = deb ]; then systemctl enable systemd-timesyncd; else
   systemctl enable chronyd
 fi
 # Nothing may wait for a network or look for updates.
-for u in systemd-networkd-wait-online.service NetworkManager-wait-online.service apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service dnf-makecache.timer man-db.timer motd-news.timer fwupd-refresh.timer e2scrub_all.timer snapd.service; do
+for u in systemd-networkd-wait-online.service NetworkManager-wait-online.service apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service dnf-makecache.timer man-db.timer motd-news.timer fwupd-refresh.timer e2scrub_all.timer snapd.service kdump.service; do
   systemctl disable -q $u 2>/dev/null || true; systemctl mask -q $u 2>/dev/null || true
 done
 systemctl enable $( [ $family = deb ] && echo ssh cron || { [ $family = suse ] && echo sshd cron || echo sshd crond; } )

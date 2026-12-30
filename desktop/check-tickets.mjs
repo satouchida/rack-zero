@@ -20,7 +20,7 @@ async function one({ inc, i, way }) {
   const n = { ...META.rollNames(42 + i, i % 4, i), family: f };
   const copy = path.resolve(dir, `${distro}-${inc.id}-${way}.copy`); const data = `${copy}.data`;
   execFileSync('qemu-img', ['create', '-q', '-f', 'qcow2', '-F', 'qcow2', '-b', path.resolve(dir, `${distro}.qcow2`), copy]);
-  execFileSync('qemu-img', ['create', '-q', '-f', 'qcow2', data, '256M']);
+  execFileSync('qemu-img', ['create', '-q', '-f', 'qcow2', data, '64M']);
   const t = Date.now(); const m = await start({ disk: copy, data, accel: process.env.ACCEL }); const notes = [];
   const t2 = TICKETS[inc.id]; const fixed = async () => (await m.ask(t2.ok(n, f))).code === 0;
   try {

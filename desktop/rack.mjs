@@ -20,7 +20,7 @@ export class Rack {
     const [disk, data] = [`${name}.qcow2`, `${name}-data.qcow2`];
     await fs.mkdir(this.work, { recursive: true });
     await exec(this.qemuImg, ['create', '-q', '-f', 'qcow2', '-F', 'qcow2', '-b', path.resolve(this.images, `${b.distro}.qcow2`), disk]);
-    await exec(this.qemuImg, ['create', '-q', '-f', 'qcow2', data, '256M']);
+    await exec(this.qemuImg, ['create', '-q', '-f', 'qcow2', data, '64M']);
     const m = await start({ ...this.machine, disk, data });
     this.running.add(m);
     if (this.shift !== shift) this.#close(m);
