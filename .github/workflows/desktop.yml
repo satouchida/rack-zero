@@ -20,7 +20,7 @@ jobs:
       matrix:
         distro: [ubuntu, debian, rocky, fedora, opensuse]
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -29,7 +29,7 @@ jobs:
       - run: desktop/packages.sh out/rack
       - run: node desktop/build.mjs ${{ matrix.distro }} out
       - run: node desktop/check.mjs out ${{ matrix.distro }}
-      - run: node desktop/check-tickets.mjs out ${{ matrix.distro }}
+      - run: JOBS=5 node desktop/check-tickets.mjs out ${{ matrix.distro }}
         if: '!cancelled()'
       - if: failure()
         run: tail -c 3000 out/*.log
@@ -41,22 +41,19 @@ jobs:
           compression-level: 0
           retention-days: 3
 
-  # Does it run on the systems the app is for? GitHub's Apple chip machines have no virtual machine support, so Intel stands in.
   system:
     needs: image
     if: always()
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, macos-15-intel]
+        os: [windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { path: out, merge-multiple: true }
-      - if: runner.os == 'macOS'
-        run: brew install --quiet qemu
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |

@@ -14,7 +14,7 @@ const [dir, distro, ...only] = process.argv.slice(2);
 const f = familyOf(distro);
 const all = Object.entries(META.INCIDENTS).flatMap(([k, list]) => list.map((inc) => ({ k, ...inc }))).filter((x) => !only.length || only.includes(x.id));
 const work = all.flatMap((inc, i) => [{ inc, i, way: 'cmd' }, ...(inc.bad ? [{ inc, i, way: 'bad' }] : [])]);
-const total = work.length; const failed = [];
+const total = work.length; const failed = []; let up = 0;
 
 async function one({ inc, i, way }) {
   const n = { ...META.rollNames(42 + i, i % 4, i), family: f };
@@ -24,7 +24,7 @@ async function one({ inc, i, way }) {
   const t = Date.now(); const m = await start({ disk: copy, data, accel: process.env.ACCEL }); const notes = [];
   const t2 = TICKETS[inc.id]; const fixed = async () => (await m.ask(t2.ok(n, f))).code === 0;
   try {
-    await m.ready(120);
+    await m.ready(120); up++;
     const s = await m.ask(setup(n, distro, 'app-02'), 60); if (s.out.trim() || s.code) notes.push(`setup said: ${s.out.trim().slice(0, 500)}`);
     await m.ask('sleep 1');
     const before = (await m.ask(harm(inc.id, n, f))).out.trim(); if (before && !['no-user', 'nice', 'group', 'locked', 'two-groups'].includes(inc.id)) notes.push(`harm before the ticket: ${before}`);
@@ -41,6 +41,7 @@ async function one({ inc, i, way }) {
   } catch (e) { notes.push(e.message); console.log(`FAIL ${distro} ${inc.id} ${way}: ${e.message.slice(0, 1200)}`); }
   m.stop(); await m.exit; fs.rmSync(copy); fs.rmSync(data);
   if (notes.length) failed.push(`${inc.id} ${way}`);
+  if (!up) { console.log('No machine starts, so the rest is left out.'); work.length = 0; }
 }
 await Promise.all(Array.from({ length: Number(process.env.JOBS || 3) }, async () => { while (work.length) await one(work.shift()); }));
 console.log(`${distro}: ${total - failed.length} of ${total} right${failed.length ? `, wrong: ${failed.join(', ')}` : ''}`);

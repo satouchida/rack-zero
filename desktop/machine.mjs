@@ -32,7 +32,7 @@ export async function start({ disk, data, seed, firmware, arch = os.arch(), acce
     '-machine', t.machine, ...[...new Set([accel, 'tcg'])].flatMap((a) => ['-accel', a]), '-cpu', 'max', '-m', String(memory), '-smp', '1',
     '-display', 'none', '-nodefaults', '-no-user-config',
     ...(firmware ? ['-bios', firmware] : []),
-    '-drive', `file=${disk},if=virtio,format=qcow2,discard=unmap`,
+    '-drive', `file=${disk},if=none,id=disk,format=qcow2,discard=unmap`, '-device', 'virtio-blk-pci,drive=disk,bootindex=0',
     ...(seed ? ['-drive', `file=${seed},if=virtio,format=raw,readonly=on`] : []),
     ...(data ? ['-drive', `file=${data},if=none,id=data,format=qcow2`, '-device', 'virtio-blk-pci,drive=data,serial=data'] : []),
     // A finished blade has no way out: the game must work without a network, and a learner's mistake must stay inside.
