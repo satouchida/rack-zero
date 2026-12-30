@@ -37,6 +37,8 @@ export async function start({ disk, data, seed, firmware, arch = os.arch(), acce
     // A finished blade has no way out: the game must work without a network, and a learner's mistake must stay inside.
     '-nic', seed ? 'user,model=virtio-net-pci' : 'none',
     '-device', 'virtio-rng-pci',
+    // The boot loader of Rocky and openSUSE stops without a display card, even with no window to show it in.
+    ...(arch === 'x64' ? ['-vga', 'std'] : ['-device', 'ramfb']),
     '-serial', log ? `file:${log}` : 'null',
     '-device', 'virtio-serial-pci',
     ...[0, 1].flatMap((n) => ['-chardev', `socket,id=c${n},host=127.0.0.1,port=${ports[n]},server=on,wait=off`, '-device', `virtconsole,chardev=c${n}`]),

@@ -1,0 +1,13 @@
+{
+  "name": "rack-zero-desktop",
+  "productName": "Rack Zero",
+  "version": "0.1.0",
+  "description": "LPIC-1 practice on real Linux machines",
+  "author": "Rack Zero",
+  "private": true,
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": { "start": "electron ." },
+  "dependencies": { "@xterm/addon-fit": "0.11.0", "@xterm/xterm": "6.0.0" },
+  "devDependencies": { "electron": "45.8.3" }
+}

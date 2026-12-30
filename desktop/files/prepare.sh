@@ -28,6 +28,7 @@ fi
 for x in app-worker edge-proxy queue-agent metrics-relay; do systemctl disable --now $x; done
 install -m 755 "$from/rack-router" /usr/lib/rack/router
 install -m 755 "$from/nightly-backup" /usr/local/bin/nightly-backup
+install -m 644 "$from/rack.sh" /etc/profile.d/zz-rack.sh
 
 # Time comes from the router at the far end of the blade's cable. Its address is known only when a shift starts.
 if [ $family = deb ]; then systemctl enable systemd-timesyncd; else

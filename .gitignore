@@ -10,5 +10,6 @@ qa/sessions/review-*
 qa/sessions/blind-*
 .ga-tmp/
 node_modules/
+desktop/out/
 *.log
 .DS_Store
