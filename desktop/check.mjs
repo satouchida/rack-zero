@@ -20,6 +20,8 @@ await Promise.all(distros.map(async (d, i) => {
     let seen = ''; m.terminal.on('data', (x) => { seen += x; });
     await m.ready(180); say.push(`control shell after ${s()}, on ${(await m.ask('systemd-detect-virt')).out.trim()}${m.warnings() ? `, QEMU says: ${m.warnings()}` : ''}`);
     say.push((await m.ask('. /etc/os-release; echo "$PRETTY_NAME"; timeout 100 systemctl is-system-running --wait; systemctl --failed --no-legend --plain; uname -r; free -m | sed -n 2p; df -h / | tail -1; for c in vi man less lsof ss awk perl python3 crontab chronyc timedatectl sudo; do command -v $c >/dev/null || echo "missing: $c"; done', 120)).out.trim(), `settled after ${s()}`);
+    // Bash clears what was typed before its first prompt.
+    for (let k = 0; k < 150 && !/[#$]\s*(\x1b\S*\s*)*$/.test(seen); k++) await pause(100);
     seen = ''; const key = Date.now(); m.terminal.write('echo typed$((40+2)) $(id -un) $(tty) $TERM\n');
     while (!/typed42/.test(seen) && Date.now() - key < 15000) await pause(10);
     say.push(/typed42 root/.test(seen) ? `terminal: ${seen.match(/typed42.*/)[0].trim()} in ${Date.now() - key} ms` : `TERMINAL DOES NOT ANSWER: ${JSON.stringify(seen.slice(-300))}`);

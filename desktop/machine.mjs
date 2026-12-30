@@ -73,7 +73,9 @@ export async function start({ disk, data, seed, programs, arch = os.arch(), acce
   const run = (script, seconds) => {
     const id = `${process.pid}-${++n}`;
     heard = '';
-    control.write(`{ echo ${Buffer.from(script).toString('base64')} | base64 -d >/run/rack-ask; SYSTEMD_PAGER=cat PAGER=cat sh /run/rack-ask 2>&1 </dev/null; echo "<<$?:${id}>>"; }\n`);
+    // In short lines, because a terminal drops what does not fit into its buffer.
+    const code = Buffer.from(script).toString('base64').match(/.{1,900}/g) ?? [''];
+    control.write(`:>/run/rack-ask.b\n${code.map((x) => `echo ${x} >>/run/rack-ask.b\n`).join('')}{ base64 -d /run/rack-ask.b >/run/rack-ask; SYSTEMD_PAGER=cat PAGER=cat sh /run/rack-ask 2>&1 </dev/null; echo "<<$?:${id}>>"; }\n`);
     return wait((x) => { const m = x.match(new RegExp(`([\\s\\S]*)<<(\\d+):${id}>>`)); return m && { out: m[1].replace(/\r/g, '').replace(/^\s*(\{ echo [^\n]*\n)?/, ''), code: Number(m[2]) }; }, seconds, script);
   };
   const ask = (script, seconds = 30) => (queue = queue.catch(() => {}).then(() => run(script, seconds)));
@@ -82,7 +84,12 @@ export async function start({ disk, data, seed, programs, arch = os.arch(), acce
     // Waits until the control shell answers.
     async ready(seconds = 120) {
       const end = Date.now() + seconds * 1000;
-      for (;;) { try { return await ask('true', 3); } catch (e) { if (Date.now() > end || ended) throw e; } }
+      // Until the shell reads them, these lines pile up in the terminal, and one may be cut off anywhere.
+      // So they hold nothing that a shell would wait for the end of. The backslash tells an answer from an echo.
+      for (let k = 0; ; k++) {
+        control.write(`\necho rack\\-here${k}\n`);
+        try { await wait((x) => /rack-here\d/.test(x), 3, 'are you there'); return; } catch (e) { if (Date.now() > end || ended) throw e; }
+      }
     },
     stop() { child.kill(); return exit; },
   };

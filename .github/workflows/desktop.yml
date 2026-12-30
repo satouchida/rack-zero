@@ -110,7 +110,7 @@ jobs:
         with: { name: 'qemu-${{ matrix.os }}', path: desktop/out/qemu, retention-days: 5 }
 
   # Runs the machines with the app's own QEMU on the systems the app is for.
-  # GitHub's Apple chip machines cannot run virtual machines, so there only the slow emulator is tested.
+  # GitHub's Apple chip machines cannot run virtual machines, so there both steps test the slow emulator.
   system:
     needs: [image, app]
     if: "!cancelled()"
@@ -132,7 +132,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with: { name: 'qemu-${{ matrix.os }}', path: qemu }
       - if: runner.os == 'macOS'
-        run: chmod +x qemu/qemu-*; echo "$PWD/qemu" >> "$GITHUB_PATH"; sysctl kern.hv_support
+        run: chmod +x qemu/qemu-*; echo "$PWD/qemu" >> "$GITHUB_PATH"; sysctl kern.hv_support || true
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |
