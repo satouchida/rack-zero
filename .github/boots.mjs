@@ -1,21 +1,23 @@
-// Temporary: starts Fedora with several emulated processors on one and the same computer.
+// Temporary: how long Fedora needs on this computer, and what the emulator does meanwhile.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import net from 'node:net';
 import { start } from '../desktop/machine.mjs';
-const kinds = ['max,pauth-impdef=on', 'max,pauth-impdef=on,lpa2=off', 'neoverse-n1', 'cortex-a76'];
-const turn = Number(process.env.TURN); const stat = () => fs.readFileSync('/proc/stat', 'utf8').split('\n')[0].trim().split(/\s+/).slice(1).map(Number);
-console.log(`HOST ${execFileSync('lscpu').toString().match(/Model name.*|Vendor ID.*|^CPU\(s\).*/gm).join(' ').replace(/\s+/g, ' ')} ${execFileSync('free', ['-m']).toString().split('\n')[1].replace(/\s+/g, ' ')}`);
+const { WHO, SIDE = '3' } = process.env; const sh = (c) => { try { return execFileSync('sh', ['-c', c], { stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1e8 }).toString().trim(); } catch (e) { return `(${String(e.stderr || e.message).slice(0, 200)})`; } };
+console.log(`HOST ${WHO} ${sh('lscpu | grep "Model name"').replace(/\s+/g, ' ')} ${sh('qemu-system-aarch64 --version | head -1')}`);
+const jit = (p) => new Promise((done) => { let x = ''; const s = net.connect(p); s.on('error', (e) => done(e.message)); s.on('data', (d) => { x += d; }); s.write('info jit\n'); setTimeout(() => { s.destroy(); done(x.split('\n').filter((l) => /flush|invalidate|TB count/.test(l)).map((l) => l.trim().replace(/\s+/g, ' ')).join('; ')); }, 1500); });
 const one = async (i) => {
-  const c = `out/b${i}.copy`; execFileSync('qemu-img', ['create', '-q', '-f', 'qcow2', '-F', 'qcow2', '-b', `${process.cwd()}/out/fedora.qcow2`, c]);
-  const t = Date.now(); const m = await start({ disk: c, log: `${c}.log` }); let r;
-  try { await m.ready(280); r = `${Math.round((Date.now() - t) / 1000)}s`; } catch { r = 'HANG'; }
-  const L = fs.readFileSync(`${c}.log`, 'latin1'); const policy = L.match(/loaded SELinux policy in ([^.]*)/)?.[1] ?? '-'; const init = L.match(/\[ *([\d.]+)\] Run \/init/)?.[1] ?? '-';
-  const pcs = Object.entries((L.match(/pc : \S+/g) ?? []).reduce((a, x) => ({ ...a, [x]: (a[x] ?? 0) + 1 }), {})).slice(0, 4);
-  m.stop(); await m.exit; fs.rmSync(c); fs.rmSync(`${c}.log`); return `${r} (init at ${init}, policy ${policy}${pcs.length ? `, ${JSON.stringify(pcs)}` : ''})`;
+  const c = `out/${WHO}${i}.copy`; sh(`qemu-img create -q -f qcow2 -F qcow2 -b ${process.cwd()}/out/fedora.qcow2 ${c}`);
+  const t = Date.now(); const s = () => Math.round((Date.now() - t) / 1000);
+  const m = await start({ disk: c, log: `${c}.log`, extra: ['-monitor', `unix:${c}.mon,server=on,wait=off`] }); let r;
+  if (i === 0) for (const at of [30, 60, 90]) setTimeout(async () => {
+    console.log(`JIT ${WHO} ${at}s ${await jit(`${c}.mon`)}`);
+    if (WHO === 'stock') console.log(`PERF ${at}s\n${sh(`sudo perf record -q -g -o /tmp/p.data -p ${m.pid} -- sleep 6 >/dev/null 2>&1; sudo perf report -i /tmp/p.data --no-children -g none --stdio 2>/dev/null | grep -v "^#" | grep . | head -14`)}`);
+  }, at * 1000);
+  try { await m.ready(840); r = `${s()}s`; } catch { r = `HANG after ${s()}s`; }
+  const L = fs.readFileSync(`${c}.log`, 'latin1'); const policy = L.match(/loaded SELinux policy in ([^.]*)/)?.[1] ?? '-';
+  console.log(`RESULT ${WHO} side by side ${SIDE}: ${r}, policy ${policy}, slow reports ${(L.match(/soft lockup/g) ?? []).length}, last line ${L.trim().split('\n').at(-1).slice(0, 120)}`);
+  m.stop(); await m.exit; for (const x of ['', '.log', '.mon']) fs.rmSync(c + x, { force: true });
 };
-for (let k = 0; k < kinds.length; k++) {
-  process.env.CPU = kinds[(k + turn) % kinds.length]; const a = stat();
-  const r = await Promise.all([1, 2, 3].map(one)); const d = stat().map((x, i) => x - a[i]); const all = d.slice(0, 8).reduce((x, y) => x + y, 0);
-  console.log(`RESULT ${process.env.CPU}: ${r.join(' | ')} idle ${Math.round(100 * d[3] / all)}% stolen ${Math.round(100 * d[7] / all)}%`);
-}
+await Promise.all(Array.from({ length: Number(SIDE) }, (_, i) => one(i)));
 process.exit();

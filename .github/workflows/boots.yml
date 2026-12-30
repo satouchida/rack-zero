@@ -1,5 +1,5 @@
 name: Boots
-# Temporary: finds out which emulated processor makes Fedora hang.
+# Temporary: finds out why Fedora starts so slowly on some of GitHub's ARM computers.
 on:
   push:
     branches: ['claude/**']
@@ -8,22 +8,31 @@ permissions:
   contents: read
 jobs:
   boots:
-    name: turn ${{ matrix.turn }}
+    name: try ${{ matrix.n }}
     strategy:
       fail-fast: false
       matrix:
-        turn: [0, 1, 2, 3, 4, 6]
+        n: [1, 2, 3, 4]
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 40
+    timeout-minutes: 60
     env:
       RACK_FIRMWARE: /usr/share/qemu-efi-aarch64/QEMU_EFI.fd
-      TURN: ${{ matrix.turn }}
     steps:
       - uses: actions/checkout@v7
-      - run: sudo apt-get update -q >/dev/null && sudo apt-get install -y -q --no-install-recommends qemu-system-arm qemu-efi-aarch64 qemu-utils >/dev/null; qemu-system-aarch64 --version | head -1
+      - run: |
+          sudo apt-get update -q >/dev/null; sudo apt-get install -y -q --no-install-recommends qemu-system-arm qemu-efi-aarch64 qemu-utils ubuntu-dbgsym-keyring >/dev/null
+          sudo apt-get install -y -q linux-tools-common "linux-tools-$(uname -r)" >/dev/null || echo "no perf"
+          echo "deb http://ddebs.ubuntu.com noble main universe
+          deb http://ddebs.ubuntu.com noble-updates main universe" | sudo tee /etc/apt/sources.list.d/ddebs.list >/dev/null
+          sudo apt-get update -q >/dev/null; sudo apt-get install -y -q qemu-system-arm-dbgsym >/dev/null || echo "no symbols"
       - uses: actions/cache/restore@v4
         with:
           path: out/fedora.qcow2
           fail-on-cache-miss: true
           key: machine-fedora-arm64-${{ hashFiles('desktop/files/**', 'desktop/packages.sh', 'desktop/seed.yaml', 'desktop/images.json', 'desktop/make.mjs') }}
-      - run: sed -i "s/'max,pauth-impdef=on'/process.env.CPU/" desktop/machine.mjs && grep -n "env.CPU" desktop/machine.mjs && node .github/boots.mjs
+      - run: WHO=stock SIDE=1 node .github/boots.mjs
+      - run: WHO=stock3 SIDE=3 node .github/boots.mjs
+      - run: |
+          docker run --rm -v "$PWD:$PWD" -w "$PWD" -e RACK_FIRMWARE ubuntu:26.04 sh -c '
+          apt-get update -q >/dev/null && apt-get install -y -q --no-install-recommends qemu-system-arm qemu-efi-aarch64 qemu-utils nodejs >/dev/null 2>&1
+          WHO=new SIDE=1 node .github/boots.mjs; WHO=new3 SIDE=3 node .github/boots.mjs'
