@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2, 3, 4]
+        n: [1, 2, 3, 4, 5, 6]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 110
     env:
@@ -21,11 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: sudo apt-get update -q >/dev/null; sudo apt-get install -y -q --no-install-recommends qemu-system-arm qemu-efi-aarch64 qemu-utils genisoimage dpkg-dev rpm createrepo-c >/dev/null; desktop/packages.sh out/rack
-      - uses: actions/cache/restore@v4
-        with:
-          path: out/fedora.qcow2
-          fail-on-cache-miss: true
-          key: machine-fedora-arm64-${{ hashFiles('desktop/files/**', 'desktop/packages.sh', 'desktop/seed.yaml', 'desktop/images.json', 'desktop/make.mjs') }}
-      - run: node .github/boots.mjs
       - run: |
-          rm out/fedora.qcow2; node desktop/build.mjs out fedora 2>&1 | sed 's/^/MAKE /'
+          lscpu | grep "Model name"
+          for i in 1 2; do rm -f out/fedora.qcow2; timeout 3000 node desktop/build.mjs out fedora 2>&1 | grep -E "made|once|answer" | cut -c1-200 | sed 's/^/MAKE /'
+          if [ ! -f out/fedora.qcow2 ]; then sed -E 's/\x1b\[[0-9;?]*[A-Za-z]//g' out/fedora.boot.log | tr '\r' '\n' | grep -vE '^M?$|^\[[ *]+\] |audit' | cut -c1-200 | tail -170 | sed 's/^/LOG /'; break; fi; done
