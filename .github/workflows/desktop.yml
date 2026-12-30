@@ -1,7 +1,8 @@
 name: Desktop app
 
-# Makes the Linux machines and the Mac and Windows apps, and tests them. On main, both are published:
-# https://github.com/satouchida/rack-zero/releases/tag/desktop and .../tag/machines-1 (which the app downloads by itself)
+# Makes the Mac and Windows apps and tests them with real Linux machines. On main, the apps are published:
+# https://github.com/satouchida/rack-zero/releases/tag/desktop
+# The machines are never published: the app makes them on the player's computer from the distros' own images.
 
 on:
   workflow_dispatch:
@@ -17,6 +18,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The rack's own packages and scripts, which turn an official cloud image into a blade.
+  seed:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          sudo apt-get update -q >/dev/null && sudo apt-get install -y -q --no-install-recommends genisoimage dpkg-dev rpm createrepo-c >/dev/null
+          desktop/packages.sh out/rack
+      - uses: actions/upload-artifact@v7
+        with: { name: seed, path: out/seed.iso, retention-days: 5 }
+
   image:
     name: ${{ matrix.distro }} ${{ matrix.arch }}
     strategy:
@@ -41,9 +53,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: out/${{ matrix.distro }}.qcow2
-          key: machine-${{ matrix.distro }}-${{ matrix.arch }}-${{ hashFiles('desktop/files/**', 'desktop/packages.sh', 'desktop/seed.yaml', 'desktop/images.json', 'desktop/build.mjs') }}
+          key: machine-${{ matrix.distro }}-${{ matrix.arch }}-${{ hashFiles('desktop/files/**', 'desktop/packages.sh', 'desktop/seed.yaml', 'desktop/images.json', 'desktop/make.mjs') }}
       - if: steps.cache.outputs.cache-hit != 'true'
-        run: node desktop/build.mjs ${{ matrix.distro }} out
+        run: node desktop/build.mjs out ${{ matrix.distro }}
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with: { path: 'out/${{ matrix.distro }}.qcow2', key: '${{ steps.cache.outputs.cache-primary-key }}' }
@@ -54,28 +66,25 @@ jobs:
         if: "!cancelled()"
       - if: failure()
         run: tail -c 1500 out/*.log
-      - uses: actions/upload-artifact@v7
-        if: "!cancelled()"
-        with: { name: 'image-${{ matrix.arch }}-${{ matrix.distro }}', path: 'out/${{ matrix.distro }}.qcow2', compression-level: 0, retention-days: 5 }
 
-  # Plays a shift in the app itself.
+  # Does what a new player does: lets the app set up its machines, then plays a shift to its end.
   play:
-    needs: image
-    if: "!cancelled()"
+    needs: seed
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
-        with: { pattern: image-x64-*, path: out, merge-multiple: true }
+        with: { name: seed, path: out }
       - run: |
           sudo apt-get update -q >/dev/null && sudo apt-get install -y -q --no-install-recommends qemu-system-x86 qemu-utils xvfb >/dev/null
           sudo chmod 666 /dev/kvm
           cd desktop && npm ci --no-audit --no-fund && node node_modules/electron/install.js && npm install --no-save --no-audit --no-fund playwright
-      - run: RACK_IMAGES=$PWD/out xvfb-run -a -s '-screen 0 1400x950x24' node desktop/check-app.cjs
+      - run: RACK_SEED=$PWD/out/seed.iso RACK_IMAGES=$PWD/machines xvfb-run -a -s '-screen 0 1400x950x24' node desktop/check-app.cjs
 
   app:
     name: app ${{ matrix.os }}
+    needs: seed
     strategy:
       fail-fast: false
       matrix:
@@ -90,11 +99,11 @@ jobs:
       - if: runner.os == 'macOS' && steps.cache.outputs.cache-hit != 'true'
         run: |
           if [ "$(uname -m)" = arm64 ]; then
-            HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet meson ninja pkgconf glib zstd 2>&1 | tail -5
+            HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet meson ninja pkgconf glib zstd libslirp 2>&1 | tail -5
           else
             # Homebrew no longer has finished packages for Intel Macs, and building them takes over half an hour.
             curl -fsSL -o mamba https://github.com/mamba-org/micromamba-releases/releases/latest/download/micromamba-osx-64 && chmod +x mamba
-            ./mamba create -y -q -p "$RUNNER_TEMP/conda" -c conda-forge meson ninja pkg-config glib zstd python=3.12
+            ./mamba create -y -q -p "$RUNNER_TEMP/conda" -c conda-forge meson ninja pkg-config glib zstd libslirp python=3.12
             export CONDA_PREFIX="$RUNNER_TEMP/conda"
             export PATH="$CONDA_PREFIX/bin:$PATH" PKG_CONFIG_PATH="$CONDA_PREFIX/lib/pkgconfig" LDFLAGS="-L$CONDA_PREFIX/lib -Wl,-rpath,$CONDA_PREFIX/lib"
           fi
@@ -104,6 +113,8 @@ jobs:
         run: |
           choco install qemu -y --no-progress | Select-Object -Last 3
           desktop/qemu-windows.ps1 desktop/out/qemu
+      - uses: actions/download-artifact@v8
+        with: { name: seed, path: desktop/out }
       - shell: bash
         run: |
           cp -r game desktop/game
@@ -113,10 +124,10 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: { name: 'qemu-${{ matrix.os }}', path: desktop/out/qemu, retention-days: 5 }
 
-  # Runs the machines with the app's own QEMU on the systems the app is for.
+  # Makes and runs the machines with the app's own QEMU on the systems the app is for.
   # GitHub's Apple chip machines cannot run virtual machines, so there both steps test the slow emulator.
   system:
-    needs: [image, app]
+    needs: [seed, app]
     if: "!cancelled()"
     strategy:
       fail-fast: false
@@ -126,13 +137,14 @@ jobs:
           - { os: macos-15-intel, arch: x64, distros: 'debian' }
           - { os: macos-15, arch: arm64, distros: 'debian' }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 90
     env:
       RACK_QEMU: ${{ github.workspace }}/qemu
+      RACK_PATIENCE: 3
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
-        with: { pattern: 'image-${{ matrix.arch }}-*', path: out, merge-multiple: true }
+        with: { name: seed, path: out }
       - uses: actions/download-artifact@v8
         with: { name: 'qemu-${{ matrix.os }}', path: qemu }
       - if: runner.os == 'macOS'
@@ -142,6 +154,8 @@ jobs:
         run: |
           "$PWD\qemu" >> $env:GITHUB_PATH
           Get-WindowsOptionalFeature -Online -FeatureName HypervisorPlatform | Format-List FeatureName, State
+      - name: Make the machines
+        run: node desktop/build.mjs out ${{ matrix.distros }}
       - name: With the system's virtual machine support
         run: node desktop/check.mjs out ${{ matrix.distros }}
       - name: Without it
@@ -160,27 +174,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/download-artifact@v8
-        with: { pattern: 'image-*', path: in }
-      - uses: actions/download-artifact@v8
         with: { pattern: 'app-*', path: app, merge-multiple: true }
-      - name: Publish the machines
-        run: |
-          mkdir out
-          for arch in x64 arm64; do
-            for d in ubuntu debian rocky fedora opensuse; do
-              sum=$(sha256sum "in/image-$arch-$d/$d.qcow2" | cut -c1-64)
-              # The checksum in the name keeps a file apart from its earlier versions while a new one is being uploaded.
-              name=$d-$arch-${sum:0:12}.qcow2; mv "in/image-$arch-$d/$d.qcow2" "out/$name"
-              jq -n --arg d "$d" --arg file "$name" --arg sha256 "$sum" --argjson size "$(stat -c %s "out/$name")" '{($d): {file: $file, size: $size, sha256: $sha256}}'
-            done | jq -s add > "machines-$arch.json"
-          done
-          gh release view machines-1 >/dev/null 2>&1 || gh release create machines-1 --latest=false --target "$GITHUB_SHA" \
-            --title "Linux machines for the desktop app" --notes "The desktop app downloads these by itself. They are made from the official cloud images of Ubuntu, Debian, Rocky Linux, Fedora and openSUSE. The build steps are in desktop/."
-          gh release view machines-1 --json assets --jq '.assets[].name' > there
-          for f in out/*; do grep -qxF "$(basename "$f")" there || gh release upload machines-1 "$f"; done
-          gh release upload machines-1 --clobber machines-x64.json machines-arm64.json
-          # Files that no list names any more can go.
-          grep '\.qcow2$' there | while read -r old; do [ -e "out/$old" ] || gh release delete-asset machines-1 "$old" -y; done
       - name: Publish the apps
         run: |
           gh release view desktop >/dev/null 2>&1 || gh release create desktop --latest=false --target "$GITHUB_SHA" \

@@ -1,0 +1,90 @@
+// Makes the disk images of the five distros on this computer, from their official cloud images. Each is made once.
+// Nothing that is changed is ever published: Ubuntu's rules, for one, allow only unchanged copies to be passed on.
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import { start } from './machine.mjs';
+
+const exec = promisify(execFile);
+const IMAGES = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'images.json')));
+export const DISTROS = Object.keys(IMAGES);
+// Goes up when the machines must be made again, because files/ or seed.yaml changed in a way that shifts need.
+export const VERSION = 1;
+
+export function missing(dir) {
+  const names = DISTROS.filter((d) => !fs.existsSync(path.join(dir, `${d}.qcow2`)));
+  return { names, size: names.reduce((sum, d) => sum + IMAGES[d].size, 0) };
+}
+
+async function fetched(get, url, headers) {
+  const r = await get(url, { headers });
+  if (!r.ok) throw new Error(`${new URL(url).host} answers with HTTP ${r.status}`);
+  return r;
+}
+
+// Goes on where an earlier try stopped.
+async function download(get, url, file, tell) {
+  let at = fs.existsSync(file) ? fs.statSync(file).size : 0;
+  const size = Number((await fetched((u, o) => get(u, { ...o, method: 'HEAD' }), url)).headers.get('content-length'));
+  if (at && at === size) return;
+  if (at > size) at = 0;
+  const r = await fetched(get, url, at ? { Range: `bytes=${at}-` } : {});
+  if (r.status !== 206) at = 0;
+  const out = fs.createWriteStream(file, { flags: at ? 'a' : 'w' });
+  try {
+    for await (const chunk of r.body) {
+      await new Promise((done, fail) => { out.write(chunk, (e) => (e ? fail(e) : done())); });
+      tell(at += chunk.length, size);
+    }
+  } finally { await new Promise((done) => { out.end(done); }); }
+}
+
+async function sum(kind, file) {
+  const hash = createHash(kind);
+  for await (const chunk of fs.createReadStream(file)) hash.update(chunk);
+  return hash.digest('hex');
+}
+
+// seed: the ISO from packages.sh. programs, accel: as for start(). tell(step, done, total): step is 'download' or 'prepare'.
+export async function make(distro, { dir, seed, programs, accel, qemuImg = 'qemu-img', get = fetch, tell = () => {} }) {
+  fs.mkdirSync(dir, { recursive: true });
+  const fill = (x) => x.replaceAll('{deb}', os.arch() === 'arm64' ? 'arm64' : 'amd64').replaceAll('{rpm}', os.arch() === 'arm64' ? 'aarch64' : 'x86_64');
+  const file = (x) => path.resolve(dir, `${distro}.${x}`);
+  const url = fill(IMAGES[distro].url);
+  await download(get, url, file('download'), (done, total) => tell('download', done, total));
+
+  // Only a line about this very file counts. A list that names one file may leave the name out or use its dated name.
+  const lines = (await (await fetched(get, fill(IMAGES[distro].sums))).text()).split('\n').filter((l) => /[0-9a-f]{64}/.test(l));
+  const about = lines.length === 1 ? lines : lines.filter((l) => l.includes(path.posix.basename(url)));
+  const sums = [await sum('sha256', file('download')), await sum('sha512', file('download'))];
+  if (!about.some((l) => sums.some((x) => l.includes(x)))) { fs.rmSync(file('download')); throw new Error(`${distro} arrived damaged`); }
+
+  tell('prepare');
+  const img = (...args) => exec(qemuImg, args);
+  await img('convert', '-O', 'qcow2', file('download'), file('work'));
+  await img('resize', '-q', file('work'), '10G');
+  const m = await start({ disk: file('work'), seed, programs, accel, memory: 1024, log: file('boot.log') });
+  try {
+    await m.ready(2400);
+    await m.ask('cloud-init status --wait', 900);
+    const made = await m.ask('mkdir -p /run/seed; mount -o ro /dev/disk/by-label/cidata /run/seed && sh -x /run/seed/prepare.sh /run/seed', 2400);
+    if (made.code) throw new Error(`${distro} could not be prepared (${made.code}): ${made.out.slice(-3000)}`);
+    await m.ask('umount /run/seed; journalctl -q --rotate --vacuum-size=1; rm -rf /var/log/cloud-init*; sync; fstrim /; (sleep 1; systemctl poweroff) >/dev/null 2>&1 &', 60);
+    let timer;
+    await Promise.race([m.exit, new Promise((_, fail) => { timer = setTimeout(() => fail(new Error(`${distro} did not switch off`)), 90000); })]);
+    clearTimeout(timer);
+  } finally { await m.stop(); }
+  // An image gets its final name only when it is complete.
+  await img('convert', '-O', 'qcow2', '-c', '-o', 'compression_type=zstd', file('work'), file('new'));
+  fs.renameSync(file('new'), file('qcow2'));
+  for (const x of ['download', 'work', 'boot.log']) fs.rmSync(file(x), { force: true });
+}
+
+// Makes all that are missing, one after the other.
+export async function makeAll(options) {
+  const { names } = missing(options.dir);
+  for (const [i, d] of names.entries()) await make(d, { ...options, tell: (...x) => options.tell(d, i + 1, names.length, ...x) });
+}

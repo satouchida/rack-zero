@@ -3,12 +3,14 @@ import { app, BrowserWindow, ipcMain, net, protocol, shell } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { DISTROS, download, missing } from './images.mjs';
+import { DISTROS, VERSION, makeAll, missing } from './make.mjs';
 import { Rack } from './rack.mjs';
 
 const here = import.meta.dirname;
 const game = [path.join(here, 'game'), path.join(here, '../game')].find((d) => fs.existsSync(path.join(d, 'index.html')));
-const images = process.env.RACK_IMAGES || path.join(app.getPath('userData'), 'machines');
+const images = process.env.RACK_IMAGES || path.join(app.getPath('userData'), `machines-${VERSION}`);
+// The files that turn an official cloud image into a blade.
+const seed = process.env.RACK_SEED || path.join(process.resourcesPath, 'seed.iso');
 const programs = [path.join(process.resourcesPath, 'qemu')].find((d) => fs.existsSync(d));
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'rack', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
@@ -31,15 +33,22 @@ app.whenReady().then(() => {
   window.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) shell.openExternal(url); return { action: 'deny' }; });
   window.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('rack://game/')) e.preventDefault(); });
 
+  const accel = process.env.RACK_ACCEL;
+  const qemuImg = programs ? path.join(programs, 'qemu-img') : 'qemu-img';
   const rack = new Rack({
     images, work: path.join(app.getPath('temp'), `rack-zero-${process.pid}`),
-    qemuImg: programs ? path.join(programs, 'qemu-img') : 'qemu-img',
-    machine: { programs, ...(process.env.RACK_ACCEL && { accel: process.env.RACK_ACCEL }) },
+    qemuImg, machine: { programs, accel },
     tell: (kind, blade, data) => { if (!window.isDestroyed()) window.webContents.send('news', kind, blade, data); },
   });
   ipcMain.handle('missing', () => missing(images));
-  let loading = null;
-  ipcMain.handle('download', () => (loading ??= download(images, (done, total) => { if (!window.isDestroyed()) window.webContents.send('news', 'progress', done, total); }).finally(() => { loading = null; })));
+  let making = null; let told = 0;
+  const progress = (...x) => {
+    // Pieces of a download arrive much faster than anyone can read.
+    if (x[3] === 'download' && Date.now() - told < 300) return;
+    told = Date.now();
+    if (!window.isDestroyed()) window.webContents.send('news', 'progress', null, x);
+  };
+  ipcMain.handle('make', () => (making ??= makeAll({ dir: images, seed, programs, accel, qemuImg, get: (...x) => net.fetch(...x), tell: progress }).finally(() => { making = null; })));
   ipcMain.handle('open', (_, blades) => rack.open(blades.map(({ id, distro }) => {
     if (!DISTROS.includes(distro) || !/^[a-z]+-\d\d$/.test(id)) throw new Error('unknown blade');
     return { id, distro };

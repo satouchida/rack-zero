@@ -56,12 +56,13 @@ export async function openRealRack({ dock, onCommand, onHint, onSsh, onState }) 
     failed: 'The machine did not start.',
     down: 'The machine has switched off.',
   };
-  // The machines are too large to come with the app, so the start screen offers to fetch them once.
+  // The machines do not come with the app. The start screen offers to make them once, from the distros' own downloads.
   const start = document.querySelector('[data-ga-ui="start"]');
   const gb = (x) => `${(x / 1e9).toFixed(1)} GB`;
   const get = document.createElement('button');
   get.type = 'button';
   get.className = 'is-main';
+  get.dataset.machines = '';
   const say = document.createElement('p');
   say.setAttribute('role', 'status');
   const offer = async () => {
@@ -70,24 +71,28 @@ export async function openRealRack({ dock, onCommand, onHint, onSsh, onState }) 
     start.hidden = !ready;
     start.disabled = !ready;
     get.hidden = Boolean(ready);
-    get.disabled = false;
-    get.textContent = need?.size ? `Download Linux Machines (${gb(need.size)})` : 'Download Linux Machines';
-    say.textContent = ready ? '' : 'Shifts run on real Linux machines. They are downloaded once and then work without a network.';
+    get.textContent = need?.size ? `Set Up Linux Machines (about ${gb(need.size)})` : 'Set Up Linux Machines';
+    say.textContent = ready ? '' : 'Shifts run on real Linux machines. The app downloads them once from Ubuntu, Debian, Rocky, Fedora and openSUSE and prepares them here. After that they work without a network.';
   };
   get.addEventListener('click', async () => {
-    get.disabled = true;
-    say.textContent = 'Starting the download...';
+    get.hidden = true;
+    say.textContent = 'Starting...';
     let trouble = '';
-    try { await MACHINES.download(); } catch (e) { trouble = e.message.replace(/^.*?Error: /, ''); }
+    try { await MACHINES.make(); } catch (e) { trouble = e.message.replace(/^.*?Error: /, ''); }
     await offer();
-    if (trouble) say.textContent = `The download stopped: ${trouble}. Try again to go on where it stopped.`;
+    if (trouble) say.textContent = `The setup stopped: ${trouble}. Try again to go on where it stopped.`;
   });
   start.before(get);
   start.parentElement.after(say);
   await offer();
 
   MACHINES.listen((kind, index, data) => {
-    if (kind === 'progress') { say.textContent = `Downloaded ${gb(index)} of ${gb(data)}.`; return; }
+    if (kind === 'progress') {
+      const [distro, number, count, step, done, total] = data;
+      const name = `${{ ubuntu: 'Ubuntu', debian: 'Debian', rocky: 'Rocky', fedora: 'Fedora', opensuse: 'openSUSE' }[distro]} (${number} of ${count})`;
+      say.textContent = step === 'download' ? `${name}: downloaded ${Math.floor(done / 1e6)} of ${Math.floor(total / 1e6)} MB.` : `${name}: installing its programs. This takes a few minutes.`;
+      return;
+    }
     const s = screens[index];
     if (kind === 'output') { s.term.write(data); return; }
     s.state = kind;

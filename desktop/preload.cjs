@@ -2,7 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('RackMachines', {
   missing: () => ipcRenderer.invoke('missing'),
-  download: () => ipcRenderer.invoke('download'),
+  make: () => ipcRenderer.invoke('make'),
   open: (blades) => ipcRenderer.invoke('open', blades),
   ticket: (blade, names, incident) => ipcRenderer.invoke('ticket', blade, names, incident),
   check: (blade) => ipcRenderer.invoke('check', blade),

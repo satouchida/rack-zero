@@ -1,5 +1,6 @@
 // The four blades of a shift, each a real machine. The app's main process owns one Rack; the game talks to it through preload.cjs.
 import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -19,7 +20,9 @@ export class Rack {
     const name = path.join(this.work, `${b.id}-${++this.files}`);
     const [disk, data] = [`${name}.qcow2`, `${name}-data.qcow2`];
     await fs.mkdir(this.work, { recursive: true });
-    await exec(this.qemuImg, ['create', '-q', '-f', 'qcow2', '-F', 'qcow2', '-b', path.resolve(this.images, `${b.distro}.qcow2`), disk]);
+    const image = path.resolve(this.images, `${b.distro}.qcow2`);
+    if (!existsSync(image)) throw new Error('It is not set up yet. Choose Set Up Linux Machines on the start screen.');
+    await exec(this.qemuImg, ['create', '-q', '-f', 'qcow2', '-F', 'qcow2', '-b', image, disk]);
     await exec(this.qemuImg, ['create', '-q', '-f', 'qcow2', data, '64M']);
     const m = await start({ ...this.machine, disk, data });
     this.running.add(m);

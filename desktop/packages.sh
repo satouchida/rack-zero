@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds the rack's four services as real packages, for both package families. Usage: desktop/packages.sh <output directory>
-# Needs dpkg-dev, rpm and createrepo-c.
+# Next to that directory it makes seed.iso, which a cloud image reads on its first start.
+# Needs dpkg-dev, rpm, createrepo-c and genisoimage.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); out=$(mkdir -p "$1" && cd "$1" && pwd); work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 mkdir -p "$out/deb" "$out/rpm"; cp "$here"/files/* "$out/"
@@ -47,3 +48,5 @@ U
 done
 (cd "$out/deb" && dpkg-scanpackages -m . 2>/dev/null > Packages)
 createrepo_c --quiet "$out/rpm"
+cp "$here/seed.yaml" "$out/user-data"; echo 'instance-id: blade' > "$out/meta-data"
+genisoimage -quiet -o "$out/../seed.iso" -V cidata -J -r "$out"

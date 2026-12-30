@@ -1,5 +1,5 @@
 // Plays the desktop app: starts a shift, repairs its tickets by typing into the real terminals, and looks whether the game notices.
-// Usage: RACK_IMAGES=<directory> node desktop/check-app.cjs   (needs playwright)
+// With an empty image directory it first lets the app make the machines. Usage: RACK_IMAGES=<directory> RACK_SEED=<seed.iso> node desktop/check-app.cjs   (needs playwright)
 const path = require('node:path');
 const { _electron } = require('playwright');
 
@@ -14,6 +14,19 @@ const { _electron } = require('playwright');
   const shot = async (name) => { const b = await page.screenshot({ type: 'jpeg', quality: 45 }); console.log(`SHOT ${name} ${b.toString('base64')}`); };
   await page.waitForFunction(() => window.__GA_READY__);
   console.log('page ready', s());
+  const setUp = page.getByRole('button', { name: /^Set Up Linux Machines/ });
+  if (await setUp.isVisible()) {
+    await shot('setup');
+    await setUp.click();
+    let said = '';
+    for (const end = Date.now() + 40 * 60000; !(await page.isVisible('[data-ga-ui="start"]'));) {
+      const now = await page.evaluate(() => [...document.querySelectorAll('p[role="status"]')].map((x) => x.textContent).join(' ').trim());
+      const short = now.replace(/ \d+ of (\d+ MB)/, ' $1'); if (short !== said) { said = short; console.log(`${s()}: ${now}`); }
+      if (/stopped/.test(now) || Date.now() > end) { await shot('failure'); process.exit(1); }
+      await page.waitForTimeout(500);
+    }
+    console.log('the machines are made', s());
+  }
   await page.click('button[data-clock="off"]');
   await page.click('button[data-level="2"]');
   await page.click('[data-ga-ui="start"]');

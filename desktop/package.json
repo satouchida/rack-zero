@@ -26,6 +26,7 @@
     "asar": false,
     "files": [
       "*.mjs",
+      "images.json",
       "!build.mjs",
       "!check*",
       "preload.cjs",
@@ -38,6 +39,10 @@
       {
         "from": "out/qemu",
         "to": "qemu"
+      },
+      {
+        "from": "out/seed.iso",
+        "to": "seed.iso"
       }
     ],
     "mac": {
