@@ -84,6 +84,7 @@ button, select, .home {
   font: 500 1rem/1.25 var(--sans);
   text-align: center;
   text-decoration: none;
+  touch-action: manipulation;
   cursor: pointer;
 }
 select { justify-content: start; text-align: start; border-color: var(--edge); background: var(--bg); }

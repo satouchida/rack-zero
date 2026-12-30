@@ -303,30 +303,11 @@
     );
   }
 
-  let suppressNextHotspotClick = false;
   let usingPointer = false;
-  window.addEventListener('pointerdown', () => {
-    suppressNextHotspotClick = false;
-    usingPointer = true;
-  }, true);
+  window.addEventListener('pointerdown', () => { usingPointer = true; }, true);
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Tab') usingPointer = false;
   }, true);
-
-  function bindHotspotAction(btn, actionId) {
-    btn.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'touch' || e.button > 0) return;
-      suppressNextHotspotClick = true;
-      triggerAction(actionId, true);
-    });
-    btn.addEventListener('click', () => {
-      if (suppressNextHotspotClick) {
-        suppressNextHotspotClick = false;
-        return;
-      }
-      triggerAction(actionId, false);
-    });
-  }
 
   // The blades, the fix buttons of Level 1 and the clock.
   function layoutHotspots() {
@@ -361,7 +342,7 @@
         el.setAttribute('aria-label', `${act.label}. ${blade.id}, ${os}, ${state}`);
         if (current && !probeConfirmed) el.dataset.gaPrompt = act.id;
         el.append(span('blade-go', current ? 'Probe' : 'SSH'));
-        bindHotspotAction(el, act.id);
+        el.addEventListener('click', () => triggerAction(act.id));
       }
       return el;
     }));
@@ -380,7 +361,7 @@
       b.dataset.gaWorldObject = a.at || 'noc-clock';
       b.setAttribute('aria-label', a.label);
       b.innerHTML = `${iconSvg(a.type)}<span class="hs-label">${label}</span>`;
-      bindHotspotAction(b, a.id);
+      b.addEventListener('click', () => triggerAction(a.id));
       place.append(b);
       return b;
     };
