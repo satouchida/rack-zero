@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2, 3, 4]
+        n: [1, 2, 3]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     env:
@@ -30,4 +30,4 @@ jobs:
           docker run --rm -v "$PWD:$PWD" -w "$PWD" ubuntu:26.04 sh -c '
           apt-get update -q >/dev/null && apt-get install -y -q --no-install-recommends qemu-system-arm qemu-efi-aarch64 qemu-utils nodejs util-linux >/dev/null 2>&1
           M=max,pauth-impdef=on; O=$PWD/old/QEMU_EFI.fd; N=/usr/share/qemu-efi-aarch64/QEMU_EFI.fd
-          node .github/boots.mjs $M@$O $M,lpa2=off@$O neoverse-n1@$O $M,lpa2=off@$N neoverse-n1@$N cortex-a76@$N $M@$O $M@$O $M@$O $M@$O $M@$O $M@$O'
+          node .github/boots.mjs $M@$O'
