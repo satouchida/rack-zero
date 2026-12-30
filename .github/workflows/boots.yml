@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v7
       - run: sudo apt-get update -q >/dev/null; sudo apt-get install -y -q --no-install-recommends qemu-system-arm qemu-efi-aarch64 qemu-utils genisoimage dpkg-dev rpm createrepo-c >/dev/null; desktop/packages.sh out/rack
       - run: |
-          lscpu | grep "Model name"
+          set +e; lscpu | grep "Model name"
           sed -i 's|await m.ready(1200);|const t0 = Date.now(); await m.ready(1200); throw new Error(`READY after ${Math.round((Date.now() - t0) / 1000)} s`);|; s|Trying ${distro} once more.`); await prepare(); }|`); process.exit(1); }|' desktop/make.mjs
           grep -c 'READY after' desktop/make.mjs; grep -c 'process.exit(1); }' desktop/make.mjs
           for i in 1 2 3 4 5; do
@@ -34,4 +34,4 @@ jobs:
             grep -vE '^[0-9]+ *$|^[0-9]+ \[[ *]+\] |audit' out/timed | cut -c1-190 > out/log.$i
             if ! grep -q READY out/said; then tail -260 out/log.$i | sed 's/^/LOG /'; break; fi
             [ $i = 1 ] && tail -90 out/log.1 | sed 's/^/GOOD /'
-          done
+          done; true
