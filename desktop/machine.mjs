@@ -20,11 +20,11 @@ const freePort = () => new Promise((done, fail) => {
   const s = net.createServer().on('error', fail).listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); });
 });
 
-async function connect(port, seconds = 20) {
+async function connect(port, over, seconds = 20) {
   for (const end = Date.now() + seconds * 1000; ;) {
     try {
       return await new Promise((done, fail) => { const c = net.connect(port, '127.0.0.1', () => done(c)); c.on('error', fail); });
-    } catch (e) { if (Date.now() > end) throw e; await new Promise((r) => setTimeout(r, 100)); }
+    } catch (e) { if (over() || Date.now() > end) throw e; await new Promise((r) => setTimeout(r, 100)); }
   }
 }
 
@@ -36,6 +36,13 @@ const DEVICES = `io.systemd.credential.binary:systemd.unit-dropin.dev-.device=${
 // disk: a qcow2 file that this machine may write to. data: a second, empty one for tickets about full disks.
 // seed: an ISO for cloud-init, only for the first boot, which also needs the internet.
 export async function start(options) {
+  // Between the choice of a free port and QEMU's use of it, another program or machine can take it.
+  for (let left = 4; ; left--) {
+    try { return await begin(options); } catch (e) { if (!left || !/find an available port|address already in use/i.test(e.message)) throw e; }
+  }
+}
+
+async function begin(options) {
   const accel = options.accel ?? ACCEL[process.platform] ?? 'tcg';
   if (accel === 'tcg' || (accel === 'kvm' && !fs.existsSync('/dev/kvm'))) return launch({ ...options, accel: 'tcg' });
   // On a Mac without this support QEMU ends at once instead of falling back.
@@ -47,8 +54,9 @@ async function launch({ disk, data, seed, programs, arch = os.arch(), accel, mem
   // Linux on ARM signs its pointers, which older emulators do very slowly in the exact way of a real processor.
   const cpu = arch === 'arm64' && accel === 'tcg' ? 'max,pauth-impdef=on' : 'max';
   const ports = [await freePort(), await freePort(), await freePort()];
+  const name = `blade-${process.pid}-${ports.join('-')}-${Date.now()}`;
   const args = [
-    '-machine', t.machine, ...[...new Set([accel, 'tcg'])].flatMap((a) => ['-accel', a]), '-cpu', cpu, '-m', String(memory), '-smp', '1',
+    '-name', name, '-machine', t.machine, ...[...new Set([accel, 'tcg'])].flatMap((a) => ['-accel', a]), '-cpu', cpu, '-m', String(memory), '-smp', '1',
     '-display', 'none', '-nodefaults', '-no-user-config',
     ...(programs ? ['-L', path.join(programs, 'share')] : []),
     ...(arch === 'arm64' ? ['-bios', programs ? path.join(programs, 'share', 'edk2-aarch64-code.fd') : process.env.RACK_FIRMWARE || 'edk2-aarch64-code.fd'] : []),
@@ -76,7 +84,20 @@ async function launch({ disk, data, seed, programs, arch = os.arch(), accel, mem
   let errors = ''; let ended = null;
   child.stderr.on('data', (d) => { errors = (errors + d).slice(-4000); });
   const exit = new Promise((done) => { child.on('error', (e) => { ended = e.message; done(ended); }); child.on('close', (code) => { ended ??= `QEMU ended (${code}): ${errors}`; done(ended); }); });
-  const [terminal, control] = await Promise.race([Promise.all([connect(ports[0]), connect(ports[1])]), exit.then((e) => { throw new Error(e); })]);
+  const lines = ports.map((p) => connect(p, () => ended !== null));
+  // A port that another machine took may have answered. Its console must be free for its own game.
+  exit.then(() => lines.forEach((l) => l.then((c) => c.destroy(), () => {})));
+  // The third line tells the machine's name, and only once QEMU has all its ports. So these are the consoles of this very machine.
+  const named = async () => {
+    const [a, b, q] = await Promise.all(lines);
+    await new Promise((done) => {
+      let said = ''; q.on('error', () => {});
+      q.on('data', (d) => { said += d; if (said.includes(name)) done(); });
+      q.write('{"execute":"qmp_capabilities"}\n{"execute":"query-name"}\n');
+    });
+    q.end(); return [a, b];
+  };
+  const [terminal, control] = await Promise.race([named(), exit.then((e) => { throw new Error(e); })]);
   let heard = ''; let wake = () => {};
   control.on('data', (d) => { heard = (heard + d).slice(-400000); wake(); });
   for (const s of [terminal, control]) s.on('error', () => {});
