@@ -252,11 +252,16 @@
 
   // The picture on the start screen: a cabinet of servers whose drive lights form a slashed zero.
   let artDrawn = -1;
+  let artSince = 0;
   function drawArt(now) {
+    if (document.documentElement.dataset.gaState !== 'ready') { artSince = 0; return; }
+    artSince ||= now;
     const motion = !reducedMotion.matches;
-    // The lights change slowly, so a few pictures a second are enough.
+    // The lights flicker for less than five seconds and then rest, so nothing moves beside the text for long.
+    now = Math.min(now, artSince + 4800);
+    // They change slowly, so a few pictures a second are enough.
     const frame = motion ? Math.floor(now / 90) : 0;
-    if (document.documentElement.dataset.gaState !== 'ready' || frame === artDrawn) return;
+    if (frame === artDrawn) return;
     artDrawn = frame;
     g.fillStyle = '#000000';
     g.fillRect(0, 0, innerWidth, innerHeight);
@@ -332,7 +337,7 @@
       el.dataset.gaWorldObject = blade.id;
       if (blade.fault) el.dataset.fault = blade.fault;
       if (current) el.setAttribute('aria-current', 'true');
-      const os = blade.osProbed ? blade.distroShort : 'OS unknown';
+      const os = blade.osProbed ? blade.distroName : 'OS unknown';
       const state = blade.fault ? (blade.diagProbed ? `Ticket ${blade.fault}` : 'Ticket open') : 'Healthy';
       el.append(span('blade-led', ''), span('blade-name', blade.id), span('blade-os', os), span('blade-state', state));
       if (act) {
@@ -1094,7 +1099,22 @@
     runTerminalLine(raw);
   });
 
+  // When a tip or the keyboard takes room from the terminal, the newest line stays in view.
+  let atEnd = true;
+  let shownHeight = 0;
+  terminalOutput.addEventListener('scroll', () => {
+    // A change of size also moves the end away. Only the player's own scrolling counts.
+    if (terminalOutput.clientHeight !== shownHeight) return;
+    atEnd = terminalOutput.scrollHeight - terminalOutput.scrollTop - shownHeight < 24;
+  }, { passive: true });
+  new ResizeObserver(() => {
+    shownHeight = terminalOutput.clientHeight;
+    if (atEnd) terminalOutput.scrollTop = terminalOutput.scrollHeight;
+  }).observe(terminalOutput);
+
   terminalInput.addEventListener('keydown', (e) => {
+    // The arrow and Tab keys belong to the input method while it converts text.
+    if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Tab') {
       if (!e.shiftKey && terminalInput.value.trim().length > 0) {
         e.preventDefault();
