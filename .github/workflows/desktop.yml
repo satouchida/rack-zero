@@ -1,0 +1,69 @@
+name: Desktop machines
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [ubuntu, debian, rocky, fedora, opensuse]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -q >/dev/null && sudo apt-get install -y -q --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils >/dev/null
+          sudo chmod 666 /dev/kvm
+      - run: node desktop/build.mjs ${{ matrix.distro }} out
+      - run: node desktop/check.mjs out ${{ matrix.distro }}
+      - if: failure()
+        run: tail -c 3000 out/*.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-${{ matrix.distro }}
+          path: out/${{ matrix.distro }}.qcow2
+          compression-level: 0
+          retention-days: 3
+
+  # Does it run on the systems the app is for? GitHub's Apple chip machines have no virtual machine support, so Intel stands in.
+  system:
+    needs: image
+    if: always()
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - if: runner.os == 'macOS'
+        run: brew install --quiet qemu
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install qemu -y --no-progress | Select-Object -Last 5
+          "C:\Program Files\qemu" >> $env:GITHUB_PATH
+          Get-WindowsOptionalFeature -Online -FeatureName HypervisorPlatform | Format-List FeatureName, State
+      - run: qemu-system-x86_64 --version
+      - name: With the system's virtual machine support
+        continue-on-error: true
+        run: node desktop/check.mjs out debian rocky opensuse ubuntu
+      - name: Without it
+        if: always()
+        env: { ACCEL: tcg }
+        run: node desktop/check.mjs out debian

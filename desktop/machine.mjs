@@ -1,0 +1,76 @@
+// Starts one blade: a 64-bit Linux in QEMU, with two consoles.
+// hvc0 is the learner's terminal. hvc1 is a root shell for the game, which breaks things and looks whether they are repaired.
+import { spawn } from 'node:child_process';
+import net from 'node:net';
+import os from 'node:os';
+
+const TARGETS = {
+  x64: { program: 'qemu-system-x86_64', machine: 'q35', cpu: { tcg: 'max', any: 'host' } },
+  arm64: { program: 'qemu-system-aarch64', machine: 'virt', cpu: { tcg: 'max', any: 'host' } },
+};
+const ACCEL = { darwin: 'hvf', win32: 'whpx', linux: 'kvm' };
+
+const freePort = () => new Promise((done, fail) => {
+  const s = net.createServer().on('error', fail).listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); });
+});
+
+async function connect(port, seconds = 20) {
+  for (const end = Date.now() + seconds * 1000; ;) {
+    try {
+      return await new Promise((done, fail) => { const c = net.connect(port, '127.0.0.1', () => done(c)); c.on('error', fail); });
+    } catch (e) { if (Date.now() > end) throw e; await new Promise((r) => setTimeout(r, 100)); }
+  }
+}
+
+// disk: a qcow2 file that this machine may write to. seed: an ISO for cloud-init, only for the first boot.
+export async function start({ disk, seed, firmware, arch = os.arch(), accel = ACCEL[process.platform] ?? 'tcg', memory = 512, extra = [], log }) {
+  const t = TARGETS[arch];
+  const ports = [await freePort(), await freePort(), await freePort()];
+  const args = [
+    '-machine', t.machine, '-accel', accel, '-cpu', accel.startsWith('tcg') ? t.cpu.tcg : t.cpu.any, '-m', String(memory), '-smp', '1',
+    '-display', 'none', '-nodefaults', '-no-user-config',
+    ...(firmware ? ['-bios', firmware] : []),
+    '-drive', `file=${disk},if=virtio,format=qcow2,discard=unmap`,
+    ...(seed ? ['-drive', `file=${seed},if=virtio,format=raw,readonly=on`] : []),
+    // No way out of the machine: the game must work without a network, and a learner's mistake must stay inside.
+    '-nic', 'user,model=virtio-net-pci,restrict=on',
+    '-device', 'virtio-rng-pci',
+    '-serial', log ? `file:${log}` : 'null',
+    '-device', 'virtio-serial-pci',
+    ...[0, 1].flatMap((n) => ['-chardev', `socket,id=c${n},host=127.0.0.1,port=${ports[n]},server=on,wait=off`, '-device', `virtconsole,chardev=c${n}`]),
+    '-qmp', `tcp:127.0.0.1:${ports[2]},server=on,wait=off`,
+    ...extra,
+  ];
+  const child = spawn(t.program, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+  let errors = ''; let ended = null;
+  child.stderr.on('data', (d) => { errors = (errors + d).slice(-4000); });
+  const exit = new Promise((done) => { child.on('error', (e) => { ended = e.message; done(ended); }); child.on('exit', (code) => { ended ??= `QEMU ended (${code}): ${errors}`; done(ended); }); });
+  const [terminal, control] = await Promise.race([Promise.all([connect(ports[0]), connect(ports[1])]), exit.then((e) => { throw new Error(e); })]);
+  let heard = ''; let wake = () => {};
+  control.on('data', (d) => { heard = (heard + d).slice(-400000); wake(); });
+  for (const s of [terminal, control]) s.on('error', () => {});
+  const wait = (test, seconds) => new Promise((done, fail) => {
+    const timer = setTimeout(() => { wake = () => {}; fail(new Error(`no answer from the machine after ${seconds} s: ${heard.slice(-500)}`)); }, seconds * 1000);
+    wake = () => { const x = test(heard); if (x) { clearTimeout(timer); wake = () => {}; done(x); } };
+    exit.then((e) => { clearTimeout(timer); fail(new Error(e)); });
+    wake();
+  });
+  let queue = Promise.resolve(); let n = 0;
+  // Runs a script as root, one at a time. Returns what it printed and its exit code.
+  const run = (script, seconds) => {
+    const id = `${process.pid}-${++n}`;
+    heard = '';
+    control.write(`{ echo ${Buffer.from(script).toString('base64')} | base64 -d >/run/rack-ask; sh /run/rack-ask 2>&1 </dev/null; echo "<<$?:${id}>>"; }\n`);
+    return wait((x) => { const m = x.match(new RegExp(`([\\s\\S]*)<<(\\d+):${id}>>`)); return m && { out: m[1].replace(/\r/g, '').replace(/^\s*(\{ echo [^\n]*\n)?/, ''), code: Number(m[2]) }; }, seconds);
+  };
+  const ask = (script, seconds = 30) => (queue = queue.catch(() => {}).then(() => run(script, seconds)));
+  return {
+    terminal, ask, exit, pid: child.pid,
+    // Waits until the control shell answers.
+    async ready(seconds = 120) {
+      const end = Date.now() + seconds * 1000;
+      for (;;) { try { return await ask('true', 3); } catch (e) { if (Date.now() > end || ended) throw e; } }
+    },
+    stop() { child.kill(); return exit; },
+  };
+}

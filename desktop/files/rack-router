@@ -1,0 +1,14 @@
+#!/usr/bin/perl
+# The far side of the blade's network cable: runs in its own network namespace. Answers NTP with the right time,
+# which is the time at start plus the uptime, so that a changed system clock does not matter.
+use strict; use warnings; use Socket;
+sub uptime { open my $f, '<', '/proc/uptime' or die; (split ' ', <$f>)[0] }
+my $base = ($ARGV[0] // time) - uptime();
+socket my $s, PF_INET, SOCK_DGRAM, getprotobyname 'udp' or die;
+bind $s, sockaddr_in(123, INADDR_ANY) or die "bind: $!";
+while (my $from = recv $s, my $q, 512, 0) {
+  next if length $q < 48;
+  my $t = $base + uptime() + 2208988800;
+  my $stamp = pack 'NN', int $t, ($t - int $t) * 2**32;
+  send $s, pack('CCcc', 0x24, 2, 6, -20) . pack('NN', 0, 0) . 'RACK' . $stamp . substr($q, 40, 8) . $stamp . $stamp, 0, $from;
+}

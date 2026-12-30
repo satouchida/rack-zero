@@ -1,0 +1,29 @@
+#cloud-config
+# First boot of a distro's official cloud image: turns it into a blade of the rack. The result is what the app ships.
+hostname: blade
+ssh_pwauth: false
+disable_root: false
+write_files:
+  - path: /etc/systemd/system/serial-getty@hvc0.service.d/rack.conf
+    content: |
+      [Service]
+      ExecStart=
+      ExecStart=-/sbin/agetty --autologin root --noclear --noissue %I xterm-256color
+  - path: /etc/systemd/system/rack-console.service
+    content: |
+      [Unit]
+      Description=Rack console
+      [Service]
+      ExecStart=/bin/sh -c 'stty -echo; exec /bin/sh'
+      StandardInput=tty
+      StandardOutput=tty
+      StandardError=null
+      TTYPath=/dev/hvc1
+      Restart=always
+      KillSignal=SIGHUP
+      [Install]
+      WantedBy=multi-user.target
+runcmd:
+  - systemctl enable serial-getty@hvc0 rack-console
+  - systemctl restart serial-getty@hvc0 rack-console
+  - touch /etc/cloud/cloud-init.disabled
