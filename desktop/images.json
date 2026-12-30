@@ -15,9 +15,9 @@
     "size": 650000000
   },
   "fedora": {
-    "url": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/41/Cloud/{rpm}/images/Fedora-Cloud-Base-Generic-41-1.4.{rpm}.qcow2",
-    "sums": "https://archives.fedoraproject.org/pub/archive/fedora/linux/releases/41/Cloud/{rpm}/images/Fedora-Cloud-41-1.4-{rpm}-CHECKSUM",
-    "size": 495000000
+    "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Cloud/{rpm}/images/Fedora-Cloud-Base-Generic-44-1.7.{rpm}.qcow2",
+    "sums": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Cloud/{rpm}/images/Fedora-Cloud-44-1.7-{rpm}-CHECKSUM",
+    "size": 584000000
   },
   "opensuse": {
     "url": "https://download.opensuse.org/distribution/leap/15.6/appliances/openSUSE-Leap-15.6-Minimal-VM.{rpm}-Cloud.qcow2",

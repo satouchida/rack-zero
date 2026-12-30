@@ -81,8 +81,8 @@
     if (b.distroId === 'rocky-9') {
       return `NAME="Rocky Linux"\nVERSION="9.4 (Blue Onyx)"\nID="rocky"\nID_LIKE="rhel centos fedora"`;
     }
-    if (b.distroId === 'fedora-41') {
-      return `NAME="Fedora Linux"\nVERSION="41"\nID=fedora`;
+    if (b.distroId === 'fedora-44') {
+      return `NAME="Fedora Linux"\nVERSION="44"\nID=fedora`;
     }
     return `NAME="openSUSE Leap"\nVERSION="15.6"\nID="opensuse-leap"\nID_LIKE="suse opensuse"`;
   }
@@ -636,11 +636,11 @@
 
   const SYSTEMCTL_READ = ['status', 'list-units', 'list-unit-files', 'cat', 'show', 'is-active', 'is-enabled', 'is-failed', 'list-dependencies', 'list-sockets', 'list-timers'];
   const SYSTEMCTL_WRITE = ['mask', 'unmask', 'enable', 'disable', 'start', 'stop', 'restart', 'try-restart', 'reload', 'kill'];
-  // Rocky 9 and Debian 12 ship systemd 252, Ubuntu 24.04 has 255 and Fedora 41 has 256. Their wording differs a little.
-  const linkMade = (b, link, target) => (b.distroId === 'fedora-41' ? `Created symlink '${link}' → '${target}'.` : `Created symlink ${link} → ${target}.`);
-  const linkGone = (b, link) => (b.distroId === 'fedora-41' ? `Removed '${link}'.` : `Removed "${link}".`);
+  // Rocky 9 and Debian 12 ship systemd 252, Ubuntu 24.04 has 255 and Fedora 44 has 259. Their wording differs a little.
+  const linkMade = (b, link, target) => (b.distroId === 'fedora-44' ? `Created symlink '${link}' → '${target}'.` : `Created symlink ${link} → ${target}.`);
+  const linkGone = (b, link) => (b.distroId === 'fedora-44' ? `Removed '${link}'.` : `Removed "${link}".`);
   const wantsDir = (name) => `/etc/systemd/system/${name.endsWith('.socket') ? 'sockets' : name.endsWith('.timer') ? 'timers' : 'multi-user'}.target.wants`;
-  const stillTriggered = (b, name, trigger) => (['ubuntu-24.04', 'fedora-41'].includes(b.distroId)
+  const stillTriggered = (b, name, trigger) => (['ubuntu-24.04', 'fedora-44'].includes(b.distroId)
     ? `Stopping '${name}', but its triggering units are still active:\n${trigger}`
     : `Warning: Stopping ${name}, but it can still be activated by:\n  ${trigger}`);
 
@@ -676,7 +676,7 @@
     if (SYSTEMCTL_READ.includes(verb)) {
       const unknown = names.find((u) => !has(h.units, u));
       if (unknown && (verb === 'is-active' || verb === 'is-failed')) return { ...diag('inactive'), exitCode: 4 };
-      if (unknown && verb === 'is-enabled' && ['ubuntu-24.04', 'fedora-41'].includes(b.distroId)) return { ...diag('not-found'), exitCode: 4 };
+      if (unknown && verb === 'is-enabled' && ['ubuntu-24.04', 'fedora-44'].includes(b.distroId)) return { ...diag('not-found'), exitCode: 4 };
       if (unknown) return fail(verb === 'is-enabled' ? `Failed to get unit file state for ${unknown}: No such file or directory` : `Unit ${unknown} could not be found.`, verb === 'is-enabled' ? 1 : 4);
       if (verb === 'is-active' || verb === 'is-enabled' || verb === 'is-failed') {
         if (!names.length) return fail('Too few arguments.');
@@ -1062,7 +1062,7 @@
     if (!has(x.h.users, user)) return fail(`passwd: user '${user}' does not exist`);
     if (opts.S || opts.status) {
       const { locked } = x.h.users[user];
-      // RHEL 9 has its own passwd. Fedora 41, SUSE, Debian and Ubuntu use the one from shadow-utils.
+      // RHEL 9 has its own passwd. Fedora 44, SUSE, Debian and Ubuntu use the one from shadow-utils.
       return diag(x.b.distroId === 'rocky-9'
         ? `${user} ${locked ? 'LK' : 'PS'} 2025-12-13 0 99999 7 -1 (${locked ? 'Password locked.' : 'Password set, SHA512 crypt.'})`
         : `${user} ${locked ? 'L' : 'P'} 2025-12-13 0 99999 7 -1`);

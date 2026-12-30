@@ -13,7 +13,7 @@ Manage four live server blades (`gw-01`, `app-02`, `db-03`, `vault-04`) through 
 - **Varied faults:** each fault code has three or four incidents with different causes, and names, PIDs, addresses and time zones change every shift. The ticket gives only the symptom.
 - **Randomized Multi-Distro Shells Per Session:** Every new shift randomly assigns LPIC-1 Linux distributions across the 4 blades:
   - **Ubuntu 24.04 LTS** & **Debian 12 Bookworm** (`apt`/`dpkg`, `sudo`; `/var/log/auth.log` on Ubuntu, `journalctl` on Debian 12)
-  - **Rocky Linux 9** & **Fedora 41** (`dnf`/`rpm`, `wheel`; `/var/log/secure` on Rocky, `journalctl` on Fedora)
+  - **Rocky Linux 9** & **Fedora 44** (`dnf`/`rpm`, `wheel`; `/var/log/secure` on Rocky, `journalctl` on Fedora)
   - **openSUSE Leap 15.6** (`zypper`/`rpm`, `wheel`, `/var/log/messages`)
   - What each distro does by default, with sources and the points still unconfirmed, is in `design/distro-facts.md`. The rack's openSUSE blades turn on the `wheel` rule for sudo, which a fresh openSUSE leaves off.
   - Pin any deterministic run with `?seed=<N>`, switch stage tracks with `?exam=101`, `?exam=102`, or `?exam=full`, or launch directly into beginner Learning Mode with `?learn=1`.
@@ -62,7 +62,7 @@ npx ga serve .
 
 ## Desktop App: Shifts on Real Linux
 
-In the Mac and Windows app, the four blades of a shift are real virtual machines with Ubuntu 24.04, Debian 12, Rocky 9, Fedora 41 and openSUSE Leap 15.6. The terminal is a full Linux console: every program, option and editor of the system works. The game breaks something for each ticket and looks at the machine itself to see whether it is repaired, so any repair that works counts.
+In the Mac and Windows app, the four blades of a shift are real virtual machines with Ubuntu 24.04, Debian 12, Rocky 9, Fedora 44 and openSUSE Leap 15.6. The terminal is a full Linux console: every program, option and editor of the system works. The game breaks something for each ticket and looks at the machine itself to see whether it is repaired, so any repair that works counts.
 
 - **Install:** get the file for your computer from [the desktop release](https://github.com/satouchida/rack-zero/releases/tag/desktop). The app has no paid developer signature. On a Mac, allow it under System Settings > Privacy & Security > Open Anyway. On Windows, choose More info > Run anyway.
 - **First start:** press **Set Up Linux Machines**. The app downloads the official cloud images from Ubuntu, Debian, Rocky Linux, Fedora and openSUSE (about 2 GB), prepares them on your computer and installs a few programs in them. After that it works without a network, and so do the machines.
