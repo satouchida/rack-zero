@@ -92,8 +92,16 @@ details { border-block-start: 1px solid var(--line); }
 summary { padding: 0.875rem 0; min-block-size: 3rem; cursor: pointer; }
 details > div { padding: 0 0 1rem 1.125rem; }
 
+@media (max-width: 20em) {
+  .choice > div { grid-template-columns: 1fr; }
+  .bar { position: static; }
+  .bar > div { flex-wrap: wrap; }
+  .bar button { flex-basis: auto; }
+  main.has-bar { padding-block-end: 1rem; }
+}
+
 /* A computer has room for both pages side by side. Questions keep one readable column. */
-@media (min-width: 60rem) {
+@media (min-width: 60em) {
   :root:not([data-fold]) main:not(.has-bar) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

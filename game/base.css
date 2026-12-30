@@ -56,6 +56,7 @@ body {
   color: var(--ink);
   font: 1rem/1.5 var(--sans);
   overflow-wrap: break-word;
+  font-variant-numeric: tabular-nums; /* objective numbers such as 107.1 lose their dot otherwise */
   -webkit-font-smoothing: antialiased;
 }
 ::selection { background: var(--attn); color: #000000; }
@@ -82,12 +83,35 @@ button, select, .home {
   background: var(--raise);
   color: var(--ink);
   font: 500 1rem/1.25 var(--sans);
+  font-variant-numeric: inherit;
   text-align: center;
   text-decoration: none;
   touch-action: manipulation;
   cursor: pointer;
 }
-select { justify-content: start; text-align: start; border-color: var(--edge); background: var(--bg); }
+select {
+  appearance: none;
+  justify-content: start;
+  padding-inline-end: 2.5rem;
+  border-color: var(--edge);
+  background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") right 0.75rem center / 1rem no-repeat;
+  text-align: start;
+  text-overflow: ellipsis;
+}
+/* With a mouse the list matches the game. A phone keeps its own picker, which suits a finger better. */
+@supports (appearance: base-select) {
+  @media (hover: hover) and (pointer: fine) {
+    select, ::picker(select) { appearance: base-select; }
+    select { justify-content: space-between; padding-inline-end: 0.875rem; background-image: none; white-space: nowrap; overflow: clip; }
+    select::picker-icon { line-height: 0; content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E"); }
+    ::picker(select) { max-height: 22rem; margin-block: 0.375rem; padding: 0.375rem; border: 1px solid var(--edge); border-radius: var(--r-m); background: var(--surface); color: var(--ink); }
+    optgroup { padding-block: 0.375rem; color: var(--ink-2); font-size: var(--small); }
+    option { font-size: 1rem; color: var(--ink); min-height: 2.5rem; padding: 0.375rem 0.75rem; border-radius: 6px; font-weight: 400; }
+    option:checked { background: var(--raise-2); font-weight: 500; }
+    option:is(:hover, :focus-visible) { background: var(--raise-2); outline: 2px solid var(--ink); outline-offset: -2px; }
+    option::checkmark { content: "✓" / ""; }
+  }
+}
 button:active:not(:disabled) { background: var(--raise-2); }
 button:disabled { background: transparent; border-color: var(--line); color: var(--ink-2); cursor: default; }
 button.is-main { background: var(--ink); color: #000000; font-weight: 600; }
@@ -128,9 +152,52 @@ dialog::backdrop { background: rgb(0 0 0 / 0.72); overflow: hidden; overscroll-b
 @media (prefers-reduced-motion: no-preference) {
   @view-transition { navigation: auto; }
   button, .home, .option { transition: background-color 140ms ease-out, border-color 140ms ease-out; }
-  dialog:modal { animation: rise 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-  @keyframes rise { from { opacity: 0; translate: 0 12px; } }
 }
+
+/* Windows fade in and out. They also move, unless the system asks for less motion. */
+.window {
+  opacity: 0;
+  transition-property: opacity, translate, display, overlay;
+  transition-duration: 160ms;
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition-behavior: allow-discrete;
+  &::backdrop { opacity: 0; transition: inherit; transition-behavior: allow-discrete; }
+  &:not([open]) { pointer-events: none; }
+  &[open], &[open]::backdrop { opacity: 1; }
+  @starting-style { &[open], &[open]::backdrop { opacity: 0; } }
+  @media (prefers-reduced-motion: no-preference) {
+    translate: 0 12px;
+    &[open] { translate: 0; }
+    @starting-style { &[open] { translate: 0 12px; } }
+  }
+  @media (prefers-reduced-motion: reduce) { &, &::backdrop { transition-duration: 100ms; } }
+}
+
+/* Where a region scrolls, its text fades under the edge that hides more. --panel is the colour behind it.
+   A sticky edge starts inside the padding of its scroller, so --pad moves it back out. */
+.scrolls {
+  container-type: scroll-state;
+  &::before, &::after {
+    content: "";
+    display: block;
+    position: sticky;
+    z-index: 2;
+    height: 2rem;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 200ms;
+  }
+  &::before { top: calc(-1 * var(--pad)); margin-bottom: -2rem; background: linear-gradient(var(--panel), transparent); }
+  &::after { bottom: calc(-1 * var(--pad)); margin-top: -2rem; background: linear-gradient(transparent, var(--panel)); }
+}
+@container scroll-state(scrollable: top) { .scrolls::before { opacity: 1; } }
+@container scroll-state(scrollable: bottom) { .scrolls::after { opacity: 1; } }
+@supports not (container-type: scroll-state) {
+  .scrolls::before, .scrolls::after { animation: show-edge linear both; animation-timeline: scroll(); }
+  .scrolls::before { animation-range: 0 2rem; }
+  .scrolls::after { animation-direction: reverse; animation-range: calc(100% - 2rem) 100%; }
+}
+@keyframes show-edge { to { opacity: 1; } }
 
 /* Windows high contrast: the system chooses the colours, so shapes need outlines. */
 @media (forced-colors: active) {

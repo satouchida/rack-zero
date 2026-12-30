@@ -121,7 +121,7 @@
 
   // One text field with a prompt. onLine gets the typed text.
   function lineForm(prompt, label, onLine, { keep = true } = {}) {
-    const input = el('input', { type: 'text', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': label });
+    const input = el('input', { type: 'text', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'go', 'aria-label': label });
     const form = el('form', { class: 'drill-line', autocomplete: 'off', onsubmit: (e) => { e.preventDefault(); const v = input.value; if (!keep) input.value = ''; onLine(v); } }, el('span', { 'aria-hidden': 'true' }, prompt), input, el('button', { type: 'submit', class: 'is-main' }, 'Enter'));
     return { form, input, stop: () => { input.disabled = true; form.querySelector('button').disabled = true; } };
   }
@@ -178,6 +178,7 @@
         else tell(r.result.tty || r.result.code || text.trim() === 'clear' ? '' : 'It ran and printed nothing. That is normal on Linux, for example for ls in an empty directory.');
       }, { keep: false });
       line.input.addEventListener('keydown', (e) => {
+        if (e.isComposing || e.keyCode === 229) return;
         if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
         e.preventDefault();
         at = Math.max(0, Math.min(history.length, at + (e.key === 'ArrowUp' ? -1 : 1)));

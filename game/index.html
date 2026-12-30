@@ -3,16 +3,20 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="text-scale" content="scale" />
   <title>Rack Zero: Night Shift</title>
   <meta name="color-scheme" content="dark" />
   <link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin />
+  <!-- No first picture before the scripts have filled the page. -->
+  <link rel="expect" href="#page-end" blocking="render" />
   <link rel="stylesheet" href="base.css" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <main id="world" data-ga-world data-ga-art-stage>
+  <div id="world" data-ga-world data-ga-art-stage>
     <canvas id="stage" aria-hidden="true"></canvas>
-  </main>
+  </div>
 
   <header id="hud" data-ga-hud>
     <div class="hud-brand">
@@ -50,7 +54,7 @@
     <section data-ga-history-container hidden></section>
   </section>
 
-  <dialog id="tutorial-guide" class="ga-panel" closedby="any" aria-labelledby="guide-title">
+  <dialog id="tutorial-guide" class="ga-panel window scrolls" closedby="any" aria-labelledby="guide-title">
     <div class="dialog-head">
       <h2 id="guide-title">Quick Guide</h2>
       <form method="dialog"><button id="tut-guide-close" value="close" autofocus>Close</button></form>
@@ -107,7 +111,7 @@
     <p id="goal" data-ga-goal>Keep four Linux servers running until dawn.</p>
   </section>
 
-  <div id="console">
+  <main id="console">
     <section id="ticket-bar" aria-label="Current ticket">
       <p id="ticket-text" aria-live="polite"><span id="ticket-host"></span> <strong id="ticket-symptom"></strong></p>
       <div class="ticket-tools">
@@ -170,21 +174,21 @@
           <span id="terminal-status" data-ga-feedback data-ga-audio-occurrence="init-0" role="status" aria-live="polite">Ready on gw-01. Type cat /etc/os-release or help.</span>
         </div>
       </div>
-      <div id="terminal-output" tabindex="0" role="log" aria-live="off" aria-label="Terminal scrollback"></div>
+      <div id="terminal-output" class="scrolls" tabindex="0" role="log" aria-live="off" aria-label="Terminal scrollback"></div>
       <form id="terminal-form" autocomplete="off">
         <label id="terminal-prompt" for="terminal-input">root@gw-01:~#</label>
-        <input id="terminal-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Type a command" aria-label="Linux terminal command input" />
+        <input id="terminal-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Command" aria-label="Linux terminal command input" />
         <button id="btn-tab" type="button" aria-label="Tab autocomplete">Tab</button>
         <button id="btn-run" class="is-main" type="submit">Run</button>
       </form>
-      <div id="quick-tokens" aria-label="Quick terminal commands">
+      <div id="quick-tokens" role="group" aria-label="Quick terminal commands">
         <button type="button" class="tok-btn" data-cmd="cat /etc/os-release">os-release</button>
         <button type="button" class="tok-btn" data-cmd="ps aux">ps aux</button>
         <button type="button" class="tok-btn" data-cmd="df -h">df -h</button>
         <button type="button" class="tok-btn" data-cmd="ip route">ip route</button>
       </div>
     </section>
-  </div>
+  </main>
 
   <dialog data-ga-run-ready aria-labelledby="ready-title" open>
     <div class="ready-page">
@@ -245,7 +249,7 @@
     </div>
   </dialog>
 
-  <dialog id="progress-dialog" class="ga-panel" closedby="any" aria-labelledby="progress-title">
+  <dialog id="progress-dialog" class="ga-panel window scrolls" closedby="any" aria-labelledby="progress-title">
     <div class="dialog-head">
       <h2 id="progress-title" tabindex="-1" autofocus>My Progress</h2>
       <form method="dialog"><button value="close">Close</button></form>
@@ -267,7 +271,7 @@
     <p id="progress-status" role="status"></p>
   </dialog>
 
-  <dialog id="drills-dialog" class="ga-panel" aria-labelledby="drills-title">
+  <dialog id="drills-dialog" class="ga-panel window scrolls" aria-labelledby="drills-title">
     <div class="dialog-head">
       <h2 id="drills-title">Drills</h2>
       <button type="button" id="drills-close">Close</button>
@@ -298,5 +302,6 @@
   <script src="drills-ui.js"></script>
   <script src="audio.js"></script>
   <script src="main.js"></script>
+  <span id="page-end" hidden></span>
 </body>
 </html>
