@@ -113,7 +113,13 @@ export async function openRealRack({ dock, onCommand, onHint, onSsh, onState }) 
         const key = `${b.incident}:${b.n.ppid}`;
         if (s.key === key) return;
         s.key = key;
-        MACHINES.ticket(i, { ...b.n }, b.incident).then((names) => { if (names) Object.assign(b.n, names); });
+        MACHINES.ticket(i, { ...b.n }, b.incident).then((names) => {
+          if (!names) return;
+          Object.assign(b.n, names);
+          // The review after the shift shows this command, so it needs the real process numbers too.
+          const open = S.incidents.findLast((x) => x.blade === b.id && !x.resolved);
+          if (open && b.fault) open.cmd = window.RACK_ZERO_META.fixCommand(b);
+        });
       });
       if (shown !== S.selectedBlade) {
         shown = S.selectedBlade;

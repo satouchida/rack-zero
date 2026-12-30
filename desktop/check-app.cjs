@@ -21,7 +21,7 @@ const { _electron } = require('playwright');
   const until = async (test, seconds, what) => { const end = Date.now() + seconds * 1000; while (Date.now() < end) { const x = await test(); if (x) return x; await page.waitForTimeout(200); } throw new Error(`${what}\n${await text()}`); };
   const state = () => page.evaluate(() => { const S = window.__GA__.state(); return { status: window.__GA__.status(), selected: S.selectedBlade, closed: S.faultsResolved, sla: S.sla, blades: S.blades.map((b) => ({ id: b.id, distro: b.distroId, fault: b.fault, incident: b.incident, cmd: b.fault && window.RACK_ZERO_META.fixCommand(b) })) }; });
   try {
-    let done = 0;
+    let done = 0; const used = [];
     for (let k = 0; k < 40; k++) {
       // The next ticket may need a while to arrive.
       let S = await until(async () => { const x = await state(); return (x.status !== 'playing' || x.blades.some((b) => b.fault)) && x; }, 120, 'no further ticket arrives');
@@ -37,7 +37,7 @@ const { _electron } = require('playwright');
       await until(async () => (await text()).includes(`${b.id}`) && /[#$]$/.test(await text()), 180, `${b.id} (${b.distro}) gives no prompt`);
       console.log(`${b.id} ${b.distro} ${b.fault}/${b.incident}: prompt after ${s()}`);
       await page.waitForTimeout(500);
-      const cmd = (await state()).blades[S.selected].cmd;
+      const cmd = (await state()).blades[S.selected].cmd; used.push(cmd);
       await page.keyboard.type('ls -la / | head -5\n');
       await until(async () => /total \d+/.test(await text()), 15, 'ls prints nothing');
       if (k === 0) await shot('terminal');
@@ -56,6 +56,8 @@ const { _electron } = require('playwright');
     await shot('end');
     const won = await state();
     console.log(`the shift is ${won.status}, ${won.closed} tickets closed, after ${s()}`);
+    const review = await page.evaluate(() => document.body.innerText);
+    for (const cmd of used) if (cmd && !review.includes(cmd)) wrong.push(`the review does not show "${cmd}"`);
     if (won.status !== 'won') wrong.push(`the shift is ${won.status}`);
   } catch (e) { wrong.push(e.message); await shot('failure').catch(() => {}); }
   console.log(wrong.length ? `WRONG:\n${wrong.join('\n')}` : 'the app works');
