@@ -1,0 +1,182 @@
+name: Desktop app
+
+# Makes the Mac and Windows apps and tests them with real Linux machines. On main, the apps are published:
+# https://github.com/satouchida/rack-zero/releases/tag/desktop
+# The machines are never published: the app makes them on the player's computer from the distros' own images.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['desktop/**', 'game/**', '.github/workflows/desktop.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The rack's own packages and scripts, which turn an official cloud image into a blade.
+  seed:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          sudo apt-get update -q >/dev/null && sudo apt-get install -y -q --no-install-recommends genisoimage dpkg-dev rpm createrepo-c >/dev/null
+          desktop/packages.sh out/rack
+      - uses: actions/upload-artifact@v7
+        with: { name: seed, path: out/seed.iso, retention-days: 5 }
+
+  image:
+    name: ${{ matrix.distro }} ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [ubuntu, debian, rocky, fedora, opensuse]
+        arch: [x64, arm64]
+    runs-on: ${{ matrix.arch == 'x64' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 180
+    env:
+      RACK_FIRMWARE: /usr/share/qemu-efi-aarch64/QEMU_EFI.fd
+      RACK_PATIENCE: ${{ matrix.arch == 'arm64' && 5 || 1 }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          sudo apt-get update -q >/dev/null
+          sudo apt-get install -y -q --no-install-recommends ${{ matrix.arch == 'x64' && 'qemu-system-x86' || 'qemu-system-arm qemu-efi-aarch64' }} qemu-utils genisoimage dpkg-dev rpm createrepo-c >/dev/null
+          sudo chmod 666 /dev/kvm || true
+          desktop/packages.sh out/rack
+      # An image only depends on the files it is made from, so it is built again only when they change.
+      - id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: out/${{ matrix.distro }}.qcow2
+          key: machine-${{ matrix.distro }}-${{ matrix.arch }}-${{ hashFiles('desktop/files/**', 'desktop/packages.sh', 'desktop/seed.yaml', 'desktop/images.json', 'desktop/make.mjs') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: node desktop/build.mjs out ${{ matrix.distro }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with: { path: 'out/${{ matrix.distro }}.qcow2', key: '${{ steps.cache.outputs.cache-primary-key }}' }
+      - run: node desktop/check.mjs out ${{ matrix.distro }}
+      # GitHub's ARM machines have no virtual machine support, so only some tickets are tested there.
+      - run: node desktop/check-tickets.mjs out ${{ matrix.distro }} ${{ matrix.arch == 'arm64' && 'socket corrupt big-log fast gateway' || '' }}
+        env: { JOBS: "${{ matrix.arch == 'x64' && 5 || 2 }}" }
+        if: "!cancelled()"
+      - if: failure()
+        run: grep -hiE 'fail|timed out|timeout|denied|panic' out/*.log | head -60 | cut -c1-250; tail -c 1500 out/*.log
+
+  # Does what a new player does: lets the app set up its machines, then plays a shift to its end.
+  play:
+    needs: seed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: seed, path: out }
+      - run: |
+          sudo apt-get update -q >/dev/null && sudo apt-get install -y -q --no-install-recommends qemu-system-x86 qemu-utils xvfb >/dev/null
+          sudo chmod 666 /dev/kvm
+          cd desktop && npm ci --no-audit --no-fund && node node_modules/electron/install.js && npm install --no-save --no-audit --no-fund playwright
+      - run: RACK_SEED=$PWD/out/seed.iso RACK_IMAGES=$PWD/machines xvfb-run -a -s '-screen 0 1400x950x24' node desktop/check-app.cjs
+
+  app:
+    name: app ${{ matrix.os }}
+    needs: seed
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - id: cache
+        uses: actions/cache@v4
+        with: { path: desktop/out/qemu, key: "qemu-${{ matrix.os }}-${{ hashFiles('desktop/qemu-*') }}" }
+      - if: runner.os == 'macOS' && steps.cache.outputs.cache-hit != 'true'
+        run: |
+          if [ "$(uname -m)" = arm64 ]; then
+            HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet meson ninja pkgconf glib zstd libslirp 2>&1 | tail -5
+          else
+            # Homebrew no longer has finished packages for Intel Macs, and building them takes over half an hour.
+            curl -fsSL -o mamba https://github.com/mamba-org/micromamba-releases/releases/latest/download/micromamba-osx-64 && chmod +x mamba
+            ./mamba create -y -q -p "$RUNNER_TEMP/conda" -c conda-forge meson ninja pkg-config glib zstd libslirp python=3.12
+            export CONDA_PREFIX="$RUNNER_TEMP/conda"
+            export PATH="$CONDA_PREFIX/bin:$PATH" PKG_CONFIG_PATH="$CONDA_PREFIX/lib/pkgconfig" LDFLAGS="-L$CONDA_PREFIX/lib -Wl,-rpath,$CONDA_PREFIX/lib"
+          fi
+          desktop/qemu-mac.sh desktop/out/qemu
+      - if: runner.os == 'Windows' && steps.cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          choco install qemu -y --no-progress | Select-Object -Last 3
+          desktop/qemu-windows.ps1 desktop/out/qemu
+      - uses: actions/download-artifact@v8
+        with: { name: seed, path: desktop/out }
+      - shell: bash
+        run: |
+          cp -r game desktop/game
+          cd desktop && npm ci --no-audit --no-fund && npm run pack && ls -lh dist
+      - uses: actions/upload-artifact@v7
+        with: { name: 'app-${{ matrix.os }}', path: "desktop/dist/rack-zero-*", compression-level: 0, retention-days: 5 }
+      - uses: actions/upload-artifact@v7
+        with: { name: 'qemu-${{ matrix.os }}', path: desktop/out/qemu, retention-days: 5 }
+
+  # Makes and runs the machines with the app's own QEMU on the systems the app is for.
+  # GitHub's Apple chip machines cannot run virtual machines, so there both steps test the slow emulator.
+  system:
+    needs: [seed, app]
+    if: "!cancelled()"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2025, arch: x64, distros: 'debian rocky opensuse ubuntu fedora' }
+          - { os: macos-15-intel, arch: x64, distros: 'debian' }
+          - { os: macos-15, arch: arm64, distros: 'debian' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      RACK_QEMU: ${{ github.workspace }}/qemu
+      RACK_PATIENCE: 3
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: seed, path: out }
+      - uses: actions/download-artifact@v8
+        with: { name: 'qemu-${{ matrix.os }}', path: qemu }
+      - if: runner.os == 'macOS'
+        run: chmod +x qemu/qemu-*; echo "$PWD/qemu" >> "$GITHUB_PATH"
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          "$PWD\qemu" >> $env:GITHUB_PATH
+          Get-WindowsOptionalFeature -Online -FeatureName HypervisorPlatform | Format-List FeatureName, State
+      - name: Make the machines
+        run: node desktop/build.mjs out ${{ matrix.distros }}
+      - name: With the system's virtual machine support
+        run: node desktop/check.mjs out ${{ matrix.distros }}
+      - name: Without it
+        if: "!cancelled()"
+        env: { ACCEL: tcg }
+        run: node desktop/check.mjs out debian
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: [image, play, app, system]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'app-*', path: app, merge-multiple: true }
+      - name: Publish the apps
+        run: |
+          gh release view desktop >/dev/null 2>&1 || gh release create desktop --latest=false --target "$GITHUB_SHA" \
+            --title "Desktop app for Mac and Windows" --notes "Mac with an Apple chip: rack-zero-mac-arm64.dmg. Mac with an Intel chip: rack-zero-mac-x64.dmg. Windows: rack-zero-win-x64.exe. The app is not signed by a registered developer, so the system warns when you first open it. See the README."
+          gh release upload desktop --clobber app/*.dmg app/*.exe

@@ -13,7 +13,7 @@ Manage four live server blades (`gw-01`, `app-02`, `db-03`, `vault-04`) through 
 - **Varied faults:** each fault code has three or four incidents with different causes, and names, PIDs, addresses and time zones change every shift. The ticket gives only the symptom.
 - **Randomized Multi-Distro Shells Per Session:** Every new shift randomly assigns LPIC-1 Linux distributions across the 4 blades:
   - **Ubuntu 24.04 LTS** & **Debian 12 Bookworm** (`apt`/`dpkg`, `sudo`; `/var/log/auth.log` on Ubuntu, `journalctl` on Debian 12)
-  - **Rocky Linux 9** & **Fedora 41** (`dnf`/`rpm`, `wheel`; `/var/log/secure` on Rocky, `journalctl` on Fedora)
+  - **Rocky Linux 9** & **Fedora 44** (`dnf`/`rpm`, `wheel`; `/var/log/secure` on Rocky, `journalctl` on Fedora)
   - **openSUSE Leap 15.6** (`zypper`/`rpm`, `wheel`, `/var/log/messages`)
   - What each distro does by default, with sources and the points still unconfirmed, is in `design/distro-facts.md`. The rack's openSUSE blades turn on the `wheel` rule for sudo, which a fresh openSUSE leaves off.
   - Pin any deterministic run with `?seed=<N>`, switch stage tracks with `?exam=101`, `?exam=102`, or `?exam=full`, or launch directly into beginner Learning Mode with `?learn=1`.
@@ -60,6 +60,19 @@ If you have `game-anything` installed:
 npx ga serve .
 ```
 
+## Desktop App: Shifts on Real Linux
+
+In the Mac and Windows app, the four blades of a shift are real virtual machines with Ubuntu 24.04, Debian 12, Rocky 9, Fedora 44 and openSUSE Leap 15.6. The terminal is a full Linux console: every program, option and editor of the system works. The game breaks something for each ticket and looks at the machine itself to see whether it is repaired, so any repair that works counts.
+
+- **Install:** get the file for your computer from [the desktop release](https://github.com/satouchida/rack-zero/releases/tag/desktop). The app has no paid developer signature. On a Mac, allow it under System Settings > Privacy & Security > Open Anyway. On Windows, choose More info > Run anyway.
+- **First start:** press **Set Up Linux Machines**. The app downloads the official cloud images from Ubuntu, Debian, Rocky Linux, Fedora and openSUSE (about 2 GB), prepares them on your computer and installs a few programs in them. After that it works without a network, and so do the machines.
+- **Speed on Windows:** turn on "Windows Hypervisor Platform" under "Turn Windows features on or off" and restart. Without it the app still works, but the machines are slower.
+- **Memory:** a shift runs four machines with 512 MB each.
+
+The parts are in `desktop/`: `machine.mjs` starts one machine in QEMU, `rack.mjs` runs a shift, `tickets.mjs` has the scripts that break and check each ticket, and `make.mjs` makes the images from the distros' official cloud images. The changed images are not published anywhere, because Ubuntu allows only unchanged copies to be passed on. The app contains [QEMU](https://www.qemu.org), which has the GPL version 2 as its licence; its source code is at [download.qemu.org](https://download.qemu.org). To run the app from the repository you need QEMU, and `packages.sh` to make `seed.iso`: `cd desktop && npm install && RACK_SEED=<seed.iso> npm start`.
+
+The browser and Android versions keep the simulated terminal.
+
 ## Android App
 
 The **Android APK** workflow (`.github/workflows/android.yml`) packs `game/` into an Android app for Android 8 or later. The app works offline and has no internet permission.
@@ -83,6 +96,7 @@ node --test "tests/*.test.mjs"
 ## Project Layout
 
 - `game/` — Playable HTML5 Canvas + SSH terminal simulation (`index.html`, `main.js`, `rules.js`, `host.js`, `shell-parser.js`, `progress.js`, `drills.js`, `drills-ui.js`, `sandbox.js`, `vi.js`, `drills/`, `audio.js`, `ga-kernel.js`, `fold.js`, `style.css`, `i18n/en.json`) and the exam page (`exam.html`, `exam.css`, `exam-ui.js`, `exam.js`, `exam/`). `rules.js` decides which faults arrive, `host.js` models each server and holds the hints, `shell-parser.js` holds the admin commands and runs typed lines on it with the shell from `sandbox.js`, `progress.js` keeps the saved progress and decides when a fault or drill comes back. `drills/` holds the drills as data, `drills.js` checks answers and picks what comes next, `sandbox.js` is the shell and `vi.js` the editor for them. `exam/` holds the exam questions as data, and `exam.js` builds exams, checks answers and adds up results
+- `desktop/` — Mac and Windows app that runs shifts on real Linux machines
 - `android/` — Android app around `game/`: one screen with a web view, file saving and the Back button
 - `tests/` — Command-checking tests (which commands fix, damage, or do nothing), full-shift checks, and checks of every drill. The drill shell and editor are compared with the real bash, GNU tools and vim when those are installed
 - `agents/informed.mjs` — Deterministic reference agent policy for RL & verification suites

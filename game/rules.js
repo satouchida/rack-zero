@@ -48,9 +48,9 @@
       promptStyle: 'rhel',
     },
     {
-      id: 'fedora-41',
-      name: 'Fedora 41',
-      shortName: 'FEDORA 41',
+      id: 'fedora-44',
+      name: 'Fedora 44',
+      shortName: 'FEDORA 44',
       family: 'rhel',
       osId: 'fedora',
       osLike: 'fedora',

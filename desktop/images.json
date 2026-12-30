@@ -1,0 +1,27 @@
+{
+  "ubuntu": {
+    "url": "https://cloud-images.ubuntu.com/minimal/releases/noble/release/ubuntu-24.04-minimal-cloudimg-{deb}.img",
+    "sums": "https://cloud-images.ubuntu.com/minimal/releases/noble/release/SHA256SUMS",
+    "size": 245000000
+  },
+  "debian": {
+    "url": "https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-genericcloud-{deb}.qcow2",
+    "sums": "https://cloud.debian.org/images/cloud/bookworm/latest/SHA512SUMS",
+    "size": 340000000
+  },
+  "rocky": {
+    "url": "https://dl.rockylinux.org/pub/rocky/9/images/{rpm}/Rocky-9-GenericCloud-Base.latest.{rpm}.qcow2",
+    "sums": "https://dl.rockylinux.org/pub/rocky/9/images/{rpm}/Rocky-9-GenericCloud-Base.latest.{rpm}.qcow2.CHECKSUM",
+    "size": 650000000
+  },
+  "fedora": {
+    "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Cloud/{rpm}/images/Fedora-Cloud-Base-Generic-44-1.7.{rpm}.qcow2",
+    "sums": "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Cloud/{rpm}/images/Fedora-Cloud-44-1.7-{rpm}-CHECKSUM",
+    "size": 584000000
+  },
+  "opensuse": {
+    "url": "https://download.opensuse.org/distribution/leap/15.6/appliances/openSUSE-Leap-15.6-Minimal-VM.{rpm}-Cloud.qcow2",
+    "sums": "https://download.opensuse.org/distribution/leap/15.6/appliances/openSUSE-Leap-15.6-Minimal-VM.{rpm}-Cloud.qcow2.sha256",
+    "size": 350000000
+  }
+}

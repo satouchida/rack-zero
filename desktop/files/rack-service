@@ -1,0 +1,50 @@
+#!/usr/bin/perl
+# One of the rack's services: a parent that keeps one worker alive. Both write to /var/log/<name>/access.log.
+# Files in /run/rack/<name>/ make it misbehave once: "stuck" (the worker burns CPU), "zombies" (children are not collected), "log" (another log file).
+use strict; use warnings; use POSIX ();
+my $name = $0 =~ s{.*/}{}r;
+sub flag { my $f = "/run/rack/$name/$_[0]"; open my $h, '<', $f or return; my $x = <$h> // ''; unlink $f; chomp $x; $x || 1 }
+my $worker = 0; my $stop = 0; my $log;
+sub open_log {
+  my $path = $_[0] || "/var/log/$name/access.log";
+  close $log if $log;
+  open $log, '>>', $path or die "$name: $path: $!\n";
+  $log->autoflush(1);
+}
+sub work {
+  $0 = "$name: worker process";
+  $SIG{TERM} = $SIG{INT} = sub { $stop = 1 };
+  $SIG{HUP} = sub { open_log() };
+  $SIG{CHLD} = 'DEFAULT';
+  open_log(flag('log'));
+  my $stuck = flag('stuck'); my $n = 0; my $full = 0;
+  until ($stop) {
+    if ($stuck) { my $x = 0; $x += sqrt $_ for 1 .. 20000; next; }
+    if ($n++ % 30 == 0) {
+      my $ok = print {$log} "GET /health 200\n";
+      if (!$ok && !$full++) { print STDERR "write failed: $!\n"; }
+      elsif ($ok) { $full = 0 }
+    }
+    sleep 1;
+  }
+  POSIX::_exit(0);
+}
+sub start_worker { $worker = fork // die "fork: $!\n"; work() unless $worker; }
+$0 = "$name: master process";
+$SIG{TERM} = $SIG{INT} = sub { $stop = 1; kill TERM => $worker };
+$SIG{HUP} = sub { kill HUP => $worker };
+if (flag('zombies')) {
+  $SIG{CHLD} = 'DEFAULT';
+  for (1 .. 3) { my $p = fork // next; unless ($p) { $0 = "$name: helper"; POSIX::_exit(0) } }
+}
+start_worker();
+until ($stop) {
+  my $gone = waitpid $worker, POSIX::WNOHANG();
+  if ($gone == $worker && !$stop) {
+    my $sig = $? & 127;
+    print STDERR $sig == 9 ? "worker $worker was killed, unsaved work is lost\n" : "worker $worker ended, starting a new one\n";
+    start_worker();
+  }
+  sleep 1;
+}
+waitpid $worker, 0;

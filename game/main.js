@@ -31,6 +31,8 @@
   const META = window.RACK_ZERO_META;
   const HOST = window.RackHost;
   const SHELL = window.RackShell;
+  // In the desktop app the blades are real Linux machines. Everywhere else they are simulated, and REAL stays null.
+  let REAL = null;
   const AUDIO = window.RackAudio;
 
   // From Level 2 up, the player has to work out and type the fix: no fix buttons, no fix commands.
@@ -396,6 +398,7 @@
     const syncKey = `${S.seed}:${S.turn}:${S.tick}:${S.selectedBlade}:${S.freeOpsLeft}:${st}:${gaState}:${tutActive ? 1 : 0}:${tutStep}:${learnMode ? 1 : 0}:${learnCollapsed ? 1 : 0}:${learnShieldOn ? 1 : 0}:${learnExplainMsg}:${hintsUsedFor(S)}:${probeConfirmed}:${selectedStage}:${selectedLevel}:${untimed}:${bladeSig}:${terminalStatus.textContent}`;
     if (syncKey === lastSyncKey && lastActionKey !== '') return;
     lastSyncKey = syncKey;
+    REAL?.sync(S, st === 'playing' && gaState === 'playing');
     const active = S.blades[S.selectedBlade];
 
     toggleHintsBtn.hidden = !suggestsFixes();
@@ -818,13 +821,20 @@
   }
 
   function triggerAction(actionId, deferAudio = false, preLog = null, typedReason = null, typed = null) {
+    const blade0 = K.S.blades[K.S.selectedBlade];
+    const button = REAL && typed === null && META.FAULT_CATALOG[blade0.fault]?.actions.find((a) => a.id === actionId);
+    if (button) {
+      // On a real machine a fix button types its command. The machine then shows what came of it.
+      REAL.run(META.describeAction(blade0, button).cmd);
+      return true;
+    }
     const isViolate = K.api.actionTags(actionId).some((t) => t.endsWith(':violate'));
     if (isViolate) {
       const blade = K.S.blades[K.S.selectedBlade];
       const label = typed ?? K.api.legalActions().find((a) => a.id === actionId)?.label;
       noteFailure(ticketIndex(K.S, blade), label, typedReason || HOST.lessonOf(blade)?.harm || '', true);
     }
-    if (learnMode && learnShieldOn && isViolate && K.api.status() === 'playing') {
+    if (learnMode && learnShieldOn && !REAL && isViolate && K.api.status() === 'playing') {
       const guardKey = `${K.S.tick}:${K.S.selectedBlade}:${actionId}:${typedReason || ''}`;
       if (learnShieldArmedKey !== guardKey) {
         learnShieldArmedKey = guardKey;
@@ -955,6 +965,44 @@
     else playCue();
     return true;
   }
+
+  // A command ended on a real blade. The game looks at the machine itself, so any repair that works counts.
+  async function afterRealCommand(index, exitCode, raw) {
+    const S = K.S;
+    const blade = S.blades[index];
+    if (K.api.status() !== 'playing' || index !== S.selectedBlade) return;
+    const fault = blade.fault;
+    const incident = blade.incident;
+    if (/os-release|hostnamectl|lsb_release/.test(raw) && exitCode === 0 && K.api.legalActions().some((a) => a.id === 'probe-host')) {
+      K.api.step('probe-host');
+      probeConfirmed = true;
+      if (tutActive && tutStep === 0) tutStep = 1;
+      syncUI();
+    } else if (tutActive && tutStep === 1 && raw && exitCode === 0) {
+      tutStep = 2;
+      tutStartResolved = S.faultsResolved;
+      syncUI();
+    }
+    if (!fault || !raw) return;
+    const { fixed, harm } = await REAL.check(index);
+    // The learner may have moved on while the machine was being looked at.
+    if (K.S !== S || S.selectedBlade !== index || blade.fault !== fault || blade.incident !== incident || K.api.status() !== 'playing') return;
+    const pick = (kind) => K.api.legalActions().find((a) => K.api.actionTags(a.id).some((t) => t.endsWith(`:${kind}`)))?.id;
+    if (harm.length && pick('violate')) {
+      const reason = REAL_HARM[harm[0]] ?? HOST.lessonOf(blade).harm;
+      appendLine(`$ ${raw}\n${reason}`, 'is-err');
+      triggerAction(pick('violate'), false, null, reason, raw);
+    }
+    if (fixed && K.api.status() === 'playing') triggerAction(pick('follow'), false, null, null, raw);
+    else if (exitCode !== 0) noteFailure(ticketIndex(S, blade), raw, `It ended with exit code ${exitCode}.`);
+  }
+
+  const REAL_HARM = {
+    logs: 'That deleted the logs of the whole blade.',
+    sshd: 'That turned off SSH, so nobody can log in to this blade.',
+    etc: 'That changed the modes of files in /etc that every program must read.',
+    sudo: 'That took the SUID bit from sudo, so sudo no longer works.',
+  };
 
   function runTerminalLine(raw) {
     AUDIO.unlock();
@@ -1312,6 +1360,7 @@
 
   tutTryBtn?.addEventListener('click', () => {
     if (!tutSuggestedCmd) return;
+    if (REAL) { REAL.put(tutSuggestedCmd); return; }
     terminalInput.value = tutSuggestedCmd;
     terminalInput.focus();
   });
@@ -1383,6 +1432,7 @@
 
   learnInspectBtn?.addEventListener('click', () => {
     if (!learnInspectCmd) return;
+    if (REAL) { REAL.put(learnInspectCmd); return; }
     terminalInput.value = learnInspectCmd;
     terminalInput.focus();
   });
@@ -1439,7 +1489,7 @@
   window.addEventListener('keydown', (e) => {
     if (document.documentElement.dataset.gaState !== 'playing') return;
     if (document.querySelector('dialog:modal')) return;
-    if (document.activeElement === terminalInput) return;
+    if (document.activeElement === terminalInput || document.activeElement?.closest('#real-terminals')) return;
     if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       terminalInput.focus();
@@ -1472,6 +1522,24 @@
       })),
     };
   };
+
+  if (window.RackMachines) {
+    const { openRealRack } = await import('/desktop/real-rack.js');
+    REAL = await openRealRack({
+      dock: document.getElementById('terminal-dock'),
+      onCommand: afterRealCommand,
+      onHint: giveHint,
+      onSsh: (id) => {
+        const go = K.api.legalActions().find((a) => a.type === 'ssh' && a.at === id);
+        if (go) { triggerAction(go.id); REAL.focus(); }
+      },
+      onState: (index, state) => {
+        if (index !== K.S.selectedBlade) return;
+        terminalStatus.textContent = { starting: `Starting ${K.S.blades[index].id}...`, up: `Connected to ${K.S.blades[index].id}.` }[state] ?? `${K.S.blades[index].id} is off.`;
+        if (state === 'up') { lastSyncKey = ''; syncUI(); REAL.focus(); }
+      },
+    });
+  }
 
   resize();
   syncUI();

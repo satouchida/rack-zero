@@ -506,7 +506,7 @@
     }
     translate();
 
-    const allowed = '[data-ga-ui="start"], [data-ga-ui="pause"], [data-ga-ui="resume"], [data-ga-ui="reset"], [data-ga-locale-switch], [data-stage-mode], [data-new-seed], [data-ga-tutorial], [data-ga-learn], [data-ga-review], [data-ga-progress], #progress-dialog, [data-drills], [data-exam], #mute, #sound, .toggles';
+    const allowed = '[data-ga-ui="start"], [data-ga-ui="pause"], [data-ga-ui="resume"], [data-ga-ui="reset"], [data-ga-locale-switch], [data-stage-mode], [data-new-seed], [data-ga-tutorial], [data-ga-learn], [data-ga-review], [data-ga-progress], #progress-dialog, [data-drills], [data-exam], [data-machines], #mute, #sound, .toggles';
     function gate(event) {
       // The Drills window has its own keys, such as Esc for vi.
       if (event.target.closest?.('#drills-dialog')) return;
@@ -518,7 +518,7 @@
         if (event.key === 'Escape' && state === 'playing' && !modalOpen) action = () => setState('paused');
         if (event.key === 'Escape' && state === 'paused') action = play;
         if (event.key.toLowerCase() === 'r' && state === 'paused') action = () => reset.click();
-        if ((event.key === 'Enter' || event.key === ' ') && state === 'ready' && (!control || control === start)) action = play;
+        if ((event.key === 'Enter' || event.key === ' ') && state === 'ready' && !start.disabled && (!control || control === start)) action = play;
       }
       if (action) {
         event.preventDefault();

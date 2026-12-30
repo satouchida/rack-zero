@@ -378,7 +378,7 @@ test('accounts, sudo and cron follow each distro', () => {
     'ubuntu-24.04': { rule: /^%sudo\s/m, set: ' P ', home: 'drwxr-x---', bare: false, cron: 'cron' },
     'debian-12': { rule: /^%sudo\s/m, set: ' P ', home: 'drwxr-xr-x', bare: false, cron: 'cron' },
     'rocky-9': { rule: /^%wheel\s/m, set: ' PS ', home: 'drwx------', bare: true, cron: 'crond' },
-    'fedora-41': { rule: /^%wheel\s/m, set: ' P ', home: 'drwx------', bare: true, cron: 'crond' },
+    'fedora-44': { rule: /^%wheel\s/m, set: ' P ', home: 'drwx------', bare: true, cron: 'crond' },
     'opensuse-15.6': { rule: /^# Defaults targetpw[\s\S]*^%wheel\s/m, set: ' P ', home: 'drwx------', bare: true, cron: 'cron' },
   };
   for (const [distro, want] of Object.entries(expected)) {
@@ -403,7 +403,7 @@ test('messages and exit codes match the real tools', () => {
     [null, 'rocky-9', 'systemctl is-enabled nope', 1, /^Failed to get unit file state for nope\.service/],
     [null, 'ubuntu-24.04', 'systemctl is-failed nope', 4, /^inactive$/],
     ['K1/socket', 'ubuntu-24.04', 'systemctl disable legacy-sync.socket', 0, /^Removed "\/etc\/systemd\/system\/sockets\.target\.wants\/legacy-sync\.socket"\.$/],
-    ['K1/timer', 'fedora-41', 'systemctl disable legacy-sync.timer', 0, /^Removed '\/etc\/systemd\/system\/timers\.target\.wants\/legacy-sync\.timer'\.$/],
+    ['K1/timer', 'fedora-44', 'systemctl disable legacy-sync.timer', 0, /^Removed '\/etc\/systemd\/system\/timers\.target\.wants\/legacy-sync\.timer'\.$/],
     ['K1/socket', 'ubuntu-24.04', 'systemctl stop legacy-sync', 0, /^Stopping 'legacy-sync\.service', but its triggering units are still active:/],
     ['K1/socket', 'debian-12', 'systemctl stop legacy-sync', 0, /^Warning: Stopping legacy-sync\.service, but it can still be activated by:/],
     ['K6/fast', 'ubuntu-24.04', 'systemctl status systemd-timesyncd', 3, /Loaded: masked \(Reason: Unit systemd-timesyncd\.service is masked\.\)/],
