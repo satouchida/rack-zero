@@ -1,0 +1,44 @@
+name: Fedora trial
+# Temporary: compares two Fedora releases as machines of the desktop app.
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/fedora-trial.yml']
+permissions:
+  contents: read
+jobs:
+  trial:
+    name: fedora ${{ matrix.release }} ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        release: [44, 45]
+        arch: [x64, arm64]
+    runs-on: ${{ matrix.arch == 'x64' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    timeout-minutes: 150
+    env:
+      RACK_FIRMWARE: /usr/share/qemu-efi-aarch64/QEMU_EFI.fd
+      RACK_PATIENCE: ${{ matrix.arch == 'arm64' && 5 || 1 }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          sudo apt-get update -q >/dev/null
+          sudo apt-get install -y -q --no-install-recommends ${{ matrix.arch == 'x64' && 'qemu-system-x86' || 'qemu-system-arm qemu-efi-aarch64' }} qemu-utils genisoimage dpkg-dev rpm createrepo-c >/dev/null
+          sudo chmod 666 /dev/kvm || true
+          desktop/packages.sh out/rack
+      - name: Find the image
+        run: |
+          a=${{ matrix.arch == 'x64' && 'x86_64' || 'aarch64' }}
+          base=https://dl.fedoraproject.org/pub/fedora/linux/releases/${{ matrix.release }}/Cloud/$a/images/
+          curl -fsSL "$base" | grep -o 'href="Fedora-Cloud[^"]*"' | sort -u
+          img=$(curl -fsSL "$base" | grep -o 'Fedora-Cloud-Base-Generic-[^"<>]*\.qcow2' | head -1); sums=$(curl -fsSL "$base" | grep -o 'Fedora-Cloud-[^"<>]*CHECKSUM' | head -1)
+          jq --arg u "$base$img" --arg s "$base$sums" '.fedora.url=$u | .fedora.sums=$s' desktop/images.json > x.json && mv x.json desktop/images.json
+          jq .fedora desktop/images.json; curl -sIL "$base$img" | grep -i '^content-length'
+      - name: Make it
+        run: |
+          for i in 1 ${{ matrix.arch == 'arm64' && '2 3' || '2' }}; do rm -f out/fedora.qcow2; echo "TRIAL $i"; timeout 2800 node desktop/build.mjs out fedora || { echo "TRIAL $i FAILED"; grep -hiE 'fail|timed out|panic' out/*.log | head -30 | cut -c1-220; }; done
+          ls -l out
+      - run: node desktop/check.mjs out fedora
+      - run: node desktop/check-tickets.mjs out fedora ${{ matrix.arch == 'arm64' && 'socket corrupt big-log fast gateway' || '' }}
+        env: { JOBS: "${{ matrix.arch == 'x64' && 5 || 2 }}" }
+        if: "!cancelled()"
