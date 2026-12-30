@@ -3,12 +3,13 @@ import { app, BrowserWindow, ipcMain, net, protocol, shell } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { DISTROS, download, missing } from './images.mjs';
 import { Rack } from './rack.mjs';
 
 const here = import.meta.dirname;
 const game = [path.join(here, 'game'), path.join(here, '../game')].find((d) => fs.existsSync(path.join(d, 'index.html')));
 const images = process.env.RACK_IMAGES || path.join(app.getPath('userData'), 'machines');
-const DISTROS = ['ubuntu', 'debian', 'rocky', 'fedora', 'opensuse'];
+const programs = [path.join(process.resourcesPath, 'qemu')].find((d) => fs.existsSync(d));
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'rack', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
@@ -32,10 +33,13 @@ app.whenReady().then(() => {
 
   const rack = new Rack({
     images, work: path.join(app.getPath('temp'), `rack-zero-${process.pid}`),
-    machine: process.env.RACK_ACCEL ? { accel: process.env.RACK_ACCEL } : {},
+    qemuImg: programs ? path.join(programs, 'qemu-img') : 'qemu-img',
+    machine: { programs, ...(process.env.RACK_ACCEL && { accel: process.env.RACK_ACCEL }) },
     tell: (kind, blade, data) => { if (!window.isDestroyed()) window.webContents.send('news', kind, blade, data); },
   });
-  ipcMain.handle('images', () => DISTROS.filter((d) => fs.existsSync(path.join(images, `${d}.qcow2`))));
+  ipcMain.handle('missing', () => missing(images));
+  let loading = null;
+  ipcMain.handle('download', () => (loading ??= download(images, (done, total) => { if (!window.isDestroyed()) window.webContents.send('news', 'progress', done, total); }).finally(() => { loading = null; })));
   ipcMain.handle('open', (_, blades) => rack.open(blades.map(({ id, distro }) => {
     if (!DISTROS.includes(distro) || !/^[a-z]+-\d\d$/.test(id)) throw new Error('unknown blade');
     return { id, distro };

@@ -3,6 +3,7 @@
 import { spawn } from 'node:child_process';
 import net from 'node:net';
 import os from 'node:os';
+import path from 'node:path';
 
 const TARGETS = {
   x64: { program: 'qemu-system-x86_64', machine: 'q35' },
@@ -23,15 +24,17 @@ async function connect(port, seconds = 20) {
   }
 }
 
+// programs: directory with the app's own QEMU. Without it the installed one is used.
 // disk: a qcow2 file that this machine may write to. data: a second, empty one for tickets about full disks.
 // seed: an ISO for cloud-init, only for the first boot, which also needs the internet.
-export async function start({ disk, data, seed, firmware, arch = os.arch(), accel = ACCEL[process.platform] ?? 'tcg', memory = 512, extra = [], log }) {
+export async function start({ disk, data, seed, programs, arch = os.arch(), accel = ACCEL[process.platform] ?? 'tcg', memory = 512, extra = [], log }) {
   const t = TARGETS[arch];
   const ports = [await freePort(), await freePort(), await freePort()];
   const args = [
     '-machine', t.machine, ...[...new Set([accel, 'tcg'])].flatMap((a) => ['-accel', a]), '-cpu', 'max', '-m', String(memory), '-smp', '1',
     '-display', 'none', '-nodefaults', '-no-user-config',
-    ...(firmware ? ['-bios', firmware] : []),
+    ...(programs ? ['-L', path.join(programs, 'share')] : []),
+    ...(arch === 'arm64' ? ['-bios', programs ? path.join(programs, 'share', 'edk2-aarch64-code.fd') : process.env.RACK_FIRMWARE || 'edk2-aarch64-code.fd'] : []),
     '-drive', `file=${disk},if=none,id=disk,format=qcow2,discard=unmap`, '-device', 'virtio-blk-pci,drive=disk,bootindex=0',
     ...(seed ? ['-drive', `file=${seed},if=virtio,format=raw,readonly=on`] : []),
     ...(data ? ['-drive', `file=${data},if=none,id=data,format=qcow2`, '-device', 'virtio-blk-pci,drive=data,serial=data'] : []),
@@ -46,7 +49,7 @@ export async function start({ disk, data, seed, firmware, arch = os.arch(), acce
     '-qmp', `tcp:127.0.0.1:${ports[2]},server=on,wait=off`,
     ...extra,
   ];
-  const child = spawn(t.program, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+  const child = spawn(programs ? path.join(programs, t.program) : t.program, args, { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
   let errors = ''; let ended = null;
   child.stderr.on('data', (d) => { errors = (errors + d).slice(-4000); });
   const exit = new Promise((done) => { child.on('error', (e) => { ended = e.message; done(ended); }); child.on('exit', (code) => { ended ??= `QEMU ended (${code}): ${errors}`; done(ended); }); });
