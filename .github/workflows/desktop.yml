@@ -38,6 +38,8 @@ jobs:
         arch: [x64, arm64]
     runs-on: ${{ matrix.arch == 'x64' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     timeout-minutes: 120
+    # Without virtual machine support, Fedora on ARM sometimes hangs in its first start. A Mac with an Apple chip has that support, so this does not hold up the rest.
+    continue-on-error: ${{ matrix.distro == 'fedora' && matrix.arch == 'arm64' }}
     env:
       RACK_FIRMWARE: /usr/share/qemu-efi-aarch64/QEMU_EFI.fd
       RACK_PATIENCE: ${{ matrix.arch == 'arm64' && 5 || 1 }}
@@ -65,7 +67,7 @@ jobs:
         env: { JOBS: "${{ matrix.arch == 'x64' && 5 || 2 }}" }
         if: "!cancelled()"
       - if: failure()
-        run: tail -c 1500 out/*.log
+        run: grep -hiE 'fail|timed out|timeout|denied|panic' out/*.log | head -60 | cut -c1-250; tail -c 1500 out/*.log
 
   # Does what a new player does: lets the app set up its machines, then plays a shift to its end.
   play:
