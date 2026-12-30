@@ -28,6 +28,10 @@ async function connect(port, seconds = 20) {
   }
 }
 
+// Fedora gives its disks 45 seconds to appear and then stops for good in an emergency shell that nobody can log in to.
+// A slow computer without support for virtual machines needs longer. systemd takes this from the machine's hardware description.
+const DEVICES = `io.systemd.credential.binary:systemd.unit-dropin.dev-.device=${Buffer.from('[Unit]\nJobRunningTimeoutSec=10min\n').toString('base64')}`;
+
 // programs: directory with the app's own QEMU. Without it the installed one is used.
 // disk: a qcow2 file that this machine may write to. data: a second, empty one for tickets about full disks.
 // seed: an ISO for cloud-init, only for the first boot, which also needs the internet.
@@ -56,6 +60,7 @@ async function launch({ disk, data, seed, programs, arch = os.arch(), accel, mem
     '-device', 'virtio-rng-pci',
     // The boot loader of Rocky and openSUSE stops without a display card, even with no window to show it in.
     ...(arch === 'x64' ? ['-vga', 'std'] : ['-device', 'ramfb']),
+    '-smbios', `type=11,value=${DEVICES}`,
     '-serial', log ? `file:${log}` : 'null',
     '-device', 'virtio-serial-pci',
     ...[0, 1].flatMap((n) => ['-chardev', `socket,id=c${n},host=127.0.0.1,port=${ports[n]},server=on,wait=off`, '-device', `virtconsole,chardev=c${n}`]),

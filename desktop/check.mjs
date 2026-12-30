@@ -18,7 +18,7 @@ await Promise.all(distros.map(async (d, i) => {
   try {
     m = await start({ disk: copy, accel: process.env.ACCEL, programs: process.env.RACK_QEMU, log: `${copy}.log` });
     let seen = ''; m.terminal.on('data', (x) => { seen += x; });
-    await m.ready(180); say.push(`control shell after ${s()}, on ${(await m.ask('systemd-detect-virt')).out.trim()}${m.warnings() ? `, QEMU says: ${m.warnings()}` : ''}`);
+    await m.ready(180 * Number(process.env.RACK_PATIENCE || 1)); say.push(`control shell after ${s()}, on ${(await m.ask('systemd-detect-virt')).out.trim()}${m.warnings() ? `, QEMU says: ${m.warnings()}` : ''}`);
     say.push((await m.ask('. /etc/os-release; echo "$PRETTY_NAME"; timeout 100 systemctl is-system-running --wait; systemctl --failed --no-legend --plain; uname -r; free -m | sed -n 2p; df -h / | tail -1; for c in vi man less lsof ss awk perl python3 crontab chronyc timedatectl sudo; do command -v $c >/dev/null || echo "missing: $c"; done', 120)).out.trim(), `settled after ${s()}`);
     // Bash clears what was typed before its first prompt.
     for (let k = 0; k < 150 && !/[#$]\s*(\x1b\S*\s*)*$/.test(seen); k++) await pause(100);
