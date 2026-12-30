@@ -378,6 +378,9 @@ button.is-main:is(:active, :hover) {
 }
 
 #terminal-prompt {
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 16px;
   font-weight: 700;

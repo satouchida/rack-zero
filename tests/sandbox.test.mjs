@@ -58,6 +58,16 @@ wc -l < users.csv
 wc users.csv nums
 wc -c nums
 nl users.csv
+awk -F, '{print $1, $NF}' users.csv
+awk '/ERROR/ {print $3}' log.txt
+awk -F, '$3 > 10 {print $1 "-" $2}' users.csv
+awk -F: '{print $0}' words
+awk '{print NR": "$1}' words
+awk 'NR==2' users.csv
+awk -F, '$2 == "web" {print NF, $(NF-1)}' users.csv
+awk '!/cat/' words
+awk -F, '$1 ~ /^b/ {print $2}' users.csv
+cat users.csv | awk -F, '{ print $2 }' | sort | uniq
 nl log.txt
 paste -d: nums users.csv
 paste -sd, nums

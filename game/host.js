@@ -23,6 +23,13 @@
   const dir = (mode = 0o755, extra = {}) => file(mode, 4096, { dir: true, ...extra });
   const unit = (desc, active, enabled, extra = {}) => ({ desc, active, enabled, masked: false, ...extra });
 
+  // A new root home has no visible files, so a first "ls" would print nothing. This one says what the terminal is.
+  const NOTES = `This terminal is a simulation made for the game, not a real Linux machine.
+Files, pipes, variables, loops and the common admin commands work.
+Type help to see them. The lab says so when it lacks a command.
+`;
+  const own = (text) => file(0o644, text.length, { text, raw: true, mine: true });
+
   function healthyHost(b) {
     const n = META.namesOf(b);
     const deb = b.distroFamily === 'deb';
@@ -53,6 +60,15 @@
       pkg: { installed: true, file: 'ok' },
       files: {
         '/': dir(), '/etc': dir(), '/etc/cron.d': dir(), '/etc/ssh': dir(), '/usr': dir(), '/usr/bin': dir(), '/usr/sbin': dir(),
+        ...Object.fromEntries(['bin', 'sbin', 'lib'].map((d) => [`/${d}`, file(0o777, 0, { link: `usr/${d}` })])), '/usr/lib': dir(), '/usr/share': dir(),
+        '/boot': dir(), '/dev': dir(), '/dev/null': file(0o666, 0, { dev: true }), '/media': dir(), '/mnt': dir(), '/mnt/cold-archive': dir(), '/opt': dir(), '/proc': dir(0o555), '/run': dir(), '/sys': dir(0o555),
+        '/proc/cpuinfo': file(0o444, 0, { text: Array.from({ length: 4 }, (_, i) => `processor\t: ${i}\nvendor_id\t: GenuineIntel\nmodel name\t: Virtual CPU\ncpu cores\t: 4\n`).join('\n') }),
+        '/proc/meminfo': file(0o444, 0, { text: 'MemTotal:        8130560 kB\nSwapTotal:       2097152 kB' }),
+        '/proc/version': file(0o444, 0, { text: 'Linux version 6.8.0' }),
+        '/proc/cmdline': file(0o444, 0, { text: 'BOOT_IMAGE=/boot/vmlinuz-6.8.0 root=UUID=5f1c-root ro quiet' }),
+        '/var/lib': dir(), '/var/tmp': dir(0o1777), '/etc/hostname': file(0o644), '/etc/localtime': file(0o777, 0, { link: '../usr/share/zoneinfo/UTC' }),
+        [`/home/${n.user}`]: dir(b.distroId === 'ubuntu-24.04' ? 0o750 : b.distroId === 'debian-12' ? 0o755 : 0o700, { owner: n.user, group: n.user }),
+        '/root/.bashrc': own('# ~/.bashrc: runs in every interactive shell\n'), '/root/notes.txt': own(NOTES),
         '/usr/local': dir(), '/usr/local/bin': dir(), '/home': dir(), '/root': dir(0o700), '/srv': dir(),
         '/srv/team': dir(0o2770, { group: 'webops' }), '/tmp': dir(0o1777), '/var': dir(), '/var/log': dir(), '/var/spool': dir(),
         [`/var/log/${n.pkg}`]: dir(), [`/var/spool/${n.pkg}`]: dir(), [`/var/spool/${n.pkg}/sessions`]: dir(0o755, { entries: 214 }),
@@ -173,6 +189,7 @@
     },
     'no-user'(h, n, b) {
       delete h.users[n.user];
+      delete h.files[`/home/${n.user}`];
       h.groups[b.adminGroup] = [];
       h.groups.backup = [];
       h.journal.push(`sshd[2288]: Invalid user ${n.user} from ${n.gw} port 51514`);
@@ -198,6 +215,7 @@
     },
     timezone(h, n) {
       h.zone = n.zone;
+      h.files['/etc/localtime'].link = `../usr/share/zoneinfo/${n.zone}`;
       h.journal.push('CRON[1201]: (root) CMD (/usr/local/bin/rotate.sh)');
     },
     gateway(h, n) {

@@ -7,8 +7,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const window = {};
-const context = vm.createContext({ window });
-for (const file of ['rules.js', 'host.js', 'shell-parser.js']) {
+const context = vm.createContext({ window, TextEncoder });
+for (const file of ['rules.js', 'host.js', 'sandbox.js', 'shell-parser.js']) {
   vm.runInContext(fs.readFileSync(new URL(`../game/${file}`, import.meta.url), 'utf8'), context);
 }
 const { GAME_RULES: RULES, RackShell: SHELL, RackHost: HOST, RACK_ZERO_META: META } = window;
@@ -190,7 +190,7 @@ test('healthy hosts do not claim their own tools or groups are missing', () => {
 });
 
 test('real commands the lab lacks are not called wrong', () => {
-  for (const cmd of ['sed s/a/b/ f', 'tar czf a.tgz b', 'cp a b', 'crontab -e', 'vi f', 'fsck /dev/sdb1', 'lsblk', 'lsmod', 'lspci', 'lsusb', 'ssh-keygen']) {
+  for (const cmd of ['crontab -e', 'fsck /dev/sdb1', 'diff a b', 'lsmod', 'lspci', 'lsusb', 'ssh-keygen']) {
     const r = run(null, 'deb', cmd);
     assert.equal(r.kind, 'unsupported', cmd);
     assert.match(r.out, /not simulated/);
@@ -443,4 +443,70 @@ test('the network address costs points as a gateway, but the kernel gives no err
   const r = run('K7/gateway', 'deb', 'ip route replace default via 10.20.4.0');
   assert.equal(r.verdict, 'penalty');
   assert.doesNotMatch(r.text, /Nexthop/);
+});
+
+// The blade's basic commands. Each session runs on one blade: [typed line, expected output, exit code].
+const BASICS = [
+  ['ls', 'notes.txt'], ['ls -A | cat', '.bashrc\nnotes.txt'], ['pwd', '/root'],
+  ['cd /etc/ssh', ''], ['ls', 'sshd_config'], ['cat ../hostname', 'gw-01'], ['cd nope', 'bash: cd: nope: No such file or directory', 1], ['cd -', '/root'],
+  ['mkdir -p d/e && touch d/a d/e/b && find d -type f', 'd/a\nd/e/b'], ['ls d', 'a  e'], ['cp d/a c && mv c d/z && ls d', 'a  e  z'], ['rm d', "rm: cannot remove 'd': Is a directory", 1], ['rm -r d; ls', 'notes.txt'],
+  ['mkdir empty; ls empty', ''], ['echo one > f; echo two >> f; cat f', 'one\ntwo'], ['sed -i s/one/1/ f; head -1 f', '1'], ['wc -l < f', '2'],
+  ['truncate -s 0 f; ls -l f | cut -c1-10', '-rw-r--r--'], ['chmod 600 f; stat -c %a f', '600'], ['ln -s f g; readlink g', 'f'], ['ls -l g | cut -d" " -f1', 'lrwxrwxrwx'],
+  ['X=5; echo $X $HOME', '5 /root'], ['echo $X', '5'], ['for i in 1 2; do echo n$i; done', 'n1\nn2'], ['echo $(whoami)', 'root'], ['nosuch; echo $?', 'bash: nosuch: command not found\n127'],
+  ['cut -d: -f1 /etc/passwd | head -1', 'root'], ["ps -ef | awk '$2 == 1 {print $NF}'", '/usr/lib/systemd/systemd'], ['pgrep nothing | wc -l', '0'],
+  ['uname -r', '6.8.0'], ['rm -rf empty f g; ls', 'notes.txt'], ['/usr/bin/ls /home', 'opsbot'], ['sudo cat /etc/hostname', 'gw-01'], ['ls missing', "ls: cannot access 'missing': No such file or directory", 2],
+];
+
+test('basic commands answer as on a real console, on every distro', () => {
+  for (const { id } of META.DISTROS) {
+    const state = stateFor(null, id);
+    for (const [cmd, want, exit = 0] of BASICS) {
+      const r = runOn(state, cmd);
+      assert.equal(r.out, want, `${id}: ${cmd}`);
+      assert.equal(r.exitCode, exit, `${id}: ${cmd}`);
+    }
+  }
+});
+
+test('the prompt follows cd, and each blade keeps its own directory', () => {
+  for (const [distro, want] of [['ubuntu-24.04', 'root@gw-01:/etc/ssh# '], ['rocky-9', '[root@gw-01 ssh]# '], ['opensuse-15.6', 'gw-01:/etc/ssh # ']]) {
+    const state = stateFor(null, distro);
+    runOn(state, 'cd /etc/ssh');
+    assert.equal(SHELL.promptFor(state.blades[0]), want);
+  }
+});
+
+test('relative paths and copies cannot get around the guard on system files', () => {
+  for (const cmd of ['cd /etc; rm passwd', 'cd /; rm -r etc', 'mv /etc/passwd /tmp', 'find /etc -name passwd -delete', 'find /etc -name group -exec rm {} \\;', 'echo passwd | xargs -I{} rm /etc/{}', 'for f in /etc/*; do rm $f; done', 'bash -c "rm /etc/hosts"', '> /etc/fstab', 'cp /dev/null /etc/fstab']) {
+    const state = stateFor('K8/suid', 'deb');
+    const r = runOn(state, cmd);
+    assert.equal(r.verdict, 'penalty', cmd);
+    for (const f of ['passwd', 'hosts', 'group', 'fstab']) assert.ok(runOn(state, `test -s /etc/${f} && echo ok`).out === 'ok', `${cmd}: ${f}`);
+  }
+});
+
+test('making files does not touch the ticket, and fixes also work with shell features', () => {
+  assert.equal(run('K8/suid', 'deb', 'touch /tmp/a; echo hi > ~/b').still, undefined);
+  for (const [what, cmd] of [
+    ['K3', 'kill $(pgrep app-worker | tail -1)'], ['K8/suid', 'cd /usr/local/bin && chmod u-s diag-helper'], ['K8/suid', 'F=/usr/local/bin/diag-helper; chmod 755 $F'],
+    ['K4/big-log', 'cd /var/log/app-worker; > debug.log'], ['K4/open-deleted', 'cp /dev/null /proc/1842/fd/4'], ['K5', 'for g in sudo; do usermod -aG $g opsbot; done'],
+  ]) assert.equal(run(what, 'deb', cmd).verdict, 'fix', `${what}: ${cmd}`);
+});
+
+test('a full disk refuses new content, and a moved log keeps its space', () => {
+  const state = stateFor('K4/big-log', 'deb');
+  assert.match(runOn(state, 'echo hi > /tmp/a').out, /No space left on device/);
+  assert.notEqual(runOn(state, 'mv /var/log/app-worker/debug.log /root/').verdict, 'fix');
+  assert.match(runOn(state, 'df -h').out, /100%/);
+});
+
+test('the blade state survives a copy as JSON', () => {
+  const state = stateFor(null, 'deb');
+  runOn(state, 'cd /tmp; X=1; f() { echo in $X; }; touch a');
+  const copy = JSON.parse(JSON.stringify(state));
+  assert.equal(runOn(copy, 'f; ls').out, 'in 1\na');
+});
+
+test('options the lab lacks are not called wrong', () => {
+  for (const cmd of ['ls -Z', 'sort --parallel=2 notes.txt', 'awk "BEGIN{x=1} END{print x}"', 'cat <<EOF', 'vi notes.txt', 'exit']) assert.equal(run(null, 'deb', cmd).kind, 'unsupported', cmd);
 });

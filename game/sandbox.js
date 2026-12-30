@@ -1,5 +1,6 @@
 // A small shell on an in-memory file system, for the drills. It really runs what is typed, so any valid route counts.
-// tests/drills.test.mjs compares it with the real bash, coreutils, grep and sed.
+// tests/sandbox.test.mjs compares it with the real bash, coreutils, grep and sed.
+// The shift terminal (shell-parser.js) uses it too. It sets st.host, whose run() answers admin commands, and puts the blade's files in st.fs.
 (() => {
   const MAX_STEPS = 5000;
   const POSIX = { alpha: 'A-Za-z', digit: '0-9', alnum: 'A-Za-z0-9', upper: 'A-Z', lower: 'a-z', space: '\\s', blank: ' \\t', punct: '!-\\/:-@\\[-`{-~', xdigit: '0-9A-Fa-f' };
@@ -378,6 +379,7 @@
     if (s.param !== undefined) return param(st, s.param);
     if (s.math !== undefined) return arith(st, s.math);
     const inner = fork(st);
+    inner.tty = false;
     const r = execText(inner, s.sub, '');
     st.steps = inner.steps;
     st.subErr = (st.subErr || '') + r.err;
@@ -493,12 +495,21 @@
       if (r.op.startsWith('&')) { out = file; err = file; } else if (r.op.startsWith('2')) err = file;
       else out = file;
     }
+    const { tty } = st;
+    if (out.to !== 'out') st.tty = false;
     const r = exec(st, { ...cmd, redirs: [] }, input);
+    st.tty = tty;
     const result = { out: '', err: '', code: r.code, flow: r.flow };
     const send = (dest, text) => { if (dest.to) result[dest.to] += text; else dest.text += text; };
     send(err, r.err);
     send(out, r.out);
-    for (const f of open) if (f.text) writeFile(st, f.name, f.text, true);
+    for (const f of open) {
+      try { if (f.text) writeFile(st, f.name, f.text, true); } catch (e) {
+        if (!(e instanceof ShellError)) throw e;
+        result.err += `bash: ${e.message}\n`;
+        result.code = 1;
+      }
+    }
     return result;
   }
 
@@ -535,6 +546,7 @@
       let r;
       for (const c of cmds) {
         const inner = cmds.length > 1 ? fork(st) : st;
+        if (cmds.length > 1) inner.tty = st.tty && c === cmds.at(-1);
         r = exec(inner, c, feed);
         st.steps = inner.steps;
         err += r.err;
@@ -657,6 +669,8 @@
       return r.flow?.kind === 'return' ? { ...r, code: r.flow.value, flow: undefined } : r;
     }
     try {
+      const own = st.host?.run(st, name, args, text ?? '');
+      if (own) return own;
       if (name.includes('/')) {
         const n = get(st, abs(st, name));
         if (!n) return /^\/(usr\/)?s?bin\//.test(name) && COMMANDS[base(name)] ? COMMANDS[base(name)](st, args, text ?? '') : no(`bash: ${name}: No such file or directory`, 127);
@@ -767,7 +781,14 @@
 
   const modeText = (n) => {
     const r = (s, x, on, off) => `${s & 4 ? 'r' : '-'}${s & 2 ? 'w' : '-'}${x ? (s & 1 ? on : off) : s & 1 ? 'x' : '-'}`;
-    return `${{ d: 'd', l: 'l', f: '-' }[n.t]}${r(n.mode >> 6, n.mode & 0o4000, 's', 'S')}${r(n.mode >> 3, n.mode & 0o2000, 's', 'S')}${r(n.mode, n.mode & 0o1000, 't', 'T')}`;
+    return `${{ d: 'd', l: 'l', f: '-', c: 'c' }[n.t]}${r(n.mode >> 6, n.mode & 0o4000, 's', 'S')}${r(n.mode >> 3, n.mode & 0o2000, 's', 'S')}${r(n.mode, n.mode & 0o1000, 't', 'T')}`;
+  };
+
+  const human = (n) => {
+    for (const [unit, size] of [['G', 1024 ** 3], ['M', 1024 ** 2], ['K', 1024]]) {
+      if (n >= size) return `${n > 9.9 * size ? Math.ceil(n / size) : (Math.ceil((n / size) * 10) / 10).toFixed(1)}${unit}`;
+    }
+    return String(n);
   };
 
   const each = (names, fn) => {
@@ -807,6 +828,7 @@
         for (const p of tree(st, src)) {
           let x = st.fs.get(p);
           if (x.t === 'l' && !(o.r || o.R || o.a || o.d || o.P)) x = get(st, p);
+          if (x.t === 'c') x = node('f', 0o666);
           const t = to + p.slice(src.length);
           const old = st.fs.get(t);
           const keep = o.p || o.a;
@@ -855,6 +877,55 @@
       }
     }
     return { out, err: o.s ? '' : src.err, code: src.err ? 2 : any ? 0 : 1 };
+  }
+
+  // The part of awk that reads columns: -F, one pattern (/re/, $n ~ /re/ or a comparison) and { print ... }.
+  function awk(st, args, input) {
+    const { o, rest } = opt('awk', args, '', 'Fv', { 'field-separator': 'F' });
+    const program = rest.shift();
+    if (program === undefined) return no('usage: awk [-F fs] \'pattern { action }\' [file ...]', 2);
+    const odd = () => new ShellError('This lab runs only simple awk programs, such as awk -F: \'$3 > 999 { print $1, $NF }\'.');
+    const m = program.trim().match(/^((?:\/(?:\\.|[^/])*\/|"[^"]*"|[^{"/])*?)(?:\{\s*print\b([^{}]*)\})?$/);
+    if (!m || o.v !== undefined || (!m[1].trim() && m[2] === undefined)) throw odd();
+    const sep = o.F === undefined || o.F === ' ' ? null : new RegExp(o.F.length === 1 ? o.F.replace(/[.*+?^${}()|[\]\\]/, '\\$&') : toRegex(o.F, { ere: true }).source);
+    const term = (t) => {
+      const w = t.trim();
+      if (/^"[^"]*"$/.test(w)) return () => escapes(w.slice(1, -1));
+      if (/^-?\d+(\.\d+)?$/.test(w)) return () => w;
+      if (w === 'NR') return (r) => String(r.nr);
+      if (w === 'NF') return (r) => String(r.f.length);
+      const f = w.match(/^\$(?:(\d+)|NF|\(NF\s*-\s*(\d+)\))$/);
+      if (!f) throw odd();
+      return (r) => { const k = f[1] !== undefined ? Number(f[1]) : r.f.length - Number(f[2] ?? 0); return k === 0 ? r.line : r.f[k - 1] ?? ''; };
+    };
+    const items = (text, re) => text.match(re) || [];
+    const print = m[2] === undefined || !m[2].trim() ? [[term('$0')]] : m[2].replace(/;\s*$/, '').split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map((part) => {
+      const words = items(part, /"[^"]*"|\$\([^)]*\)|[^\s"$]+|\$\w+|\S/g);
+      if (!words.length) throw odd();
+      return words.map(term);
+    });
+    let pass = () => true;
+    const cond = m[1].trim();
+    if (cond) {
+      const found = cond.match(/^(?:(\S+)\s*(!?~)\s*|(!?))\/((?:\\.|[^/])*)\/$/);
+      const cmp = cond.match(/^(\$?\w+|\$\([^)]*\))\s*(==|!=|<=|>=|<|>)\s*("[^"]*"|\S+)$/);
+      if (found) {
+        const re = toRegex(found[4], { ere: true });
+        const on = term(found[1] ?? '$0');
+        pass = (r) => re.test(on(r)) !== (found[2] === '!~' || found[3] === '!');
+      } else if (cmp) {
+        const [a, b] = [term(cmp[1]), term(cmp[3])];
+        const text = cmp[3].startsWith('"');
+        pass = (r) => {
+          let [x, y] = [a(r), b(r)];
+          if (!text && [x, y].every((v) => /^\s*-?\d+(\.\d+)?\s*$/.test(v))) [x, y] = [Number(x), Number(y)];
+          return { '==': x === y, '!=': x !== y, '<': x < y, '>': x > y, '<=': x <= y, '>=': x >= y }[cmp[2]];
+        };
+      } else throw odd();
+    }
+    const src = sources(st, 'awk', rest, input);
+    const rows = split(src.text).map((line, i) => ({ line, nr: i + 1, f: sep ? (line ? line.split(sep) : []) : line.trim() ? line.trim().split(/\s+/) : [] }));
+    return { out: lines(rows.filter(pass).map((r) => print.map((part) => part.map((t) => t(r)).join('')).join(' '))), err: src.err, code: src.err ? 2 : 0 };
   }
 
   // The replacement half of s///: & is the whole match, \1 the first group.
@@ -1285,21 +1356,54 @@
       const src = sources(st, 'sed', rest, input);
       return { out: sedRun(scripts.flatMap((s) => sedScript(s, ere)), src.text, o.n), err: src.err, code: src.err ? 2 : 0 };
     },
+    awk: (st, args, input) => awk(st, args, input),
     find: (st, args) => find(st, [...args]),
     ls(st, args) {
-      const { o, rest } = opt('ls', args, 'lahdi1RArtFS', '', { all: 'a', directory: 'd', recursive: 'R', inode: 'i' });
+      const { o, rest } = opt('ls', args.filter((a) => !/^--color/.test(a)), 'lahdi1RArtFSnp', '', { all: 'a', 'almost-all': 'A', directory: 'd', recursive: 'R', inode: 'i', 'human-readable': 'h', reverse: 'r', classify: 'F' });
       const inode = (n) => 1000 + [...new Set(st.fs.values())].indexOf(n);
-      const row = (p, name) => { const n = st.fs.get(p) ?? get(st, p); const links = [...st.fs.values()].filter((x) => x === n).length; return `${o.i ? `${inode(n)} ` : ''}${o.l ? `${modeText(n)} ${n.t === 'd' ? 2 : links} ${n.own} ${n.grp} ${String(n.t === 'd' ? 4096 : n.size ?? n.c.length).padStart(5)} Jan 10 09:00 ` : ''}${name}${o.F && n.t === 'd' ? '/' : ''}${o.l && n.t === 'l' ? ` -> ${n.c}` : ''}\n`; };
-      const list = (d) => { const c = children(st, d).filter((p) => o.a || o.A || !base(p).startsWith('.')).map((p) => row(p, base(p))); return (o.a ? row(d, '.') + row(parent(d), '..') : '') + (o.r ? c.reverse() : c).join(''); };
+      const node1 = (p) => st.fs.get(p) ?? get(st, p);
+      const bytes = (n) => (n.t === 'd' ? 4096 : n.size ?? n.c.length);
+      const long = o.l || o.n;
+      const mark = (n) => (n.t === 'd' && (o.F || o.p) ? '/' : o.F && n.t === 'l' && !long ? '@' : o.F && n.t === 'f' && n.mode & 0o111 ? '*' : '');
+      // rows: [path, name to show]. A long list on a blade has the total line and even columns of the real tool.
+      const show = (rows, total) => {
+        const cells = rows.map(([p, name]) => {
+          const n = node1(p);
+          const links = n.t === 'd' ? 2 : [...st.fs.values()].filter((x) => x === n).length;
+          return { n, name: `${name}${mark(n)}${long && n.t === 'l' ? ` -> ${n.c}` : ''}`, cols: [String(links), n.own, n.grp, o.h ? human(bytes(n)) : String(bytes(n))] };
+        });
+        if (!long) {
+          const names = cells.map(({ n, name }) => (o.i ? `${inode(n)} ${name}` : name));
+          return st.tty && !o[1] && names.length ? `${names.join('  ')}\n` : lines(names);
+        }
+        const wide = [0, 1, 2, 3].map((i) => (st.host ? Math.max(0, ...cells.map((c) => c.cols[i].length)) : i === 3 ? 5 : 0));
+        const blocks = cells.reduce((sum, { n }) => sum + (n.t === 'l' || n.t === 'c' ? 0 : Math.ceil(bytes(n) / 4096) * 4), 0);
+        return (st.host && total ? `total ${o.h ? human(blocks * 1024) : blocks}\n` : '') + lines(cells.map(({ n, name, cols }) => `${o.i ? `${inode(n)} ` : ''}${modeText(n)} ${cols[0].padStart(wide[0])} ${cols[1].padEnd(wide[1])} ${cols[2].padEnd(wide[2])} ${cols[3].padStart(wide[3])} ${st.host?.date ?? 'Jan 10 09:00'} ${name}`));
+      };
+      const list = (d) => {
+        const c = children(st, d).filter((p) => o.a || o.A || !base(p).startsWith('.')).map((p) => [p, base(p)]);
+        if (o.S) c.sort((x, y) => bytes(node1(y[0])) - bytes(node1(x[0])));
+        if (o.r) c.reverse();
+        return show([...(o.a ? [[d, '.'], [parent(d), '..']] : []), ...c], true);
+      };
       const names = rest.length ? rest : ['.'];
-      let shown = 0;
-      return each(names, (name) => {
-        const p = need(st, name, 'ls', 'access');
-        if (!isDir(st, p) || o.d) { shown++; return row(p, name); }
-        const d = real(st, p);
-        if (o.R) return tree(st, d).filter((x) => st.fs.get(x).t === 'd').map((x) => `${name}${x.slice(d.length)}:\n${list(x)}`).join('\n');
-        return (names.length > 1 ? `${shown++ ? '\n' : ''}${name}:\n` : '') + list(d);
-      });
+      let err = '';
+      let code = 0;
+      const files = [];
+      const dirs = [];
+      for (const name of names) {
+        try {
+          const p = need(st, name, 'ls', 'access');
+          if (!isDir(st, p) || o.d || (long && st.fs.get(p)?.t === 'l' && !name.endsWith('/'))) files.push([p, name]);
+          else dirs.push([real(st, p), name]);
+        } catch (e) { if (!(e instanceof ShellError)) throw e; err += `${e.message}\n`; code = e.code; }
+      }
+      const parts = files.length ? [show(files, false)] : [];
+      for (const [d, name] of dirs) {
+        if (o.R) parts.push(tree(st, d).filter((x) => st.fs.get(x).t === 'd').map((x) => `${name}${x.slice(d.length)}:\n${list(x)}`).join('\n'));
+        else parts.push((names.length > 1 ? `${name}:\n` : '') + list(d));
+      }
+      return { out: parts.join('\n'), err, code };
     },
     cp: (st, a) => { const { o, rest } = opt('cp', a, 'rRapfvndbPiuT', 't', { recursive: 'r', archive: 'a', preserve: 'p', verbose: 'v', 'no-clobber': 'n', force: 'f', 'target-directory': 't', backup: 'b' }); return copyMove(st, 'cp', a, o, rest); },
     mv: (st, a) => { const { o, rest } = opt('mv', a, 'fvnbiuT', 't', { verbose: 'v', 'no-clobber': 'n', force: 'f', 'target-directory': 't', backup: 'b' }); return copyMove(st, 'mv', a, o, rest); },
@@ -1407,8 +1511,8 @@
       return each(args, (a) => { const at = a.indexOf('='); if (at < 1) { if (!st.aliases[a]) throw new ShellError(`bash: alias: ${a}: not found`); return `alias ${a}='${st.aliases[a]}'\n`; } st.aliases[a.slice(0, at)] = a.slice(at + 1); return ''; });
     },
     unalias(st, args) { if (args[0] === '-a') st.aliases = {}; return each(args.filter((a) => a !== '-a'), (a) => { if (!st.aliases[a]) throw new ShellError(`bash: unalias: ${a}: not found`); delete st.aliases[a]; }); },
-    type(st, args) { return each(args, (a) => { if (st.aliases[a]) return `${a} is aliased to \`${st.aliases[a]}'\n`; if (st.funcs[a]) return `${a} is a function\n`; if (BUILTINS.has(a) || ['echo', 'pwd', 'test', '[', 'read', 'type', 'exit'].includes(a)) return `${a} is a shell builtin\n`; if (COMMANDS[a]) return `${a} is /usr/bin/${a}\n`; throw new ShellError(`bash: type: ${a}: not found`); }); },
-    which: (st, args) => each(args, (a) => { if (!COMMANDS[a] || BUILTINS.has(a)) throw new ShellError(''); return `/usr/bin/${a}\n`; }),
+    type(st, args) { return each(args, (a) => { if (st.aliases[a]) return `${a} is aliased to \`${st.aliases[a]}'\n`; if (st.funcs[a]) return `${a} is a function\n`; if (BUILTINS.has(a) || ['echo', 'pwd', 'test', '[', 'read', 'type', 'exit'].includes(a)) return `${a} is a shell builtin\n`; if (Object.hasOwn(COMMANDS, a) || st.host?.knows(a)) return `${a} is ${st.host?.where(a) ?? `/usr/bin/${a}`}\n`; throw new ShellError(`bash: type: ${a}: not found`); }); },
+    which: (st, args) => each(args, (a) => { if (!(Object.hasOwn(COMMANDS, a) || st.host?.knows(a)) || BUILTINS.has(a)) throw new ShellError(''); return `${st.host?.where(a) ?? `/usr/bin/${a}`}\n`; }),
     test: (st, a) => test(st, a), '[': (st, a) => (a.at(-1) === ']' ? test(st, a.slice(0, -1), '[') : no("bash: [: missing `]'", 2)),
     '[[': (st, a) => (a.at(-1) === ']]' ? test(st, a.slice(0, -1), '[[') : no("bash: [[: missing `]]'", 2)),
     exit(st, [c]) { throw new Flow('exit', c === undefined ? st.status : Number(c) & 255); },
@@ -1454,7 +1558,7 @@
     file: (st, args) => each(args, (n) => { const p = need(st, n, 'file'); const x = st.fs.get(p); const u = unpack(x.c); return `${n}: ${x.t === 'd' ? 'directory' : x.t === 'l' ? `symbolic link to ${x.c}` : u ? `${u.kind === 'xz' ? 'XZ' : u.kind} compressed data` : x.c.startsWith('\u0000tar') ? 'POSIX tar archive (GNU)' : !x.c ? 'empty' : x.c.startsWith('#!') ? 'Bourne-Again shell script, ASCII text executable' : 'ASCII text'}\n`; }),
     whoami: (st) => ok(`${st.vars.USER}\n`), sleep: () => ok(), clear: () => ok(), sync: () => ok(),
     less: (st, a, i) => COMMANDS.cat(st, a, i), more: (st, a, i) => COMMANDS.cat(st, a, i),
-    stat: (st, args) => { const { o, rest } = opt('stat', args, 'L', 'c', { format: 'c' }); return each(rest, (n) => { const p = need(st, n, 'stat', 'statx'); const x = st.fs.get(p); const v = { a: x.mode.toString(8), A: modeText(x), U: x.own, G: x.grp, n, s: String(x.c.length), h: String([...st.fs.values()].filter((y) => y === x).length) }; return o.c ? `${o.c.replace(/%([aAUGnsh])/g, (m, k) => v[k])}\n` : `  File: ${n}\n  Size: ${v.s}  Links: ${v.h}\nAccess: (0${v.a}/${v.A})  Uid: ${v.U}  Gid: ${v.G}\n`; }); },
+    stat: (st, args) => { const { o, rest } = opt('stat', args, 'L', 'c', { format: 'c' }); return each(rest, (n) => { const p = need(st, n, 'stat', 'statx'); const x = st.fs.get(p); const v = { a: x.mode.toString(8), A: modeText(x), U: x.own, G: x.grp, n, s: String(x.size ?? x.c.length), h: String([...st.fs.values()].filter((y) => y === x).length) }; return o.c ? `${o.c.replace(/%([aAUGnsh])/g, (m, k) => v[k])}\n` : `  File: ${n}\n  Size: ${v.s}  Links: ${v.h}\nAccess: (${v.a.padStart(4, '0')}/${v.A})  Uid: ${v.U}  Gid: ${v.G}\n`; }); },
     history: () => ok('    1  history\n'),
     help: () => ok('Drill shell: files, text filters, pipes, redirection, variables, loops and tests all work. Admin tools do not.\n'),
   };
@@ -1479,8 +1583,8 @@
     const [spec, ...names] = rest;
     if (!names.length) return no(spec ? `${cmd}: missing operand after '${spec}'` : `${cmd}: missing operand`);
     const m = cmd === 'chgrp' ? [spec, '', ':', spec] : spec.match(/^([\w-]*)([:.]?)([\w-]*)$/);
-    if (!m || (m[1] && !KNOWN_USERS.includes(m[1]))) return no(`${cmd}: invalid user: '${spec}'`);
-    if (m[3] && !KNOWN_GROUPS.includes(m[3])) return no(`${cmd}: invalid group: '${cmd === 'chgrp' ? m[3] : spec}'`);
+    if (!m || (m[1] && !(st.host?.users() ?? KNOWN_USERS).includes(m[1]))) return no(`${cmd}: invalid user: '${spec}'`);
+    if (m[3] && !(st.host?.groups() ?? KNOWN_GROUPS).includes(m[3])) return no(`${cmd}: invalid group: '${cmd === 'chgrp' ? m[3] : spec}'`);
     return each(names, (name) => {
       const p = real(st, need(st, name, cmd, 'access'));
       for (const x of o.R ? tree(st, p) : [p]) { const n = st.fs.get(x); if (m[1]) n.own = m[1]; if (m[3] || (m[2] && m[1])) n.grp = m[3] || m[1]; }
@@ -1512,5 +1616,25 @@
     }
   }
 
-  window.RackSandbox = { create, clone, run, snapshot, toRegex, fillIn, ShellError, abs, get, commands: () => Object.keys(COMMANDS), KNOWN_USERS, KNOWN_GROUPS };
+  // Runs the parts of a typed line one after the other, so that the caller can look at the result between them.
+  // after(result) gets { out, err, code } and stops the line by returning true.
+  function runItems(st, line, after) {
+    Object.assign(st, { steps: 0, depth: 1, loops: 0 });
+    try {
+      const { items } = parse(line);
+      for (const item of items) {
+        if ((item.join === '&&' && st.status !== 0) || (item.join === '||' && st.status === 0)) continue;
+        const r = exec(st, item.cmd, '');
+        st.status = r.flow?.value ?? r.code;
+        if (after({ out: r.out, err: r.err, code: st.status }) || r.flow) return;
+      }
+    } catch (e) {
+      const text = e instanceof ShellError ? e.message : e instanceof RangeError ? 'The lab stopped a command that nested too deeply.' : null;
+      if (text === null) throw e;
+      st.status = /syntax error near|unexpected EOF/.test(text) ? 2 : 1;
+      after({ out: '', err: `${text}\n`, code: st.status, lab: /^(The|This) lab/.test(text) });
+    }
+  }
+
+  window.RackSandbox = { create, clone, run, runItems, invoke, real, isDir, tree, modeText, Flow, has: (name) => Object.hasOwn(COMMANDS, name) || name === 'read', snapshot, toRegex, fillIn, ShellError, abs, get, commands: () => Object.keys(COMMANDS), KNOWN_USERS, KNOWN_GROUPS };
 })();
