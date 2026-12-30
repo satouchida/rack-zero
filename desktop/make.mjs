@@ -25,21 +25,30 @@ async function fetched(get, url, headers) {
   return r;
 }
 
-// Goes on where an earlier try stopped.
-async function download(get, url, file, tell) {
-  let at = fs.existsSync(file) ? fs.statSync(file).size : 0;
+// Goes on where an earlier try stopped, also when the server breaks off in the middle, as archives often do.
+export async function download(get, url, file, tell, pause = 3000) {
   const size = Number((await fetched((u, o) => get(u, { ...o, method: 'HEAD' }), url)).headers.get('content-length'));
-  if (at && at === size) return;
+  let at = fs.existsSync(file) ? fs.statSync(file).size : 0;
   if (at > size) at = 0;
-  const r = await fetched(get, url, at ? { Range: `bytes=${at}-` } : {});
-  if (r.status !== 206) at = 0;
-  const out = fs.createWriteStream(file, { flags: at ? 'a' : 'w' });
-  try {
-    for await (const chunk of r.body) {
-      await new Promise((done, fail) => { out.write(chunk, (e) => (e ? fail(e) : done())); });
-      tell(at += chunk.length, size);
-    }
-  } finally { await new Promise((done) => { out.end(done); }); }
+  for (let stuck = 0; !size || at < size;) {
+    const from = at; let trouble;
+    try {
+      const r = await fetched(get, url, at ? { Range: `bytes=${at}-` } : {});
+      if (r.status !== 206) at = 0;
+      const out = fs.createWriteStream(file, { flags: at ? 'a' : 'w' });
+      try {
+        for await (const chunk of r.body) {
+          await new Promise((done, fail) => { out.write(chunk, (e) => (e ? fail(e) : done())); });
+          tell(at += chunk.length, size);
+        }
+      } finally { await new Promise((done) => { out.end(done); }); }
+      if (!size) return;
+    } catch (e) { if (e.code === 'ENOSPC') throw new Error('the disk is full'); trouble = e; }
+    if (at >= size && size) return;
+    stuck = at > from ? 0 : stuck + 1;
+    if (stuck === 5) throw new Error(`${new URL(url).host} breaks off the download${trouble ? ` (${trouble.message})` : ''}`);
+    await new Promise((done) => { setTimeout(done, pause); });
+  }
 }
 
 async function sum(kind, file) {
