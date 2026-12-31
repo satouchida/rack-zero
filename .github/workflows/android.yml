@@ -1,6 +1,6 @@
 name: Android APK
 
-# Builds the game as an Android app. Every run keeps the APK as an artifact.
+# Builds the Android app with the drills and exam mode of the game. Every run keeps the APK as an artifact.
 # On main, the APK is also published as a release, so a phone can download it from one fixed link:
 # https://github.com/satouchida/rack-zero/releases/latest/download/rack-zero.apk
 
@@ -33,6 +33,7 @@ jobs:
         run: |
           ./gradlew --no-daemon lintRelease assembleRelease -PbuildNumber=${{ github.run_number }}
           cp app/build/outputs/apk/release/app-release.apk ../rack-zero.apk
+          unzip -l ../rack-zero.apk 'assets/*'
       - uses: actions/upload-artifact@v7
         with:
           name: rack-zero-apk

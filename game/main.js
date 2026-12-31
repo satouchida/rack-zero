@@ -40,9 +40,6 @@
 
   const PROGRESS = window.RackProgress;
   const store = PROGRESS.shared;
-  const DRILLS = window.RackDrills;
-  const CATALOG = [...META.CATALOG, ...DRILLS.CATALOG];
-  const drillsDue = (data) => PROGRESS.dueItems(data, DRILLS.CATALOG.map((c) => c.item), PROGRESS.dayOf()).length;
   const ITEMS = META.CATALOG.map((c) => c.item);
   let plannedDay = PROGRESS.dayOf();
   // The incidents of a review shift. Empty for a normal shift.
@@ -83,9 +80,6 @@
   const retryBtn = document.getElementById('retry');
   const retryMissedBtn = document.getElementById('retry-missed');
   const reviewBtn = document.querySelector('[data-ga-review]');
-  const progressNote = document.getElementById('progress-note');
-  const progressDialog = document.getElementById('progress-dialog');
-  const progressStatus = document.getElementById('progress-status');
   const consoleEl = document.getElementById('console');
   const ticketHost = document.getElementById('ticket-host');
   const ticketSymptom = document.getElementById('ticket-symptom');
@@ -269,33 +263,7 @@
     g.fillRect(0, 0, innerWidth, innerHeight);
     const box = readyArt.getBoundingClientRect();
     if (!box.width) return;
-    const units = 7;
-    const rowsPerUnit = 4;
-    const pitch = Math.min(box.height / (units * (rowsPerUnit + 1)), box.width / 34);
-    const cols = Math.floor(box.width / pitch);
-    const rows = units * (rowsPerUnit + 1) - 1;
-    const top = box.top + (box.height - rows * pitch) / 2;
-    const dot = pitch * 0.62;
-    const mid = cols / 2;
-    for (let row = 0; row < rows; row++) {
-      // An empty row is the gap between two servers.
-      if (row % (rowsPerUnit + 1) === rowsPerUnit) continue;
-      for (let col = 0; col < cols; col++) {
-        const x = (col + 0.5 - mid) / 11;
-        const y = (row + 0.5 - rows / 2) / (rows / 2);
-        const r = Math.abs(x) ** 2.6 + Math.abs(y) ** 2.6;
-        const inner = Math.abs(x / 0.62) ** 2.6 + Math.abs(y / 0.76) ** 2.6;
-        const lit = (r <= 1 && inner >= 1) || (inner < 1 && Math.abs(x + y * 0.62) < 0.13);
-        const seed = Math.abs(Math.sin(row * 91.7 + col * 47.3) * 43758.5) % 1;
-        if (lit) {
-          const wave = motion ? Math.sin(now / 700 + seed * 40) : seed * 2 - 1;
-          g.fillStyle = wave > 0.985 ? '#ffd9b8' : wave < -0.86 ? '#b3540d' : '#ff7a14';
-        } else {
-          g.fillStyle = seed > 0.985 ? '#35e07f' : '#242422';
-        }
-        g.fillRect(box.left + col * pitch, top + row * pitch, dot, dot);
-      }
-    }
+    window.RackArt.draw(g, box, now, motion);
   }
 
   // Shows on the blade itself whether the last action helped or did harm.
@@ -500,9 +468,14 @@
     renderLearnPanel();
   }
 
+  const progressUI = window.RackProgressUI({
+    faults: META.CATALOG,
+    onImport: () => { if (isReady()) prepareShift(reviewItems, false); },
+    onDrillsClosed: () => syncReadyProgress(K.S),
+  });
+
   // Which ticket of the shift is open on this blade.
   const ticketIndex = (S, blade) => S.incidents.findLastIndex((x) => x.blade === blade.id && !x.resolved);
-  document.getElementById('btn-exam').addEventListener('click', () => { window.location.href = 'exam.html'; });
   function syncReadyProgress(S) {
     const data = store.load();
     const due = PROGRESS.dueItems(data, ITEMS, PROGRESS.dayOf()).length;
@@ -510,55 +483,7 @@
     reviewBtn.hidden = !due && !inReview;
     reviewBtn.textContent = inReview ? `Review (${S.plan.items.length})` : `Review Due (${Math.min(due, META.REVIEW_SIZE)})`;
     reviewBtn.setAttribute('aria-pressed', String(inReview));
-    const weak = PROGRESS.weakest(PROGRESS.objectiveMap(data, CATALOG)).map((o) => `${o.id} ${o.name}`);
-    const drills = drillsDue(data);
-    document.querySelector('#btn-drills strong').textContent = drills ? `Drills (${drills} due)` : 'Drills';
-    const questions = PROGRESS.dueQuestions(data, PROGRESS.dayOf()).length;
-    document.querySelector('#btn-exam strong').textContent = questions ? `Exam Mode (${questions} due)` : 'Exam Mode';
-    progressNote.hidden = !weak.length;
-    const waiting = [due && `${due} ${due === 1 ? 'fault' : 'faults'}`, drills && `${drills} ${drills === 1 ? 'drill' : 'drills'}`].filter(Boolean).join(' and ');
-    progressNote.textContent = `${waiting ? `Due for review: ${waiting}.` : 'Nothing is due for review today.'} Weakest: ${weak.join(', ')}.`;
-  }
-
-  function renderProgress() {
-    const el = (tag, text, attrs = {}) => { const e = document.createElement(tag); e.textContent = text; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
-    const data = store.load();
-    const today = PROGRESS.dayOf();
-    const rows = PROGRESS.objectiveMap(data, CATALOG);
-    const covered = rows.filter((o) => o.items);
-    const weight = (list) => list.reduce((sum, o) => sum + o.weight, 0);
-    document.getElementById('progress-summary').textContent = `Due for review: ${PROGRESS.dueItems(data, ITEMS, today).length} faults and ${drillsDue(data)} drills. The game has practice for ${covered.length} of ${rows.length} objectives, ${weight(covered)} of ${weight(rows)} exam weight points.${store.isSaving() ? '' : ' This browser is not saving progress. Export a file before you close the page.'}`;
-    // The table below says the same in words.
-    document.getElementById('readiness').replaceChildren(...['101-500', '102-500'].map((exam) => {
-      const line = el('div', '', { class: 'ready-exam' });
-      const bar = el('div', '', { class: 'ready-bar' });
-      bar.append(...rows.filter((o) => o.exam === exam).map((o) => el('i', '', { 'data-status': o.status, style: `--w:${o.weight};--level:${Math.round((o.level || 0) * 100)}%`, title: `${o.id} ${o.name}` })));
-      line.append(el('b', exam), bar);
-      return line;
-    }));
-    const weak = PROGRESS.weakest(rows, 5);
-    document.getElementById('weakest-list').replaceChildren(...(weak.length
-      ? weak.map((o) => el('li', `${o.id} ${o.name} (weight ${o.weight}): ${o.unaided} of ${o.attempts} solved on your own.`))
-      : [el('li', covered.some((o) => o.status !== 'new') ? 'None. Everything you have tried is strong.' : 'Play a shift or do some drills to find out.')]));
-    const seen = (o) => { const ago = today - o.seen; return ago <= 0 ? 'today' : ago === 1 ? 'yesterday' : `${ago} days ago`; };
-    const status = { none: () => 'Not in the game yet', new: () => 'Not tried', strong: (o) => `Strong, seen ${seen(o)}`, learning: (o) => `Learning, seen ${seen(o)}` };
-    document.getElementById('objective-map').replaceChildren(...['101-500', '102-500'].map((exam) => {
-      const table = el('table', '', { class: 'guide-table' });
-      const head = el('tr', '');
-      head.append(...['Objective', 'Weight', 'Solved alone', 'Mastery'].map((h) => el('th', h, { scope: 'col' })));
-      const body = el('tbody', '');
-      body.append(...rows.filter((o) => o.exam === exam).map((o) => {
-        const tr = el('tr', '', { 'data-status': o.status });
-        const mastery = el('td', status[o.status](o));
-        if (o.items) mastery.append(el('meter', '', { min: 0, max: 1, value: o.level, 'aria-label': `Mastery of ${o.id}` }));
-        tr.append(el('th', `${o.id} ${o.name}`, { scope: 'row' }), el('td', o.weight), el('td', o.attempts ? `${o.unaided} of ${o.attempts}` : '–'), mastery);
-        return tr;
-      }));
-      const thead = el('thead', '');
-      thead.append(head);
-      table.append(el('caption', `Exam ${exam}`), thead, body);
-      return table;
-    }));
+    progressUI.sync();
   }
 
   const hintsUsedFor = (S) => hintsShown.get(ticketIndex(S, S.blades[S.selectedBlade])) || 0;
@@ -1266,43 +1191,6 @@
   });
   reviewBtn.addEventListener('click', () => {
     prepareShift(K.S.plan.items.length ? [] : PROGRESS.dueItems(store.load(), ITEMS, PROGRESS.dayOf()).slice(0, META.REVIEW_SIZE));
-  });
-
-  for (const btn of document.querySelectorAll('[data-ga-progress]')) {
-    btn.addEventListener('click', () => {
-      progressStatus.textContent = '';
-      renderProgress();
-      progressDialog.showModal();
-    });
-  }
-
-  document.getElementById('drills-dialog').addEventListener('close', () => syncReadyProgress(K.S));
-
-  document.getElementById('export-progress').addEventListener('click', () => {
-    // The Android app saves files itself, because its web view cannot download them.
-    if (window.RackZeroApp) {
-      window.RackZeroApp.saveFile('rack-zero-progress.json', store.exportText());
-      progressStatus.textContent = 'Choose where to save rack-zero-progress.json.';
-      return;
-    }
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([store.exportText()], { type: 'application/json' }));
-    link.download = 'rack-zero-progress.json';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-    progressStatus.textContent = 'Saved as rack-zero-progress.json in your downloads.';
-  });
-
-  const importFile = document.getElementById('import-file');
-  document.getElementById('import-progress').addEventListener('click', () => importFile.click());
-  importFile.addEventListener('change', async () => {
-    const file = importFile.files[0];
-    importFile.value = '';
-    if (!file) return;
-    const ok = file.size < 1e6 && store.importText(await file.text().catch(() => ''));
-    renderProgress();
-    if (ok && isReady()) prepareShift(reviewItems, false);
-    progressStatus.textContent = ok ? 'Imported and joined with the progress in this browser.' : 'That file is not a Rack Zero progress file. Nothing changed.';
   });
 
   for (const btn of document.querySelectorAll('[data-stage-mode]')) {

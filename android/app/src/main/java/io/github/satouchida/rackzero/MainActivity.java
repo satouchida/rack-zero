@@ -38,7 +38,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
-/** Shows the web game from the app's own files. */
+/** Shows the drills and the exam mode of the web game from the app's own files. */
 public class MainActivity extends Activity {
     // Google reserves this host for app files. Saved progress belongs to this address, so never change it.
     private static final String HOST = "appassets.androidplatform.net";
@@ -253,6 +253,8 @@ public class MainActivity extends Activity {
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
             Uri url = request.getUrl();
             String path = url.getPath();
+            // The app has its own start page without the shifts. Links and saved pages still say index.html.
+            if ("/index.html".equals(path)) path = "/start.html";
             if (HOST.equals(url.getHost()) && path != null && path.length() > 1) {
                 try {
                     return new WebResourceResponse(typeOf(path), "utf-8", getAssets().open(path.substring(1)));
