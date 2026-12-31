@@ -92,8 +92,8 @@
     const past = [...data.exams].reverse().slice(0, 5);
     // Two pages, side by side on an open foldable and below each other everywhere else.
     show([el('div', { class: 'page' },
-      el('div', { class: 'head' }, heading, el('a', { class: 'home', href: 'index.html' }, 'Back to the Game')),
-      el('p', {}, 'Practise questions like those in the LPIC-1 exams. No shift, no rack, no terminal.'),
+      el('div', { class: 'head' }, heading, el('a', { class: 'home', href: 'index.html' }, 'Back to Start')),
+      el('p', {}, 'Practise questions like those in the LPIC-1 exams.'),
       open && el('section', { class: 'card' },
         el('h2', {}, `Open: ${X.KINDS[open.kind].name}, exam ${open.exam}`),
         el('p', {}, `${plural(open.list.length - X.unanswered(open).length, 'answer')} of ${open.list.length}, ${X.timeLeft(open, Date.now()) ? `${plural(Math.ceil(X.timeLeft(open, Date.now()) / 60000), 'minute')} left. The clock keeps running.` : 'and the time is over.'}`),

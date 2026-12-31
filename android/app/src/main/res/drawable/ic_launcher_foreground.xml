@@ -1,13 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Three server blades with status lights. The middle one has a fault. -->
+<!-- The slashed zero of the start screen, made of drive lights. desktop/icon.svg has the same picture. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:fillColor="#1E293B" android:strokeColor="#38BDF8" android:strokeWidth="2"
-        android:pathData="M32,33h44v12h-44z M32,48h44v12h-44z M32,63h44v12h-44z" />
-    <path android:fillColor="#4ADE80" android:pathData="M36,37h4v4h-4z M36,67h4v4h-4z" />
-    <path android:fillColor="#F59E0B" android:pathData="M36,52h4v4h-4z" />
-    <path android:fillColor="#64748B" android:pathData="M46,38h25v2h-25z M46,53h25v2h-25z M46,68h25v2h-25z" />
+    <path android:fillColor="#FF7A14" android:pathData="M44.35,28.35h3.3v3.3h-3.3zM48.35,28.35h3.3v3.3h-3.3zM52.35,28.35h3.3v3.3h-3.3zM56.35,28.35h3.3v3.3h-3.3zM60.35,28.35h3.3v3.3h-3.3zM40.35,32.35h3.3v3.3h-3.3zM44.35,32.35h3.3v3.3h-3.3zM48.35,32.35h3.3v3.3h-3.3zM52.35,32.35h3.3v3.3h-3.3zM56.35,32.35h3.3v3.3h-3.3zM60.35,32.35h3.3v3.3h-3.3zM64.35,32.35h3.3v3.3h-3.3zM36.35,36.35h3.3v3.3h-3.3zM40.35,36.35h3.3v3.3h-3.3zM44.35,36.35h3.3v3.3h-3.3zM56.35,36.35h3.3v3.3h-3.3zM60.35,36.35h3.3v3.3h-3.3zM64.35,36.35h3.3v3.3h-3.3zM68.35,36.35h3.3v3.3h-3.3zM36.35,40.35h3.3v3.3h-3.3zM40.35,40.35h3.3v3.3h-3.3zM52.35,40.35h3.3v3.3h-3.3zM56.35,40.35h3.3v3.3h-3.3zM60.35,40.35h3.3v3.3h-3.3zM64.35,40.35h3.3v3.3h-3.3zM68.35,40.35h3.3v3.3h-3.3zM36.35,44.35h3.3v3.3h-3.3zM40.35,44.35h3.3v3.3h-3.3zM52.35,44.35h3.3v3.3h-3.3zM56.35,44.35h3.3v3.3h-3.3zM64.35,44.35h3.3v3.3h-3.3zM68.35,44.35h3.3v3.3h-3.3zM36.35,48.35h3.3v3.3h-3.3zM40.35,48.35h3.3v3.3h-3.3zM52.35,48.35h3.3v3.3h-3.3zM56.35,48.35h3.3v3.3h-3.3zM64.35,48.35h3.3v3.3h-3.3zM68.35,48.35h3.3v3.3h-3.3zM36.35,52.35h3.3v3.3h-3.3zM40.35,52.35h3.3v3.3h-3.3zM48.35,52.35h3.3v3.3h-3.3zM52.35,52.35h3.3v3.3h-3.3zM56.35,52.35h3.3v3.3h-3.3zM64.35,52.35h3.3v3.3h-3.3zM68.35,52.35h3.3v3.3h-3.3zM36.35,56.35h3.3v3.3h-3.3zM40.35,56.35h3.3v3.3h-3.3zM48.35,56.35h3.3v3.3h-3.3zM52.35,56.35h3.3v3.3h-3.3zM64.35,56.35h3.3v3.3h-3.3zM68.35,56.35h3.3v3.3h-3.3zM36.35,60.35h3.3v3.3h-3.3zM40.35,60.35h3.3v3.3h-3.3zM48.35,60.35h3.3v3.3h-3.3zM52.35,60.35h3.3v3.3h-3.3zM64.35,60.35h3.3v3.3h-3.3zM68.35,60.35h3.3v3.3h-3.3zM36.35,64.35h3.3v3.3h-3.3zM40.35,64.35h3.3v3.3h-3.3zM44.35,64.35h3.3v3.3h-3.3zM48.35,64.35h3.3v3.3h-3.3zM52.35,64.35h3.3v3.3h-3.3zM64.35,64.35h3.3v3.3h-3.3zM68.35,64.35h3.3v3.3h-3.3zM36.35,68.35h3.3v3.3h-3.3zM40.35,68.35h3.3v3.3h-3.3zM44.35,68.35h3.3v3.3h-3.3zM48.35,68.35h3.3v3.3h-3.3zM60.35,68.35h3.3v3.3h-3.3zM64.35,68.35h3.3v3.3h-3.3zM68.35,68.35h3.3v3.3h-3.3zM40.35,72.35h3.3v3.3h-3.3zM44.35,72.35h3.3v3.3h-3.3zM48.35,72.35h3.3v3.3h-3.3zM52.35,72.35h3.3v3.3h-3.3zM56.35,72.35h3.3v3.3h-3.3zM60.35,72.35h3.3v3.3h-3.3zM64.35,72.35h3.3v3.3h-3.3zM44.35,76.35h3.3v3.3h-3.3zM48.35,76.35h3.3v3.3h-3.3zM52.35,76.35h3.3v3.3h-3.3zM56.35,76.35h3.3v3.3h-3.3zM60.35,76.35h3.3v3.3h-3.3z" />
 </vector>

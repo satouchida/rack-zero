@@ -15,8 +15,10 @@ android {
         versionName = "1.0.${versionCode}"
     }
 
-    // The game itself is not copied: the app packs game/ as it is.
+    // Drills, exam mode and progress are not copied: the app packs them from game/ as they are.
+    // It leaves out the shifts and their terminal. start.html is its own start page.
     sourceSets.main.assets.srcDir '../../game'
+    androidResources.ignoreAssetsPattern = '!index.html:!main.js:!rules.js:!host.js:!shell-parser.js:!ga-kernel.js:!audio.js:!i18n:!.*'
 
     // This key is public on purpose. It only keeps the signature the same from build to build,
     // so that a new APK installs over the old one without deleting the saved progress.

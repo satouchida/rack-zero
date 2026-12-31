@@ -71,13 +71,13 @@ In the Mac and Windows app, the four blades of a shift are real virtual machines
 
 The parts are in `desktop/`: `machine.mjs` starts one machine in QEMU, `rack.mjs` runs a shift, `tickets.mjs` has the scripts that break and check each ticket, and `make.mjs` makes the images from the distros' official cloud images. The changed images are not published anywhere, because Ubuntu allows only unchanged copies to be passed on. The app contains [QEMU](https://www.qemu.org), which has the GPL version 2 as its licence; its source code is at [download.qemu.org](https://download.qemu.org). To run the app from the repository you need QEMU, and `packages.sh` to make `seed.iso`: `cd desktop && npm install && RACK_SEED=<seed.iso> npm start`.
 
-The browser and Android versions keep the simulated terminal.
+The browser version keeps the simulated terminal. The Android app has no shifts.
 
 ## Android App
 
-The **Android APK** workflow (`.github/workflows/android.yml`) packs `game/` into an Android app for Android 8 or later. The app works offline and has no internet permission.
+The **Android APK** workflow (`.github/workflows/android.yml`) makes an Android app for Android 8 or later with the problem sets: **Drills**, **Exam Mode** and **My Progress**. It has no shifts and no shift terminal; those are in the browser and desktop versions. Shell and `vi` drills still run in their small simulated shell. The app works offline and has no internet permission.
 
-- **Foldables:** when open, a shift shows the rack on the left of the crease and the terminal on the right, and an exam shows the question on the left and the answers on the right. Half open like a laptop, the terminal or the answers lie below the crease. Folding does not end a shift or an exam. `game/fold.js` holds the rules.
+- **Foldables:** when open, the start page shows its choices right of the crease, drills open on the right page, and an exam shows the question on the left and the answers on the right. Half open like a laptop, the choices, drills or answers lie below the crease. Folding does not end an exam. `game/fold.js` holds the rules.
 - **Install or update:** on the phone, open [the latest APK](https://github.com/satouchida/rack-zero/releases/latest/download/rack-zero.apk) and allow the browser to install apps when Android asks. Each change to the game on `main` publishes a new one.
 - **Pull requests:** the APK is under **Artifacts** on the workflow run.
 - **Progress:** the app keeps its own progress, and updating keeps it. Uninstalling deletes it. Use **Export File** and **Import File** in **My Progress** to move it between the browser and the app.
@@ -95,9 +95,9 @@ node --test "tests/*.test.mjs"
 
 ## Project Layout
 
-- `game/` — Playable HTML5 Canvas + SSH terminal simulation (`index.html`, `main.js`, `rules.js`, `host.js`, `shell-parser.js`, `progress.js`, `drills.js`, `drills-ui.js`, `sandbox.js`, `vi.js`, `drills/`, `audio.js`, `ga-kernel.js`, `fold.js`, `style.css`, `i18n/en.json`) and the exam page (`exam.html`, `exam.css`, `exam-ui.js`, `exam.js`, `exam/`). `rules.js` decides which faults arrive, `host.js` models each server and holds the hints, `shell-parser.js` holds the admin commands and runs typed lines on it with the shell from `sandbox.js`, `progress.js` keeps the saved progress and decides when a fault or drill comes back. `drills/` holds the drills as data, `drills.js` checks answers and picks what comes next, `sandbox.js` is the shell and `vi.js` the editor for them. `exam/` holds the exam questions as data, and `exam.js` builds exams, checks answers and adds up results
-- `desktop/` — Mac and Windows app that runs shifts on real Linux machines
-- `android/` — Android app around `game/`: one screen with a web view, file saving and the Back button
+- `game/` — Playable HTML5 Canvas + SSH terminal simulation (`index.html`, `main.js`, `rules.js`, `host.js`, `shell-parser.js`, `progress.js`, `progress-ui.js`, `art.js`, `drills.js`, `drills-ui.js`, `sandbox.js`, `vi.js`, `drills/`, `audio.js`, `ga-kernel.js`, `fold.js`, `style.css`, `i18n/en.json`) and the exam page (`exam.html`, `exam.css`, `exam-ui.js`, `exam.js`, `exam/`). `rules.js` decides which faults arrive, `host.js` models each server and holds the hints, `shell-parser.js` holds the admin commands and runs typed lines on it with the shell from `sandbox.js`, `progress.js` keeps the saved progress and decides when a fault or drill comes back. `drills/` holds the drills as data, `drills.js` checks answers and picks what comes next, `sandbox.js` is the shell and `vi.js` the editor for them. `exam/` holds the exam questions as data, and `exam.js` builds exams, checks answers and adds up results
+- `desktop/` — Mac and Windows app that runs shifts on real Linux machines. `icon.png` is made from `icon.svg`, the same picture as the Android icon
+- `android/` — Android app with the drills and exam mode from `game/`: a web view, its own start page (`start.html`), file saving and the Back button. `build.gradle` lists the files of the shifts that it leaves out
 - `tests/` — Command-checking tests (which commands fix, damage, or do nothing), full-shift checks, and checks of every drill. The drill shell and editor are compared with the real bash, GNU tools and vim when those are installed
 - `agents/informed.mjs` — Deterministic reference agent policy for RL & verification suites
 - `design/` — Domain knowledge map (`knowledge.json`), progression beats (`levels.json`), and public LPIC-1 / Linux man-page source excerpts (`sources/`)

@@ -22,6 +22,7 @@
   "build": {
     "appId": "io.github.satouchida.rackzero",
     "productName": "Rack Zero",
+    "icon": "icon.png",
     "artifactName": "rack-zero-${os}-${arch}.${ext}",
     "asar": false,
     "files": [

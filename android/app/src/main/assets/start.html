@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="text-scale" content="scale" />
+  <meta name="color-scheme" content="dark" />
+  <title>Rack Zero</title>
+  <link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin />
+  <!-- No first picture before the scripts have filled the page. -->
+  <link rel="expect" href="#page-end" blocking="render" />
+  <link rel="stylesheet" href="base.css" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="start.css" />
+</head>
+<body>
+  <!-- The start page of the Android app: only drills, exam mode and progress. The shifts are in the browser and desktop versions. -->
+  <main class="start">
+    <header class="ready-head">
+      <h1>Rack Zero</h1>
+      <p>Practice for LPIC-1, exams 101-500 and 102-500.</p>
+    </header>
+    <canvas id="art" aria-hidden="true"></canvas>
+    <div class="start-choices">
+      <nav class="ready-modes" aria-label="Practice">
+        <button type="button" id="btn-drills" data-drills><strong>Drills</strong> <span>Short hands-on tasks for every objective</span></button>
+        <button type="button" id="btn-exam"><strong>Exam Mode</strong> <span>Timed mock exams and practice questions</span></button>
+        <button type="button" data-ga-progress><strong>My Progress</strong> <span>What is strong and what to repeat</span></button>
+      </nav>
+      <p id="progress-note" hidden></p>
+    </div>
+  </main>
+
+  <!-- These two windows are the ones of game/index.html, with the words for faults and browsers left out. -->
+  <dialog id="progress-dialog" class="ga-panel window scrolls" closedby="any" aria-labelledby="progress-title">
+    <div class="dialog-head">
+      <h2 id="progress-title" tabindex="-1" autofocus>My Progress</h2>
+      <form method="dialog"><button value="close">Close</button></form>
+    </div>
+    <div id="readiness" aria-hidden="true"></div>
+    <p id="progress-summary"></p>
+    <h3>Weakest objectives</h3>
+    <ol id="weakest-list"></ol>
+    <h3>Objective map</h3>
+    <p class="guide-note">Weight is how much of the exam LPI gives an objective. Each exam adds up to 60. An objective is strong when you have solved all of its drills on your own, on three separate review days.</p>
+    <div id="objective-map"></div>
+    <h3>Back up</h3>
+    <p class="guide-note">Progress is kept only in this app. Save a file to keep it safe or to move it to another device.</p>
+    <div class="menu-actions">
+      <button type="button" id="export-progress">Export File</button>
+      <button type="button" id="import-progress">Import File</button>
+      <input id="import-file" type="file" accept=".json,application/json" aria-label="Progress file" hidden />
+    </div>
+    <p id="progress-status" role="status"></p>
+  </dialog>
+
+  <dialog id="drills-dialog" class="ga-panel window scrolls" aria-labelledby="drills-title">
+    <div class="dialog-head">
+      <h2 id="drills-title">Drills</h2>
+      <button type="button" id="drills-close">Close</button>
+    </div>
+    <div id="drills-view"></div>
+  </dialog>
+
+  <script src="fold.js"></script>
+  <script src="sandbox.js"></script>
+  <script src="progress.js"></script>
+  <script src="vi.js"></script>
+  <script src="drills/exam-101.js"></script>
+  <script src="drills/exam-102.js"></script>
+  <script src="drills.js"></script>
+  <script src="drills-ui.js"></script>
+  <script src="progress-ui.js"></script>
+  <script src="art.js"></script>
+  <script src="start.js"></script>
+  <span id="page-end" hidden></span>
+</body>
+</html>
