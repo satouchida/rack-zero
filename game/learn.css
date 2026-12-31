@@ -1,0 +1,131 @@
+/* Learning Mode: long texts, made for reading on a phone and a computer. Colours, type and controls come from base.css. */
+:root { --top: 4.5rem; }
+html { scroll-padding-top: calc(var(--top) + 1rem); }
+
+main { max-inline-size: 76rem; margin-inline: auto; padding: max(1.25rem, env(safe-area-inset-top, 0px)) var(--edge-r) max(2.5rem, env(safe-area-inset-bottom, 0px)) var(--edge-l); }
+main:focus, h1:focus, h2:focus, h3:focus { outline: none; }
+a:not(.home) { color: inherit; text-underline-offset: 0.2em; }
+.home.is-main { background: var(--ink); color: #000000; font-weight: 600; }
+.note { font-size: 0.9375rem; color: var(--ink-2); }
+.row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0 0; }
+.row > * { flex: 1 1 10rem; min-block-size: 3rem; }
+.card { margin: 1.5rem 0; padding: 1.25rem; border-radius: var(--r-l); background: var(--surface); }
+.card h2 { margin: 0; font-size: 1.375rem; letter-spacing: -0.025em; }
+.card p { margin: 0.5rem 0 1rem; }
+.card > .home { min-block-size: 3rem; }
+summary { padding: 0.875rem 0; min-block-size: 3rem; cursor: pointer; }
+
+/* ---- All lessons ---- */
+.home-view {
+  & h1 { font-size: clamp(2.5rem, 7vw, 4rem); line-height: 1; letter-spacing: -0.05em; }
+  & .head { display: flex; flex-direction: column-reverse; align-items: start; gap: 1.5rem; margin-block-end: 1rem; }
+  & details { border-block-start: 1px solid var(--line); }
+  & details > div { padding-block-end: 1rem; font-size: 0.9375rem; color: var(--ink-2); }
+  & h3 { margin-block: 1.5rem 0; font-size: 1rem; color: var(--ink); }
+  & .notice { padding-block-end: 0.5rem; border-block-end: 1px solid var(--line); overflow-wrap: anywhere; }
+}
+.choice { border: 0; margin: 0 0 1rem; padding: 0; }
+.choice legend { padding: 0; font-size: 0.9375rem; color: var(--ink-2); margin-bottom: 0.5rem; }
+.choice > div { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.option { display: flex; align-items: center; gap: 0.875rem; min-block-size: 3.5rem; padding: 0.75rem 1rem; border: 1px solid var(--edge); border-radius: var(--r-m); cursor: pointer; }
+.option:has(:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); background: var(--raise); }
+.option:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 3px; }
+.option input { flex: none; appearance: none; inline-size: 1.375rem; block-size: 1.375rem; margin: 0; border: 2px solid var(--edge); border-radius: 50%; }
+.option input:checked { border-color: var(--ink); background: var(--ink); box-shadow: inset 0 0 0 3px var(--raise); }
+.option input:focus-visible { outline: none; }
+@media (forced-colors: active) { .option input { appearance: auto; } }
+.topics h2 { margin: 2.25rem 0 0.75rem; font-size: 1.125rem; }
+.topics ul { margin: 0; padding: 0; list-style: none; }
+.topics li { border-block-start: 1px solid var(--line); }
+.topics li a { display: grid; grid-template-columns: 1fr auto; column-gap: 1rem; padding: 0.75rem 0; text-decoration: none; }
+.topics li a > small { grid-row: 2; font-size: 0.9375rem; color: var(--ink-2); }
+.topics li a > b { grid-area: 1 / 2 / 3; align-self: center; font-size: 0.9375rem; font-weight: 600; color: var(--good); }
+@media (hover: hover) { .topics li a:hover > span { text-decoration: underline; } }
+
+/* ---- One lesson ---- */
+.lesson-view { padding-block-start: 0; }
+.top { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 0.75rem; min-block-size: var(--top); margin-inline: calc(-1 * var(--edge-l)) calc(-1 * var(--edge-r)); padding: max(0.5rem, env(safe-area-inset-top, 0px)) var(--edge-r) 0.5rem var(--edge-l); background: var(--bg); border-block-end: 1px solid var(--line); }
+.top p { flex: 1 1 0; min-inline-size: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.9375rem; color: var(--ink-2); }
+.top :is(.home, button) { flex: none; }
+.side { display: none; }
+.text { inline-size: 100%; min-inline-size: 0; max-inline-size: 44rem; margin-inline: auto; }
+:is(.side, #contents-list) button { display: flex; inline-size: 100%; justify-content: start; background: transparent; font-weight: 400; text-align: start; color: var(--ink-2); }
+:is(.side, #contents-list) button[data-level="2"] { color: var(--ink); font-weight: 500; }
+:is(.side, #contents-list) button[data-level="3"] { padding-inline-start: 1.75rem; }
+@media (hover: hover) { :is(.side, #contents-list) button:hover { background: var(--raise); } }
+#contents { inline-size: min(32rem, 100vw - 1.5rem); max-block-size: calc(100dvh - 2rem); padding: 1.25rem; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); }
+.contents-head { display: flex; align-items: center; justify-content: space-between; margin-block-end: 0.5rem; }
+.contents-head h2 { font-size: 1.375rem; }
+
+.lpi {
+  font-size: 1.0625rem;
+  line-height: 1.6;
+
+  & h1 { margin: 2.5rem 0 1.5rem; font-size: clamp(2.25rem, 6vw, 3.25rem); line-height: 1.05; letter-spacing: -0.045em; }
+  & h2 { margin: 3rem 0 1rem; font-size: 1.75rem; letter-spacing: -0.03em; }
+  & h3 { margin: 2.5rem 0 0.75rem; font-size: 1.375rem; letter-spacing: -0.02em; }
+  & h4 { margin: 2rem 0 0.5rem; font-size: 1.125rem; }
+  & p { margin: 1rem 0; }
+  & :is(ul, ol) { margin: 1rem 0; padding-inline-start: 1.5rem; }
+  & li { margin-block: 0.5rem; }
+  & li > p:first-child { margin-block-start: 0; }
+  & dt { margin-block-start: 1.25rem; font-weight: 600; }
+  & dd { margin: 0.25rem 0 0 1.25rem; }
+  & dd > :first-child { margin-block-start: 0; }
+  & :not(pre) > code { padding: 0.1em 0.3em; border-radius: 5px; background: var(--raise); }
+  & kbd { display: inline-block; padding: 0 0.4em; border: 1px solid var(--edge); border-radius: 5px; font-size: 0.8125em; line-height: 1.5; }
+  /* Output keeps its columns, so it scrolls sideways instead of wrapping. */
+  & pre { margin: 1.25rem 0; padding: 1rem; overflow-x: auto; border-radius: var(--r-m); background: var(--surface); font-size: 0.875rem; line-height: 1.55; tab-size: 8; }
+  & pre code { font-size: inherit; overflow-wrap: normal; }
+  & pre strong { font-weight: 700; }
+  & .table { margin: 1.25rem 0; overflow-x: auto; }
+  & table { border-collapse: collapse; min-inline-size: 100%; font-size: 1rem; line-height: 1.45; }
+  & :is(th, td) { min-inline-size: 5.5rem; padding: 0.5rem 0.75rem; border: 1px solid var(--line); text-align: start; vertical-align: top; }
+  & th { font-weight: 600; background: var(--surface); }
+  & td:empty { min-inline-size: 7rem; }
+  & table code { overflow-wrap: normal; }
+  & aside { margin: 1.25rem 0; padding: 1rem 1.25rem; border-inline-start: 3px solid var(--edge); border-radius: var(--r-s); background: var(--surface); }
+  & aside > strong { font-size: var(--small); letter-spacing: 0.04em; }
+  & aside.warning { border-color: var(--attn); }
+  & aside.warning > strong { color: var(--attn); }
+  & aside > div > :first-child { margin-block-start: 0.25rem; }
+  & aside > div > :last-child { margin-block-end: 0; }
+  & blockquote { margin: 1.25rem 0; padding-inline-start: 1.25rem; border-inline-start: 3px solid var(--line); }
+  & .by { color: var(--ink-2); font-size: 0.9375rem; }
+  & img { max-inline-size: 100%; block-size: auto; border-radius: var(--r-s); background: #ffffff; }
+  & textarea { display: block; field-sizing: content; inline-size: 100%; min-block-size: 3rem; margin: 0.75rem 0 1.5rem; padding: 0.625rem 0.75rem; border: 1px solid var(--edge); border-radius: var(--r-s); background: var(--bg); color: var(--ink); caret-color: var(--attn); font: 1rem/1.5 var(--mono); resize: vertical; }
+  & textarea::placeholder { color: var(--ink-2); opacity: 1; }
+  & details { margin-block: 1rem; padding-inline: 1.25rem; border-radius: var(--r-m); background: var(--surface); }
+  & details:not([open]) > :not(summary) { display: none; }
+  & details h2 { font-size: 1.375rem; margin-block: 0.5rem 1rem; }
+  & summary :is(h2, h3) { display: inline; margin: 0; font-size: 1.125rem; letter-spacing: 0; }
+  & details :is(pre, table th) { background: var(--bg); }
+}
+.lpi > .by { font-size: 0.875rem; color: var(--ink-2); }
+.credit { margin-block-start: 3rem; padding-block: 0.5rem; border-block-start: 1px solid var(--line); font-size: 0.875rem; color: var(--ink-2); }
+
+/* A computer shows the contents beside the text. */
+@media (min-width: 60em) {
+  :root:not([data-fold]) {
+    & .home-view { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(2rem, 5vw, 5rem); padding: clamp(1.5rem, 4vw, 3.5rem) 2rem; }
+    & .lesson-view { display: grid; grid-template-columns: 17rem minmax(0, 1fr); column-gap: 3rem; }
+    & .top { grid-column: 1 / -1; }
+    & .contents-button { display: none; }
+    & .side { display: block; position: sticky; top: calc(var(--top) + 1rem); align-self: start; max-block-size: calc(100dvh - var(--top) - 2rem); margin-block-start: 1.5rem; overflow-y: auto; }
+  }
+}
+
+/* Open foldable, crease from top to bottom: contents on the left page, the text on the right. */
+[data-fold="book"] {
+  & main { max-inline-size: none; display: grid; grid-template-columns: calc(var(--fold-start) - var(--edge-l) - 1rem) minmax(0, 1fr); column-gap: calc(var(--fold-end) - var(--fold-start) + 2rem); }
+  & .page { min-inline-size: 0; }
+  & h1 { font-size: 2.5rem; }
+  & .top { grid-column: 1 / -1; }
+  & .contents-button { display: none; }
+  & .side { display: block; position: sticky; top: calc(var(--top) + 0.5rem); align-self: start; max-block-size: calc(100dvh - var(--top) - 1rem); overflow-y: auto; }
+}
+[data-fold="table"] #contents { margin-block: calc(var(--fold-end) + 0.5rem) 0; max-block-size: calc(var(--fold-rest) - 1rem); }
+
+@media print {
+  .top, .side, .card, .lpi textarea::placeholder { display: none !important; }
+}

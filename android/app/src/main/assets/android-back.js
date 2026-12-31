@@ -7,6 +7,12 @@
     if (dialog.dispatchEvent(new Event('cancel', { cancelable: true })) && dialog.open) dialog.close();
     return true;
   }
+  // From a lesson to all lessons, and from there to the app's start page.
+  if (location.pathname.endsWith('/learn.html')) {
+    if (location.hash.length > 1) location.replace('#');
+    else location.replace('index.html');
+    return true;
+  }
   if (!location.pathname.endsWith('/exam.html')) return false;
   // From the exam start screen to the app's start page, from a question to the exam start screen.
   // An open exam is saved, so it can be continued there.

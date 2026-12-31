@@ -22,7 +22,7 @@
   ].map(([id, weight, name]) => ({ id, weight, name, exam: Number(id.slice(0, 3)) <= 104 ? '101-500' : '102-500' }));
 
   const MAX_EXAMS = 20;
-  const empty = () => ({ app: 'rack-zero', version: VERSION, items: {}, objectives: {}, exams: [] });
+  const empty = () => ({ app: 'rack-zero', version: VERSION, items: {}, objectives: {}, exams: [], lessons: {} });
 
   // Calendar days in the player's own time zone, so "tomorrow" means tomorrow and not 24 hours.
   const dayOf = (date = new Date()) => Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
@@ -65,6 +65,12 @@
   // Finished mock exams, oldest first. One exam is known by the time it ended.
   const joinExams = (...lists) => [...new Map(lists.flat().map((x) => [x.at, x])).values()].sort((a, b) => a.at - b.at).slice(-MAX_EXAMS);
   const addExam = (data, entry) => ({ ...data, exams: joinExams(data.exams, [entry]) });
+
+  // Lessons marked as read, with the day. Un-marking removes the entry.
+  function readLesson(data, id, read, today) {
+    const { [id]: _, ...lessons } = data.lessons;
+    return { ...data, lessons: read ? { ...lessons, [id]: today } : lessons };
+  }
 
   const isDue = (data, item, today) => Boolean(data.items[item]) && data.items[item].due <= today;
 
@@ -119,6 +125,9 @@
     const exams = Array.isArray(raw.exams) ? raw.exams.filter((x) => x && Number.isSafeInteger(x.at) && x.at > 0 && ['101', '102'].includes(x.exam)
       && ['mock', 'short'].includes(x.kind) && [x.right, x.total, x.minutes].every(count) && x.total > 0 && x.right <= x.total) : [];
     out.exams = joinExams(exams.map(({ at, exam, kind, right, total, minutes }) => ({ at, exam, kind, right, total, minutes })));
+    for (const [id, day] of Object.entries(raw.lessons || {})) {
+      if (/^1\d\d\.\d-\d$/.test(id) && count(day)) out.lessons[id] = day;
+    }
     return out;
   }
 
@@ -133,6 +142,7 @@
       }
     }
     out.exams = joinExams(a.exams, b.exams);
+    out.lessons = { ...a.lessons, ...b.lessons };
     return out;
   }
 
@@ -172,6 +182,7 @@
       isSaving: () => saving,
       record: (entry, today = dayOf()) => save(record(load(), entry, today)),
       addExam: (entry) => save(addExam(load(), entry)),
+      readLesson: (id, read, today = dayOf()) => save(readLesson(load(), id, read, today)),
       importText(text) {
         const data = parse(text);
         if (!data) return false;
@@ -182,5 +193,5 @@
     };
   }
 
-  window.RackProgress = { OBJECTIVES, INTERVALS, dayOf, empty, record, addExam, urgency, isDue, dueItems, dueQuestions, orderFor, objectiveMap, weakest, parse, merge, store, shared: store(() => window.localStorage) };
+  window.RackProgress = { OBJECTIVES, INTERVALS, dayOf, empty, record, addExam, readLesson, urgency, isDue, dueItems, dueQuestions, orderFor, objectiveMap, weakest, parse, merge, store, shared: store(() => window.localStorage) };
 })();

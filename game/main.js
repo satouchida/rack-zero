@@ -397,15 +397,15 @@
     terminalPrompt.textContent = SHELL.promptFor(active);
 
     if (hudLearnBtn) {
-      hudLearnBtn.textContent = learnMode ? 'Learn: On' : 'Learn: Off';
+      hudLearnBtn.textContent = learnMode ? 'Tips: On' : 'Tips: Off';
       hudLearnBtn.setAttribute('aria-pressed', String(learnMode));
     }
     if (readyLearnBtn) {
-      readyLearnBtn.textContent = learnMode ? 'Learning Mode: On' : 'Learning Mode: Off';
+      readyLearnBtn.textContent = learnMode ? 'Shift Tips: On' : 'Shift Tips: Off';
       readyLearnBtn.setAttribute('aria-pressed', String(learnMode));
     }
     if (menuLearnBtn) {
-      menuLearnBtn.textContent = learnMode ? 'Learning Mode: On' : 'Learning Mode: Off';
+      menuLearnBtn.textContent = learnMode ? 'Shift Tips: On' : 'Shift Tips: Off';
       menuLearnBtn.setAttribute('aria-pressed', String(learnMode));
     }
 
@@ -623,7 +623,7 @@
     if (learnMode) {
       learnCollapsed = false;
       if (tutActive) closeTutorial();
-      learnExplainMsg = msg || 'Learning Mode on: live Linux tips and Safety Net active.';
+      learnExplainMsg = msg || 'Shift Tips on: live Linux tips and Safety Net active.';
       learnExplainWarn = false;
     } else {
       learnExplainMsg = '';
@@ -771,7 +771,7 @@
         learnCollapsed = false;
         appendLine(`[LEARN SAFETY NET] 0 SLA/SEC lost. ${reason}${hint}`, 'is-warn');
         const occ = nextOcc('learn-guard');
-        terminalStatus.textContent = 'Safety Net paused risky command. See Learning Mode tip.';
+        terminalStatus.textContent = 'Safety Net paused risky command. See Shift Tips tip.';
         terminalStatus.dataset.gaAudioOccurrence = occ;
         syncUI();
         const playCue = () => {
@@ -957,9 +957,9 @@
     }
     if (parsed.kind === 'learn') {
       const next = parsed.mode === 'on' ? true : parsed.mode === 'off' ? false : !learnMode;
-      appendLine(next ? 'Learning Mode enabled. Tips and Safety Net active.' : 'Learning Mode disabled.', 'is-ok');
+      appendLine(next ? 'Shift Tips enabled. Tips and Safety Net active.' : 'Shift Tips disabled.', 'is-ok');
       setLearnMode(next);
-      terminalStatus.textContent = next ? 'Learning Mode enabled.' : 'Learning Mode disabled.';
+      terminalStatus.textContent = next ? 'Shift Tips enabled.' : 'Shift Tips disabled.';
       return;
     }
     if (parsed.kind === 'diag') {
@@ -1157,7 +1157,7 @@
     tutFeedbackMsg = '';
     tutFeedbackWarn = false;
     learnShieldArmedKey = '';
-    learnExplainMsg = learnMode ? 'New shift started in Learning Mode. Check /etc/os-release first.' : '';
+    learnExplainMsg = learnMode ? 'New shift started in Shift Tips. Check /etc/os-release first.' : '';
     learnExplainWarn = false;
     applySessionReset();
     tutStartResolved = K.S.faultsResolved;

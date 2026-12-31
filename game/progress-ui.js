@@ -70,6 +70,7 @@ window.RackProgressUI = ({ faults = [], onImport = () => {}, onDrillsClosed = ()
   }
 
   $('btn-exam').addEventListener('click', () => { window.location.href = 'exam.html'; });
+  $('btn-lessons').addEventListener('click', () => { window.location.href = 'learn.html'; });
   $('drills-dialog').addEventListener('close', () => { sync(); onDrillsClosed(); });
   for (const btn of document.querySelectorAll('[data-ga-progress]')) {
     btn.addEventListener('click', () => {

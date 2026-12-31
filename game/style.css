@@ -99,7 +99,7 @@ body {
 .hotspot.is-shortcut svg { color: var(--attn); }
 .hints-hidden .hs-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-/* Tutorial and Learning Mode sit between the ticket and the terminal. */
+/* Tutorial and Shift Tips sit between the ticket and the terminal. */
 #tutorial-coach, #learn-panel {
   flex: none;
   max-height: 45%;
@@ -198,7 +198,7 @@ body {
 .ready-head h2 { max-width: 9em; font-size: clamp(2.5rem, 5.2vw, 5rem); font-weight: 600; line-height: 0.98; letter-spacing: -0.05em; }
 .ready-head p:not(.visually-hidden) { margin: 1rem 0 0; font-size: 1.125rem; color: var(--ink-2); }
 .ready-art { grid-area: art; min-height: 14rem; margin: 1.5rem clamp(1.5rem, 4vw, 3.5rem); }
-.ready-modes { grid-area: modes; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; padding: 0 clamp(1.5rem, 4vw, 3.5rem) clamp(1.5rem, 4vw, 3.5rem); }
+.ready-modes { grid-area: modes; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; padding: 0 clamp(1.5rem, 4vw, 3.5rem) clamp(1.5rem, 4vw, 3.5rem); }
 .ready-modes button { flex-direction: column; align-items: start; justify-content: start; gap: 0.25rem; padding: 0.875rem 1rem 1rem; border-radius: var(--r-m); text-align: start; }
 .ready-modes strong { font-size: 1.125rem; font-weight: 600; letter-spacing: -0.01em; }
 .ready-modes span { font-size: var(--small); font-weight: 400; line-height: 1.35; color: var(--ink-2); }

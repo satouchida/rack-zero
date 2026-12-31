@@ -1,0 +1,233 @@
+<!-- © 2026 by Linux Professional Institute: Learning Materials, “LPIC-1 (102) (Version 5.0)”. CC BY-NC-ND 4.0, not under the licence of this repository. See ../LICENSE.txt. Made by tools/lpi-lessons.py; do not edit. -->
+<h1>105.1 Lesson 3</h1><div class="table" tabindex="0"><table><tbody><tr><td><strong>Certificate:</strong></td><td>LPIC-1</td></tr><tr><td><strong>Version:</strong></td><td>5.0</td></tr><tr><td><strong>Topic:</strong></td><td>105 Shells and Shell Scripting</td></tr><tr><td><strong>Objective:</strong></td><td>105.1 Customize and use the shell environment</td></tr><tr><td><strong>Lesson:</strong></td><td>3 of 3</td></tr></tbody></table></div><section><h2>Introduction</h2><p>After going through shells, startup scripts and variables in the previous lessons, we will round the whole topic of customizing the shell off by having a look at two very interesting shell elements: <em>aliases</em> and <em>functions</em>. In fact the entire group of variables, aliases and functions — and their influence on one another — is what makes up the shell environment.</p><p>The main strength of these two flexible and time-saving shell facilities has to do with the concept of encapsulation: they offer the possibility of putting together — under a single command — a series of repetitive or recurrent commands.</p><h3>Creating Aliases</h3><p>An alias is a substitute name for another command(s). It can run like a regular command, but instead executes another command according to the alias definition.</p><p>The syntax for declaring aliases is quite straightforward. Aliases are declared by writing the keyword <code>alias</code> followed by the alias assignment. In turn, the alias assignment consists of the <em>alias name</em>, an <em>equal sign</em> and one or more <em>commands</em>:</p><pre tabindex="0"><code>alias alias_name=command(s)</code></pre><p>For example:</p><pre tabindex="0"><code>$ <strong>alias oldshell=sh</strong></code></pre><p>This awkward alias will start an instance of the original <code>sh</code> shell when the user types <code>oldshell</code> into the terminal:</p><pre tabindex="0"><code>$ <strong>oldshell</strong>
+$</code></pre><p>The power of aliases lies in that they allow us to write short versions of long commands:</p><pre tabindex="0"><code>$ <strong>alias ls='ls --color=auto'</strong></code></pre><aside class="note"><strong>NOTE</strong><div><p>For information about <code>ls</code> and its colors, type <code>man dir_colors</code> into the terminal.</p></div></aside><p>Likewise, we can create aliases for a series of concatenated commands — the semicolon (<code>;</code>) is used as a delimiter. We can, for instance, have an alias that gives us information about the location of the <code>git</code> executable and its version:</p><pre tabindex="0"><code>$ <strong>alias git_info='which git;git --version'</strong></code></pre><p>To invoke an alias, we type its name into the terminal:</p><pre tabindex="0"><code>$ <strong>git_info</strong>
+/usr/bin/git
+git version 2.7.4</code></pre><p>The <code>alias</code> command will produce a listing of all available aliases in the system:</p><pre tabindex="0"><code>$ <strong>alias</strong>
+alias git-info='which git;git --version'
+alias ls='ls --color=auto'
+alias oldshell='sh'</code></pre><p>The <code>unalias</code> command removes aliases. We can, for instance, <code>unalias git-info</code> and see how it disappears from the listing:</p><pre tabindex="0"><code>$ <strong>unalias git-info</strong>
+$ <strong>alias</strong>
+alias ls='ls --color=auto'
+alias oldshell='sh'</code></pre><p>As we saw with the <code>alias hi='echo We salute you.'</code> in a previous lesson, we must enclose commands in quotes (either single or double) when — as a result of having arguments or parameters — they contain spaces:</p><pre tabindex="0"><code>$ <strong>alias greet='echo Hello world!'</strong>
+$ <strong>greet</strong>
+Hello world!</code></pre><p>Commands with spaces include also those with options:</p><pre tabindex="0"><code>$ <strong>alias ll='ls -al'</strong></code></pre><p>Now <code>ll</code> will list all files — including the hidden ones (<code>a</code>) — in the long format (<code>l</code>).</p><p>We can reference variables in aliases:</p><pre tabindex="0"><code>$ <strong>reptile=uromastyx</strong>
+$ <strong>alias greet='echo Hello $reptile!'</strong>
+$ <strong>greet</strong>
+Hello uromastyx!</code></pre><p>The variable can also be assigned within the alias:</p><pre tabindex="0"><code>$ <strong>alias greet='reptile=tortoise; echo Hello $reptile!'</strong>
+$ <strong>greet</strong>
+Hello tortoise!</code></pre><p>We can escape an alias with <code>\</code>:</p><pre tabindex="0"><code>$ <strong>alias where?='echo $PWD'</strong>
+$ <strong>where?</strong>
+/home/user2
+$ <strong>\where?</strong>
+-bash: where?: command not found</code></pre><p>Escaping an alias is useful when an alias has the same name as a regular command. In this case, the alias takes precedence over the original command, which, however, is still be accessible by escaping the alias.</p><p>Likewise, we can put an alias inside another alias:</p><pre tabindex="0"><code>$ <strong>where?</strong>
+/home/user2
+$ <strong>alias my_home=where?</strong>
+$ <strong>my_home</strong>
+/home/user2</code></pre><p>On top of that, we can also put a function inside an alias as you will be shown below.</p><h4>Expansion and Evaluation of Quotes in Aliases</h4><p>When using quotes with environment variables, single quotes make the expansion dynamic:</p><pre tabindex="0"><code>$ <strong>alias where?='echo $PWD'</strong>
+$ <strong>where?</strong>
+/home/user2
+$ <strong>cd Music</strong>
+$ <strong>where?</strong>
+/home/user2/Music</code></pre><p>However, with double quotes the expansion is done statically:</p><pre tabindex="0"><code>$ <strong>alias where?="echo $PWD"</strong>
+$ <strong>where?</strong>
+/home/user2
+$ <strong>cd Music</strong>
+$ <strong>where?</strong>
+/home/user2</code></pre><h4>Persistence of Aliases: Startup Scripts</h4><p>Just as with variables, for our aliases to gain persistence, we must put them into initialization scripts that are sourced at startup. As we already know, a good file for users to put their personal aliases in is <code>~/.bashrc</code>. You will probably find some aliases there already (most of them commented out and ready to be used by removing the leading <code>#</code>):</p><pre tabindex="0"><code>$ <strong>grep alias .bashrc</strong>
+# enable color support of ls and also add handy aliases
+    alias ls='ls --color=auto'
+    #alias dir='dir --color=
+    #alias vdir='vdir --color=
+    #alias grep='grep --color=
+    #alias fgrep='fgrep --color'
+    #alias egrep='egrep --color=
+# some more ls aliases
+#ll='ls -al'
+#alias la='ls -A'
+#alias l='ls -CF'
+# ~/.bash_aliases, instead of adding them here directly.
+if [ -f ~/.bash_aliases ]; then
+   . ~/.bash_aliases</code></pre><p>As you can read in the last three lines, we are offered the possibility of having our own alias-dedicated file — <code>~/.bash_aliases</code> — and have it sourced by <code>.bashrc</code> with every system start. So we can go for that option and create and populate such file:</p><pre tabindex="0"><code>###########
+# .bash_aliases:
+# a file to be populated by the user's personal aliases (and sourced by ~/.bashrc).
+###########
+alias git_info='which git;git --version'
+alias greet='echo Hello world!'
+alias ll='ls -al'
+alias where?='echo $PWD'</code></pre><h3>Creating Functions</h3><p>Compared to aliases, functions are more programmatic and flexible, specially when it comes to exploiting the full potential of <em>Bash</em> special built-in variables and positional parameters. They are also great to work with flow control structures such as loops or conditionals. We can think of a function as a command which includes logic through blocks or collections of other commands.</p><h4>Two Syntaxes for Creating Functions</h4><p>There are two valid syntaxes to define functions.</p><dl><dt>Using the keyword <code>function</code></dt><dd><p>On the one hand, we can use the keyword <code>function</code>, followed by the name of the function and the commands between curly brackets:</p><pre tabindex="0"><code>function function_name {
+command #1
+command #2
+command #3
+.
+.
+.
+command #n
+}</code></pre></dd><dt>Using <code>()</code></dt><dd><p>On the other, we can leave out the keyword <code>function</code> and use two brackets right after the name of the function instead:</p><pre tabindex="0"><code>function_name() {
+command #1
+command #2
+command #3
+.
+.
+.
+command #n
+}</code></pre></dd></dl><p>It is commonplace to put functions in files or scripts. However, they can also be written directly into the shell prompt with each command on a different line — note <code>PS2</code>(<code>&gt;</code>) indicating a new line after a line break:</p><pre tabindex="0"><code>$ <strong>greet() {</strong>
+&gt; <strong>greeting="Hello world!"</strong>
+
+&gt; <strong>echo $greeting</strong>
+&gt; <strong>}</strong></code></pre><p>Whatever the case — and irrespective of the syntax we choose — , if we decide to skip line breaks and write a function in just one line, commands must be separated by semicolons (note the semicolon after the last command too):</p><pre tabindex="0"><code>$ <strong>greet() { greeting="Hello world!"; echo $greeting; }</strong></code></pre><p><code>bash</code> did not complain when we pressed Enter, so our function is ready to be invoked. To invoke a function, we must type its name into the terminal:</p><pre tabindex="0"><code>$ <strong>greet</strong>
+Hello world!</code></pre><p>Just as with variables and aliases, if we want functions to be persistent across system reboots we have to put them into shell initialization scripts such as <code>/etc/bash.bashrc</code> (global) or <code>~/.bashrc</code> (local).</p><aside class="warning"><strong>WARNING</strong><div><p>After adding aliases or functions to any startup script file, you should source such files with either <code>.</code> or <code>source</code> for the changes to take effect if you do not want to logout and back in again or reboot the system.</p></div></aside><h4>Bash Special Built-in Variables</h4><p>The <em>Bourne Again Shell</em> comes with a set of special variables which are particularly useful for functions and scripts. These are special because they can only be referenced — not assigned. Here is a list of the most relevant ones:</p><dl><dt><code>$?</code></dt><dd><p>This variable’s reference expands to the result of the last command run. A value of <code>0</code> means success:</p><pre tabindex="0"><code>$ <strong>ps aux | grep bash</strong>
+user2      420  0.0  0.4  21156  5012 pts/0    Ss   17:10   0:00 -bash
+user2      640  0.0  0.0  12784   936 pts/0    S+   18:04   0:00 grep bash
+$ <strong>echo $?</strong>
+0</code></pre><p>A value other than <code>0</code> means error:</p><pre tabindex="0"><code>user1@debian:~$ <strong>ps aux |rep bash</strong>
+-bash: rep: command not found
+user1@debian:~$ <strong>echo $?</strong>
+127</code></pre></dd><dt><code>$$</code></dt><dd><p>It expands to the shell PID (process ID):</p><pre tabindex="0"><code>$ <strong>ps aux | grep bash</strong>
+user2      420  0.0  0.4  21156  5012 pts/0    Ss   17:10   0:00 -bash
+user2      640  0.0  0.0  12784   936 pts/0    S+   18:04   0:00 grep bash
+$ <strong>echo $$</strong>
+420</code></pre></dd><dt><code>$!</code></dt><dd><p>It expands to the PID of the last background job:</p><pre tabindex="0"><code>$ <strong>ps aux | grep bash &amp;</strong>
+[1] 663
+$ user2      420  0.0  0.4  21156  5012 pts/0    Ss+  17:10   0:00 -bash
+user2      663  0.0  0.0  12784   972 pts/0    S    18:08   0:00 grep bash
+^C
+[1]+  Done                   ps aux | grep bash
+$ <strong>echo $!</strong>
+663</code></pre><aside class="note"><strong>NOTE</strong><div><p>Remember, the ampersand (<code>&amp;</code>) is used to start processes in the background.</p></div></aside></dd><dt>Positional parameters <code>$0</code> through <code>$9</code></dt><dd><p>They expand to the parameters or arguments being passed to the function (alias or script) — <code>$0</code> expanding to the name of the script or shell.</p><p>Let us create a function to demonstrate positional parameters — note <code>PS2</code> (<code>&gt;</code>) indicating new lines after line breaks:</p><pre tabindex="0"><code>$ <strong>special_vars() {</strong>
+<strong>&gt; echo $0</strong>
+<strong>&gt; echo $1</strong>
+<strong>&gt; echo $2</strong>
+<strong>&gt; echo $3</strong>
+<strong>}</strong></code></pre><p>Now, we will invoke the function (<code>special_vars</code>) passing three parameters to it (<code>debian</code>, <code>ubuntu</code>, <code>zorin</code>):</p><pre tabindex="0"><code>$ <strong>special_vars debian ubuntu zorin</strong>
+-bash
+debian
+ubuntu
+zorin</code></pre><p>It worked as expected.</p><aside class="warning"><strong>WARNING</strong><div><p>Although passing positional parameters to aliases is technically possible, it is not at all functional since — with aliases — positional parameters are always passed at the end:</p><pre tabindex="0"><code>$ <strong>alias great_editor='echo $1 is a great text editor'</strong>
+$ <strong>great_editor emacs</strong>
+is a great text editor emacs</code></pre></div></aside></dd></dl><p>Other Bash special built-in variables include:</p><dl><dt><code>$#</code></dt><dd><p>It expands to the number of arguments passed to the command.</p></dd><dt><code>$@</code>, <code>$*</code></dt><dd><p>They expand to the arguments passed to the command.</p></dd><dt><code>$_</code></dt><dd><p>It expands to the last parameter or the name of the script (amongst other things; see <code>man bash</code> to find out more!):</p></dd></dl><h4>Variables in Functions</h4><p>Of course, variables can be used within functions.</p><p>To prove it, this time we will create a new empty file called <code>funed</code> and put the following function into it:</p><pre tabindex="0"><code>editors() {
+
+editor=emacs
+
+echo "My editor is: $editor. $editor is a fun text editor."
+}</code></pre><p>As you may have guessed by now, we must source the file first to be able to invoke the function:</p><pre tabindex="0"><code>$ <strong>. funed</strong></code></pre><p>And now we can test it:</p><pre tabindex="0"><code>$ <strong>editors</strong>
+My editor is emacs. emacs is a fun text editor.</code></pre><p>As you can appreciate, for the <code>editors</code> function to work properly, the <code>editor</code> variable must first be set. The scope of that variable is local to the current shell and we can reference it as long as the session lasts:</p><pre tabindex="0"><code>$ <strong>echo $editor</strong>
+emacs</code></pre><p>Together with local variables we can also include environment variables in our function:</p><pre tabindex="0"><code>editors() {
+
+editor=emacs
+
+echo "The text editor of $USER is: $editor."
+}
+
+editors</code></pre><p>Note how this time we decided to call the function from within the file itself (<code>editors</code> in the last line). That way, when we source the file, the function will also be invoked — all at once:</p><pre tabindex="0"><code>$ <strong>. funed</strong>
+The text editor of user2 is: emacs.</code></pre><h4>Positional Parameters in Functions</h4><p>Something similar occurs with positional parameters.</p><p>We can pass them to functions from within the file or script (note the last line: <code>editors tortoise</code>):</p><pre tabindex="0"><code>editors() {
+
+editor=emacs
+
+echo "The text editor of $USER is: $editor."
+echo "Bash is not a $1 shell."
+}
+
+editors tortoise</code></pre><p>We source the file and prove it works:</p><pre tabindex="0"><code>$ <strong>. funed</strong>
+The text editor of user2 is: emacs.
+Bash is not a tortoise shell.</code></pre><p>And we can also pass positional parameters to functions at the command line. To prove it, we get rid of the last line of the file:</p><pre tabindex="0"><code>editors() {
+
+editor=emacs
+
+echo "The text editor of $USER is: $editor."
+echo "Bash is not a $1 shell."
+}</code></pre><p>Then, we have to source the file:</p><pre tabindex="0"><code>$ <strong>. funed</strong></code></pre><p>Finally, we invoke the function with <code>tortoise</code> as the positional parameter <code>$1</code> at the command line:</p><pre tabindex="0"><code>$ <strong>editors tortoise</strong>
+The text editor of user2 is: emacs.
+Bash is not a tortoise shell.</code></pre><h4>Functions in Scripts</h4><p>Functions are mostly found in Bash scripts.</p><p>Turning our <code>funed</code> file into a script (we will name it <code>funed.sh</code>) is really a piece of cake:</p><pre tabindex="0"><code>#!/bin/bash
+
+editors() {
+
+editor=emacs
+
+echo "The text editor of $USER is: $editor."
+echo "Bash is not a $1 shell."
+}
+
+editors tortoise</code></pre><p>That is it! We only added two lines:</p><ul><li>The first line is the <em>shebang</em> and defines what program is going to interpret the script: <code>#!/bin/bash</code>. Curiously enough, that program is <code>bash</code> itself.</li><li>The last line is simply the invocation of the function.</li></ul><p>Now there is only one thing left — we have to make the script executable:</p><pre tabindex="0"><code>$ <strong>chmod +x funed.sh</strong></code></pre><p>And now it is ready to be executed:</p><pre tabindex="0"><code>$ <strong>./funed.sh</strong>
+The text editor of user2 is: emacs.
+Bash is not a tortoise shell.</code></pre><aside class="note"><strong>NOTE</strong><div><p>You will learn all about <em>shell scripting</em> in the next few lessons.</p></div></aside><h4>A Function within an Alias</h4><p>As said above, we can put a function inside an alias:</p><pre tabindex="0"><code>$ <strong>alias great_editor='gr8_ed() { echo $1 is a great text editor; unset -f gr8_ed; }; gr8_ed'</strong></code></pre><p>This long alias value deserves an explanation. Let us break it down:</p><ul><li>First there is the function itself: <code>gr8_ed() { echo $1 is a great text editor; unset -f gr8_ed; }</code></li><li>The last command in the function — <code>unset -f gr8_ed</code> — unsets the function so that it does not remain in the present <code>bash</code> session after the alias is called.</li><li>Last but not least, to have a successful alias invocation, we must first invoke the function too: <code>gr8_ed</code>.</li></ul><p>Let us invoke the alias and prove it works:</p><pre tabindex="0"><code>$ <strong>great_editor emacs</strong>
+emacs is a great text editor</code></pre><p>As shown in <code>unset -f gr8_ed</code> above, the <code>unset</code> command is not only used to unset variables, but also functions. In fact, there are specific switches or options:</p><dl><dt><code>unset -v</code></dt><dd><p>for variables</p></dd><dt><code>unset -f</code></dt><dd><p>for functions</p></dd></dl><p>If used without switches, <code>unset</code> will try to unset a variable first and — if it fails — then it will try to unset a function.</p><h4>A Function within a Function</h4><p>Now say we want to communicate two things to <code>user2</code> every time she logs into the system:</p><ul><li>Say hello and recommend/praise a text editor.</li><li>Since she is starting to put a lot of <code>Matroska</code> video files in its <code>$HOME/Video</code> folder, we also want to give her a warning.</li></ul><p>To accomplish that purpose, we have put the following two functions into <code>/home/user2/.bashrc</code>:</p><p>The first function (<code>check_vids</code>) does the checking on <code>.mkv</code> files and the warning:</p><pre tabindex="0"><code>check_vids() {
+    ls -1 ~/Video/*.mkv &gt; /dev/null 2&gt;&amp;1
+    if [ "$?" = "0" ];then
+        echo -e "Remember, you must not keep more than 5 video files in your Video
+folder.\nThanks."
+    else
+    echo -e "You do not have any videos in the Video folder. You can keep up to 5.\nThanks."
+    fi
+}</code></pre><p><code>check_vids</code> does three things:</p><ul><li>It lists the <code>mkv</code> files in <code>~/Video</code> sending the output — and any errors — to the so-called <em>bit-bucket</em> (<code>/dev/null</code>).</li><li>It tests the output of the previous command for success.</li><li>Depending on the result of the test, it echoes one of two messages.</li></ul><p>The second function is a modified version of our <code>editors</code> function:</p><pre tabindex="0"><code>editors() {
+
+editor=emacs
+
+echo "Hi, $USER!"
+echo "$editor is more than a text editor!"
+
+check_vids
+}
+
+editors</code></pre><p>It is important to observe two things:</p><ul><li>The last command of <code>editors</code> invokes <code>check_vids</code> so both functions get chained: The greeting, praise and the checking and warning are executed in sequence.</li><li><code>editors</code> itself is the entry point to the sequence of functions so it is invoked in the last line (<code>editors</code>).</li></ul><p>Now, let us log in as <code>user2</code> and prove it works:</p><pre tabindex="0"><code># <strong>su - user2</strong>
+Hi, user2!
+emacs is more than a text editor!
+Remember, you must not keep more than 5 video files in your Video folder.
+Thanks.</code></pre></section>
+<section><h2>Guided Exercises</h2><ol><li><p>Complete the table with “Yes” or “No” considering the capabilities of aliases and functions:</p><div class="table" tabindex="0"><table><thead><tr><th scope="col"><strong>Feature</strong></th><th scope="col"><strong>Aliases?</strong></th><th scope="col"><strong>Functions?</strong></th></tr></thead><tbody><tr><td>Local variables can be used</td><td></td><td></td></tr><tr><td>Environment variables can be used</td><td></td><td></td></tr><tr><td>Can be escaped with <code>\</code></td><td></td><td></td></tr><tr><td>Can be recursive</td><td></td><td></td></tr><tr><td>Very productive when used with positional parameters</td><td></td><td></td></tr></tbody></table></div></li><li><p>Enter the command that list all aliases in your system:</p><div class="blank"></div></li><li><p>Write an alias named <code>logg</code> that lists all <code>ogg</code> files in <code>~/Music</code> — one per line:</p><div class="blank"></div></li><li><p>Invoke the alias to prove it works:</p><div class="blank"></div></li><li><p>Now, modify the alias so that it echoes out the session’s user and a colon before the listing:</p><div class="blank"></div></li><li><p>Invoke it again to prove this new version also works:</p><div class="blank"></div></li><li><p>List all aliases again and check your <code>logg</code> alias appears in the listing:</p><div class="blank"></div></li><li><p>Remove the alias:</p><div class="blank"></div></li><li><p>Study the columns “Alias Name” and “Aliased Command(s)`” and assign the aliases to their values correctly:</p><div class="table" tabindex="0"><table><thead><tr><th scope="col"><strong>Alias Name</strong></th><th scope="col"><strong>Aliased Command(s)</strong></th><th scope="col"><strong>Alias Assignment</strong></th></tr></thead><tbody><tr><td><code>b</code></td><td><code>bash</code></td><td></td></tr><tr><td><code>bash_info</code></td><td><code>which bash</code> + <code>echo "$BASH_VERSION"</code></td><td></td></tr><tr><td><code>kernel_info</code></td><td><code>uname -r</code></td><td></td></tr><tr><td><code>greet</code></td><td><code>echo Hi, $USER!</code></td><td></td></tr><tr><td><code>computer</code></td><td><code>pc=slimbook</code> + <code>echo My computer is a $pc</code></td><td></td></tr></tbody></table></div></li><li><p>As <code>root</code>, write a function called <code>my_fun</code> in <code>/etc/bash.bashrc</code>. The function must say hello to the user and tell them what their path is. Invoke it so that the user gets both messages every time they log in:</p><div class="blank"></div></li><li><p>Login as <code>user2</code> to check it works:</p><div class="blank"></div></li><li><p>Write the same function in just one line:</p><div class="blank"></div></li><li><p>Invoke the function:</p><div class="blank"></div></li><li><p>Unset the function:</p><div class="blank"></div></li><li><p>This is a modified version of the <code>special_vars</code> function:</p><pre tabindex="0"><code>$ <strong>special_vars2() {</strong>
+<strong>&gt; echo $#</strong>
+<strong>&gt; echo $_</strong>
+<strong>&gt; echo $1</strong>
+<strong>&gt; echo $4</strong>
+<strong>&gt; echo $6</strong>
+<strong>&gt; echo $7</strong>
+<strong>&gt; echo $_</strong>
+<strong>&gt; echo $@</strong>
+<strong>&gt; echo $?</strong>
+
+<strong>&gt; }</strong></code></pre><p>This is the command we use to invoke it:</p><pre tabindex="0"><code>$ <strong>special_vars2 crying cockles and mussels alive alive oh</strong></code></pre><p>Guess the outputs:</p><div class="table" tabindex="0"><table><thead><tr><th scope="col"><strong>Reference</strong></th><th scope="col"><strong>Value</strong></th></tr></thead><tbody><tr><td><code>echo $#</code></td><td></td></tr><tr><td><code>echo $_</code></td><td></td></tr><tr><td><code>echo $1</code></td><td></td></tr><tr><td><code>echo $4</code></td><td></td></tr><tr><td><code>echo $6</code></td><td></td></tr><tr><td><code>echo $7</code></td><td></td></tr><tr><td><code>echo $_</code></td><td></td></tr><tr><td><code>echo $@</code></td><td></td></tr><tr><td><code>echo $?</code></td><td></td></tr></tbody></table></div></li><li>Based on the sample function (<code>check_vids</code>) in the section “A Function within a Function”, write a function named <code>check_music</code> to include into a <code>bash</code> startup script that accepts positional parameters so that we can modify easily:<ul><li>the type of file being checked: <code>ogg</code></li><li>the directory in which files are saved: <code>~/Music</code></li><li>the type of file being kept: <code>music</code></li><li><p>the number of files being saved: <code>7</code></p><div class="blank"></div></li></ul></li></ol></section>
+<section><h2>Explorational Exercises</h2><ol><li><p>Read-only functions are those whose contents we cannot modify. Do a research on <em>readonly functions</em> and complete the following table:</p><div class="table" tabindex="0"><table><thead><tr><th scope="col"><strong>Function Name</strong></th><th scope="col"><strong>Make it readonly</strong></th><th scope="col"><strong>List all readonly Functions</strong></th></tr></thead><tbody><tr><td><code>my_fun</code></td><td></td><td></td></tr></tbody></table></div></li><li>Search the web for how to modify <code>PS1</code> and anything else you may need to write a function called <code>fyi</code> (to be placed in a startup script) which gives the user the following information:<ul><li>name of the user</li><li>home directory</li><li>name of the host</li><li>operating system type</li><li>search path for executables</li><li>mail directory</li><li>how often mail is checked</li><li>how many shells deep the current session is</li><li><p>prompt (you should modify it so that it shows <code>&lt;user&gt;@&lt;host-date&gt;</code>)</p><div class="blank"></div></li></ul></li></ol></section>
+<section><h2>Summary</h2><p>In this lesson you learned:</p><ul><li>Both aliases and functions are important features of the shell that allow us to encapsulate recurrent blocks of code.</li><li>Aliases are useful to have shorter versions of long and/or complicated commands.</li><li>Functions are procedures that implement logic and allow us to automate tasks, specially when used in scripts.</li><li>The syntax to write aliases and functions.</li><li>How to concatenate various commands by means of the semicolon (<code>;</code>).</li><li>How to properly use quotes with aliases.</li><li>How to make aliases and functions persistent.</li><li>Bash special built-in variables: <code>$?</code>, <code>$$</code>, <code>$!</code>, positional parameters (<code>$0</code>-<code>$9</code>), <code>$#</code>, <code>$@</code>, <code>$*</code> and <code>$_</code>.</li><li>How to use variables and positional parameters with functions.</li><li>How to use functions in scripts.</li><li>How to invoke a function from an alias.</li><li>How to invoke a function from another function.</li><li>The basics for creating a <code>bash</code> script.</li></ul><p>Commands and keywords used in this lesson:</p><dl><dt><code>alias</code></dt><dd><p>Create aliases.</p></dd><dt><code>unalias</code></dt><dd><p>Remove aliases.</p></dd><dt><code>cd</code></dt><dd><p>Change directory.</p></dd><dt><code>grep</code></dt><dd><p>Print lines matching a pattern.</p></dd><dt><code>function</code></dt><dd><p>Shell keyword to create functions.</p></dd><dt><code>.</code></dt><dd><p>Source a file.</p></dd><dt><code>source</code></dt><dd><p>Source a file.</p></dd><dt><code>ps</code></dt><dd><p>Report a snapshot of the current processes.</p></dd><dt><code>echo</code></dt><dd><p>Display a line of text.</p></dd><dt><code>chmod</code></dt><dd><p>Change mode bits of a file, for example make it executable.</p></dd><dt><code>unset</code></dt><dd><p>Unset variables and functions.</p></dd><dt><code>su</code></dt><dd><p>Change user ID or become superuser.</p></dd></dl></section>
+<section><h2>Answers to Guided Exercises</h2><ol><li><p>Complete the table with “Yes” or “No” considering the capabilities of aliases and functions:</p><div class="table" tabindex="0"><table><thead><tr><th scope="col"><strong>Feature</strong></th><th scope="col"><strong>Aliases?</strong></th><th scope="col"><strong>Functions?</strong></th></tr></thead><tbody><tr><td>Local variables can be used</td><td>Yes</td><td>Yes</td></tr><tr><td>Environment variables can be used</td><td>Yes</td><td>Yes</td></tr><tr><td>Can be escaped with <code>\</code></td><td>Yes</td><td>No</td></tr><tr><td>Can be recursive</td><td>Yes</td><td>Yes</td></tr><tr><td>Very productive when used with positional parameters</td><td>No</td><td>Yes</td></tr></tbody></table></div></li><li><p>Enter the command that list all aliases in your system:</p><pre tabindex="0"><code><strong>alias</strong></code></pre></li><li><p>Write an alias named <code>logg</code> that lists all <code>ogg</code> files in <code>~/Music</code> — one per line:</p><pre tabindex="0"><code><strong>alias logg='ls -1 ~/Music/*ogg'</strong></code></pre></li><li><p>Invoke the alias to prove it works:</p><pre tabindex="0"><code><strong>logg</strong></code></pre></li><li><p>Now, modify the alias so that it echoes out the session’s user and a colon before the listing:</p><pre tabindex="0"><code><strong>alias logg='echo $USER:; ls -1 ~/Music/*ogg'</strong></code></pre></li><li><p>Invoke it again to prove this new version also works:</p><pre tabindex="0"><code><strong>logg</strong></code></pre></li><li><p>List all aliases again and check your <code>logg</code> alias appears in the listing:</p><pre tabindex="0"><code><strong>alias</strong></code></pre></li><li><p>Remove the alias:</p><pre tabindex="0"><code><strong>unalias logg</strong></code></pre></li><li><p>Study the columns “Alias Name” and “Aliased Command(s)” and assign the aliases to their values correctly:</p><div class="table" tabindex="0"><table><thead><tr><th scope="col"><strong>Alias Name</strong></th><th scope="col"><strong>Aliased Command(s)</strong></th><th scope="col"><strong>Alias Assignment</strong></th></tr></thead><tbody><tr><td><code>b</code></td><td><code>bash</code></td><td><code>alias b=bash</code></td></tr><tr><td><code>bash_info</code></td><td><code>which bash</code> + <code>echo "$BASH_VERSION"</code></td><td><code>alias bash_info='which bash; echo "$BASH_VERSION"'</code></td></tr><tr><td><code>kernel_info</code></td><td><code>uname -r</code></td><td><code>alias kernel_info='uname -r'</code></td></tr><tr><td><code>greet</code></td><td><code>echo Hi, $USER!</code></td><td><code>alias greet='echo Hi, $USER'</code></td></tr><tr><td><code>computer</code></td><td><code>pc=slimbook</code> + <code>echo My computer is a $pc</code></td><td><code>alias computer='pc=slimbook; echo My computer is a $pc'</code></td></tr></tbody></table></div><aside class="note"><strong>NOTE</strong><div><p>Single quotes can also be replaced by double ones.</p></div></aside></li><li><p>As <code>root</code>, write a function called <code>my_fun</code> in <code>/etc/bash.bashrc</code>. The function must say hello to the user and tell them what their path is. Invoke it so that the user gets both messages every time they log in:</p><p>Option A:</p><pre tabindex="0"><code>my_fun() {
+echo Hello, $USER!
+echo Your path is: $PATH
+}
+my_fun</code></pre><p>Option B:</p><pre tabindex="0"><code>function my_fun {
+echo Hello, $USER!
+echo Your path is: $PATH
+}
+my_fun</code></pre></li><li><p>Login as <code>user2</code> to check it works:</p><pre tabindex="0"><code><strong>su - user2</strong></code></pre></li><li><p>Write the same function in just one line:</p><p>Option A:</p><pre tabindex="0"><code>my_fun() { echo "Hello, $USER!"; echo "Your path is: $PATH"; }</code></pre><p>Option B:</p><pre tabindex="0"><code>function my_fun { echo "Hello, $USER!"; echo "Your path is: $PATH"; }</code></pre></li><li><p>Invoke the function:</p><pre tabindex="0"><code><strong>my_fun</strong></code></pre></li><li><p>Unset the function:</p><pre tabindex="0"><code><strong>unset -f my_fun</strong></code></pre></li><li><p>This is a modified version of the <code>special_vars</code> function:</p><pre tabindex="0"><code>$ <strong>special_vars2() {</strong>
+<strong>&gt; echo $#</strong>
+<strong>&gt; echo $_</strong>
+<strong>&gt; echo $1</strong>
+<strong>&gt; echo $4</strong>
+<strong>&gt; echo $6</strong>
+<strong>&gt; echo $7</strong>
+<strong>&gt; echo $_</strong>
+<strong>&gt; echo $@</strong>
+<strong>&gt; echo $?</strong>
+<strong>&gt; }</strong></code></pre><p>This is the command we use to invoke it:</p><pre tabindex="0"><code>$ <strong>special_vars2 crying cockles and mussels alive alive oh</strong></code></pre><p>Guess the outputs:</p><div class="table" tabindex="0"><table><thead><tr><th scope="col"><strong>Reference</strong></th><th scope="col"><strong>Value</strong></th></tr></thead><tbody><tr><td><code>echo $#</code></td><td><code>7</code></td></tr><tr><td><code>echo $_</code></td><td><code>7</code></td></tr><tr><td><code>echo $1</code></td><td><code>crying</code></td></tr><tr><td><code>echo $4</code></td><td><code>mussels</code></td></tr><tr><td><code>echo $6</code></td><td><code>alive</code></td></tr><tr><td><code>echo $7</code></td><td><code>oh</code></td></tr><tr><td><code>echo $_</code></td><td><code>oh</code></td></tr><tr><td><code>echo $@</code></td><td><code>crying cockles and mussels alive alive oh</code></td></tr><tr><td><code>echo $?</code></td><td><code>0</code></td></tr></tbody></table></div></li><li>Based on the sample function (<code>check_vids</code>) in section “A Function within a Function”, write a function named <code>check_music</code> to include into a <code>bash</code> startup script that accepts positional parameters so that we can modify easily:<ul><li>the type of file being checked: <code>ogg</code></li><li>the directory in which files are saved: <code>~/Music</code></li><li>the type of file being kept: <code>music</code></li><li><p>the number of files being saved: <code>7</code></p><pre tabindex="0"><code>check_music() {
+    ls -1 ~/$1/*.$2 &gt; ~/.mkv.log 2&gt;&amp;1
+    if [ "$?" = "0" ];then
+        echo -e "Remember, you must not keep more than $3 $4 files in your $1
+folder.\nThanks."
+    else
+     echo -e "You do not have any $4 files in the $1 folder. You can keep up to
+$3.\nThanks."
+    fi
+}
+
+check_music Music ogg 7 music</code></pre></li></ul></li></ol></section>
+<section><h2>Answers to Explorational Exercises</h2><ol><li><p>Read-only functions are those whose contents we cannot modify. Do a research on <em>readonly functions</em> and complete the following table:</p><div class="table" tabindex="0"><table><tbody><tr><td><strong>Function Name</strong></td><td><strong>Make it readonly</strong></td><td><strong>List all readonly Functions</strong></td></tr><tr><td><code>my_fun</code></td><td><code>readonly -f my_fun</code></td><td><code>readonly -f</code></td></tr></tbody></table></div></li><li>Search the web for how to modify <code>PS1</code> and anything else you may need to write a function called <code>fyi</code> (to be placed in a startup script) which gives the user the following information:<ul><li>name of the user</li><li>home directory</li><li>name of the host</li><li>operating system type</li><li>search path for executables</li><li>mail directory</li><li>how often mail is checked</li><li>how many shells deep the current session is</li><li><p>prompt (you should modify it so that it shows <code>&lt;user&gt;@&lt;host-date&gt;</code>)</p><pre tabindex="0"><code>fyi() {
+    echo -e "For your Information:\n
+    Username: $USER
+    Home directory: $HOME
+    Host: $HOSTNAME
+    Operating System: $OSTYPE
+    Path for executable files: $PATH
+    Your mail directory is $MAIL and is searched every $MAILCHECK seconds.
+    The current level of your shell is: $SHLVL"
+    PS1="\u@\h-\d "
+}
+
+fyi</code></pre></li></ul></li></ol></section>
+

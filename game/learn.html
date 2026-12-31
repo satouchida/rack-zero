@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="text-scale" content="scale" />
+  <title>Learning Mode - Rack Zero</title>
+  <link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin />
+  <!-- No first picture before the scripts have filled the page. -->
+  <link rel="expect" href="#page-end" blocking="render" />
+  <link rel="stylesheet" href="base.css" />
+  <link rel="stylesheet" href="learn.css" />
+</head>
+<body>
+  <main id="learn-view" tabindex="-1"><p>Learning Mode needs JavaScript.</p></main>
+
+  <dialog id="contents" class="window scrolls" closedby="any" aria-labelledby="contents-title">
+    <div class="contents-head">
+      <h2 id="contents-title">In this lesson</h2>
+      <form method="dialog"><button value="close">Close</button></form>
+    </div>
+    <div id="contents-list"></div>
+  </dialog>
+
+  <script src="fold.js"></script>
+  <script src="progress.js"></script>
+  <script src="learn/lessons.js"></script>
+  <script src="learn.js"></script>
+  <span id="page-end" hidden></span>
+</body>
+</html>

@@ -1,0 +1,127 @@
+<!-- © 2026 by Linux Professional Institute: Learning Materials, “LPIC-1 (102) (Version 5.0)”. CC BY-NC-ND 4.0, not under the licence of this repository. See ../LICENSE.txt. Made by tools/lpi-lessons.py; do not edit. -->
+<h1>109.3 Lesson 1</h1><div class="table" tabindex="0"><table><tbody><tr><td><strong>Certificate:</strong></td><td>LPIC-1</td></tr><tr><td><strong>Version:</strong></td><td>5.0</td></tr><tr><td><strong>Topic:</strong></td><td>109 Networking Fundamentals</td></tr><tr><td><strong>Objective:</strong></td><td>109.3 Basic network troubleshooting</td></tr><tr><td><strong>Lesson:</strong></td><td>1 of 2</td></tr></tbody></table></div><section><h2>Introduction</h2><p>Linux has very flexible and powerful network capabilities. In fact, Linux based operating systems are often used on common network devices, including expensive commercial equipment. Linux networking could be a certification in itself. With this mind, this lesson is only going to cover a few basic configuration and troubleshooting tools.</p><p>Be sure to review the lessons on internet protocols and persistent network configuration prior to this lesson. Within this lesson, we will be covering tools to configure and troubleshoot IPv4 and IPv6 networking.</p><p>While not an official objective, <em>packet sniffers</em> such as <code>tcpdump</code> are useful troubleshooting tools. Packet sniffers allow you to view and record packets coming into or out of a network interface. Tools such as <em>hex viewers</em> and <em>protocol analyzers</em> can be used to view these packets in more detail than a packet sniffer will typically allow. It wouldn’t hurt to at least be aware of such programs.</p><h3>About the <code>ip</code> Command</h3><p>The <code>ip</code> command is a fairly recent utility used to view and configure just about anything relating to network configurations. This lesson covers some of the most used subcommands of <code>ip</code>, but it barely scratches the surface of what is available. Learning to read the documentation will help you be much more efficient with it.</p><p>Each subcommand of <code>ip</code> has its own man page. The <code>SEE ALSO</code> section of the <code>ip</code> man page has a list of them:</p><pre tabindex="0"><code>$ <strong>man ip</strong>
+...
+SEE ALSO
+       ip-address(8), ip-addrlabel(8), ip-l2tp(8), ip-link(8), ip-maddress(8),
+       ip-monitor(8), ip-mroute(8), ip-neighbour(8), ip-netns(8), ip-
+       ntable(8), ip-route(8), ip-rule(8), ip-tcp_metrics(8), ip-token(8), ip-
+       tunnel(8), ip-xfrm(8)
+       IP Command reference ip-cref.ps
+...</code></pre><p>Instead of looking at this every time you need the man page, simply add <code>-</code> and the name of the subcommand to <code>ip</code>, e.g. <code>man ip-route</code>.</p><p>Another source of information is the help function. To view the built-in help, add <code>help</code> after the subcommand:</p><pre tabindex="0"><code>$ <strong>ip address help</strong>
+Usage: ip address {add|change|replace} IFADDR dev IFNAME [ LIFETIME ]
+                                                      [ CONFFLAG-LIST ]
+       ip address del IFADDR dev IFNAME [mngtmpaddr]
+       ip address {save|flush} [ dev IFNAME ] [ scope SCOPE-ID ]
+                            [ to PREFIX ] [ FLAG-LIST ] [ label LABEL ] [up]
+       ip address [ show [ dev IFNAME ] [ scope SCOPE-ID ] [ master DEVICE ]
+                         [ type TYPE ] [ to PREFIX ] [ FLAG-LIST ]
+                         [ label LABEL ] [up] [ vrf NAME ] ]
+       ip address {showdump|restore}
+IFADDR := PREFIX | ADDR peer PREFIX
+...</code></pre><h3>Netmask and Routing  Review</h3><p>IPv4 and IPv6 are what are known as routed or routable protocols. This means they are designed in a way that make it possible for network designers to control traffic flow. Ethernet is not a routable protocol. This means that if you were to connect a bunch of devices together using nothing but Ethernet, there is very little you can do to control the flow of network traffic. Any measures to control traffic would end up similar to current routable and routing protocols.</p><p>Routable protocols allow network designers to segment networks to reduce the processing requirements of connectivity devices, provide redundancy, and manage traffic.</p><p>IPv4 and IPv6 addresses have two sections. The first set of bits make up the network section while the second set make up the host portion. The number of bits that make up the network portion are determined by the <em>netmask</em> (also called <em>subnet mask</em>). Sometimes it will also be referred to as the <em>prefix length</em>. Regardless of what it is called, it is the number of bits that the machine treats as the network portion of the address. With IPv4, sometimes this is specified in dotted decimal notation.</p><p>Below is an example using IPv4. Notice how the binary digits maintain their place value in the octets even when it is divided by the netmask.</p><pre tabindex="0"><code>192.168.130.5/20
+
+          192      168      130      5
+          11000000 10101000 10000010 00000101
+
+20 bits = 11111111 11111111 11110000 00000000
+
+Network = 192.168.128.0
+Host    = 2.5</code></pre><p>The network portion of an address is used by an IPv4 or IPv6 machines to lookup which interface a packet should be sent out on in its routing table. When an IPv4 or IPv6 host with routing enabled receives a packet that is not for the host itself, it attempts to match the network portion of the destination to a network in the routing table. If a matching entry is found, it sends the packet to the destination specified in the routing table. If no entries are found and a default route is configured, it is sent to the default route. If no entry is found and no default route are configured, the packet is discarded.</p><h3>Configuring an Interface</h3><p>There are two tools we will be covering that you can use to configure a network interface: <code>ifconfig</code> and <code>ip</code>. The <code>ifconfig</code> program, while still widely used, is considered a legacy tool and may not be available on newer systems.</p><aside class="tip"><strong>TIP</strong><div><p>On newer Linux distributions, installation of the <code>net-tools</code> package will provide you with the legacy networking commands.</p></div></aside><p>Before configuring an interface, you must first know what interfaces are available. There are a few ways to do this. One way is to use the <code>-a</code> option of <code>ifconfig</code>:</p><pre tabindex="0"><code>$ <strong>ifconfig -a</strong></code></pre><p>Another way is with <code>ip</code>. Sometimes you will see examples with <code>ip addr</code>, <code>ip a</code>, and some with <code>ip address</code>. They are synonymous. Officially, the subcommand is <code>ip address</code>. This means that if you wish to view the man page, you must use <code>man ip-address</code> and not <code>man ip-addr</code>.</p><p>The <code>link</code> subcommand for <code>ip</code> will list the interface links available for configuration:</p><pre tabindex="0"><code>$ <strong>ip link</strong>
+1: lo: &lt;LOOPBACK,UP,LOWER_UP&gt; mtu 65536 qdisc noqueue state UNKNOWN mode DEFAULT group
+default qlen 1000
+    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+2: enp0s3: &lt;BROADCAST,MULTICAST,UP,LOWER_UP&gt; mtu 1500 qdisc pfifo_fast state UP mode DEFAULT
+group default qlen 1000
+    link/ether 08:00:27:54:18:57 brd ff:ff:ff:ff:ff:ff
+3: enp0s8: &lt;BROADCAST,MULTICAST,UP,LOWER_UP&gt; mtu 1500 qdisc pfifo_fast state UP mode DEFAULT
+group default qlen 1000
+    link/ether 08:00:27:ab:11:3e brd ff:ff:ff:ff:ff:ff</code></pre><p>Assuming the <code>sys</code> filesystem is mounted, you can also list the contents of <code>/sys/class/net</code>:</p><pre tabindex="0"><code>$ <strong>ls /sys/class/net</strong>
+enp0s3  enp0s8  lo</code></pre><p>To configure an interface with <code>ifconfig</code>, you must be logged in as root or use a utility such as <code>sudo</code> to run the command with root privilege. Follow the example below:</p><pre tabindex="0"><code># <strong>ifconfig enp1s0 192.168.50.50/24</strong></code></pre><p>The Linux version of <code>ifconfig</code> is flexible with how you specify the subnet mask:</p><pre tabindex="0"><code># <strong>ifconfig eth2 192.168.50.50 netmask 255.255.255.0</strong>
+# <strong>ifconfig eth2 192.168.50.50 netmask 0xffffff00</strong>
+# <strong>ifconfig enp0s8 add 2001:db8::10/64</strong></code></pre><p>Notice how with IPv6 the keyword <code>add</code> was used. If you don’t precede an IPv6 address with <code>add</code>, you will get an error message.</p><p>The following command configures an interface with <code>ip</code>:</p><pre tabindex="0"><code># <strong>ip addr add 192.168.5.5/24 dev enp0s8</strong>
+# <strong>ip addr add 2001:db8::10/64 dev enp0s8</strong></code></pre><p>With <code>ip</code>, the same command is used for both IPv4 and IPv6.</p><h4>Configuring Low Level Options</h4><p>The <code>ip link</code> command is used to configure low level interface or protocol settings such as VLANs, ARP, or MTUs, or disabling an interface.</p><p>A common task for <code>ip link</code> is to disable or enable an interface. This can be done with <code>ifconfig</code> as well:</p><pre tabindex="0"><code># <strong>ip link set dev enp0s8 down</strong>
+# <strong>ip link show dev enp0s8</strong>
+3: enp0s8: &lt;BROADCAST,MULTICAST&gt; mtu 1500 qdisc pfifo_fast state <strong>DOWN</strong> mode DEFAULT group
+default qlen 1000
+    link/ether 08:00:27:ab:11:3e brd ff:ff:ff:ff:ff:ff
+# <strong>ifconfig enp0s8 up</strong>
+# <strong>ip link show dev enp0s8</strong>
+3: enp0s8: &lt;BROADCAST,MULTICAST,UP,LOWER_UP&gt; mtu 1500 qdisc pfifo_fast state <strong>UP</strong> mode DEFAULT
+group default qlen 1000
+    link/ether 08:00:27:ab:11:3e brd ff:ff:ff:ff:ff:ff</code></pre><p>Sometimes you may need to adjust an interface’s MTU. As with enabling/disabling interfaces, this can be done with either <code>ifconfig</code> of <code>ip link</code>:</p><pre tabindex="0"><code># <strong>ip link set enp0s8 mtu 2000</strong>
+# ip link show dev enp0s3
+2: enp0s3: &lt;BROADCAST,MULTICAST,UP,LOWER_UP&gt; mtu <strong>2000</strong> qdisc pfifo_fast state UP mode DEFAULT
+group default qlen 1000
+    link/ether 08:00:27:54:53:59 brd ff:ff:ff:ff:ff:ff
+# <strong>ifconfig enp0s3 mtu 1500</strong>
+# <strong>ip link show dev enp0s3</strong>
+2: enp0s3: &lt;BROADCAST,MULTICAST,UP,LOWER_UP&gt; mtu <strong>1500</strong> qdisc pfifo_fast state UP mode DEFAULT
+group default qlen 1000
+    link/ether 08:00:27:54:53:59 brd ff:ff:ff:ff:ff:ff</code></pre><h3>The Routing Table</h3><p>The commands <code>route</code>, <code>netstat -r</code>, and <code>ip route</code> can all be used to view your routing table. If you wish to modify your routes, you need to use <code>route</code> or <code>ip route</code>. Below are examples of viewing a routing table:</p><pre tabindex="0"><code>$ <strong>netstat -r</strong>
+Kernel IP routing table
+Destination     Gateway         Genmask         Flags   MSS Window  irtt Iface
+default         10.0.2.2        0.0.0.0         UG        0 0          0 enp0s3
+10.0.2.0        0.0.0.0         255.255.255.0   U         0 0          0 enp0s3
+192.168.150.0   0.0.0.0         255.255.255.0   U         0 0          0 enp0s8
+$ <strong>ip route</strong>
+default via 10.0.2.2 dev enp0s3 proto dhcp metric 100
+10.0.2.0/24 dev enp0s3 proto kernel scope link src 10.0.2.15 metric 100
+192.168.150.0/24 dev enp0s8 proto kernel scope link src 192.168.150.200
+$ <strong>route</strong>
+Kernel IP routing table
+Destination     Gateway         Genmask         Flags Metric Ref    Use Iface
+default         10.0.2.2        0.0.0.0         UG    100    0        0 enp0s3
+10.0.2.0        0.0.0.0         255.255.255.0   U     100    0        0 enp0s3
+192.168.150.0   0.0.0.0         255.255.255.0   U     0      0        0 enp0s8</code></pre><p>Notice how there is no output regarding IPv6. If you wish to view your routing table for IPv6, you must use <code>route -6</code>, <code>netstat -6r</code>, and <code>ip -6 route</code>.</p><pre tabindex="0"><code>$ <strong>route -6</strong>
+Kernel IPv6 routing table
+Destination                    Next Hop                   Flag Met Ref Use If
+2001:db8::/64                  [::]                       U    256 0      0 enp0s8
+fe80::/64                      [::]                       U    100 0      0 enp0s3
+2002:a00::/24                  [::]                       !n   1024 0      0 lo
+[::]/0                         2001:db8::1                UG   1   0      0 enp0s8
+localhost/128                  [::]                       Un   0   2     84 lo
+2001:db8::10/128               [::]                       Un   0   1      0 lo
+fe80::a00:27ff:fe54:5359/128   [::]                       Un   0   1      0 lo
+ff00::/8                       [::]                       U    256 1      3 enp0s3
+ff00::/8                       [::]                       U    256 1      6 enp0s8</code></pre><p>An example of <code>netstat -r6</code> has been omitted because its output is identical to <code>route -6</code>. Some of the output of the above <code>route</code> command is self explanatory. The <code>Flag</code> column provides some information about the route. The <code>U</code> flag indicates that a route is up. A <code>!</code> means reject route i.e. a route with a <code>!</code> won’t be used. The <code>n</code> flag means the route hasn’t been cached. The kernel maintains a cache of routes for faster lookups separately from all known routes. The <code>G</code> flag indicates a gateway. The <code>Metric</code> or <code>Met</code> column isn’t used by the kernel. It refers to the administrative distance to the target. This administrative distance is used by routing protocols to determine dynamic routes. The <code>Ref</code> column is the reference count, or number of uses of a route. Like <code>Metric</code>, it is not used by the Linux kernel. The <code>Use</code> column shows the number of lookups for a route.</p><p>In the output of <code>netstat -r</code>, <code>MSS</code> indicates the maximum segment size for TCP connections over that route. The <code>Window</code> column shows you the defualt TCP window size. The <code>irtt</code> shows the round trip time for packets on this route.</p><p>The output of <code>ip route</code> and <code>ip -6 route</code> reads as follows:</p><ol><li>Destination.</li><li>Optional address followed by interface.</li><li>The routing protocol used to add the route.</li><li>The scope of the route. If this is omitted, it is global scope, or a gateway.</li><li>The route’s metric. This is used by dynamic routing protocols to determine the cost of the route. This isn’t used by most systems.</li><li>If it is an IPv6 route, the RFC4191 route preference.</li></ol><p>Working through a few examples should clarify this:</p><dl><dt>IPv4 Example</dt><dd><pre tabindex="0"><code>default via 10.0.2.2 dev enp0s3 proto dhcp metric 100</code></pre><ol><li>The destination is the default route.</li><li>The gateway address is <code>10.0.2.2</code> reachable through interface <code>enp0s3</code>.</li><li>It was added to the routing table by DHCP.</li><li>The scope was omitted, so it is global.</li><li>The route has a cost value of <code>100</code>.</li><li>No IPv6 route preference.</li></ol></dd><dt>IPv6 Example</dt><dd><pre tabindex="0"><code>fc0::/64 dev enp0s8 proto kernel metric 256 pref medium</code></pre><ol><li>The destination is <code>fc0::/64</code>.</li><li>It is reachable through interface <code>enp0s8</code>.</li><li>It was added automatically by the kernel.</li><li>The scope was omitted, so it is global.</li><li>The route has a cost value of <code>256</code>.</li><li>It has an IPv6 preference of <code>medium</code>.</li></ol></dd></dl><h4>Managing Routes</h4><p>Routes can be managed by using <code>route</code> or <code>ip route</code>. Below is an example of adding and removing a route using the <code>route</code> command. With <code>route</code>, you must use the <code>-6</code> option for IPv6:</p><pre tabindex="0"><code># <strong>ping6 -c 2 2001:db8:1::20</strong>
+connect: Network is unreachable
+# <strong>route -6 add 2001:db8:1::/64 gw 2001:db8::3</strong>
+# <strong>ping6 -c 2 2001:db8:1::20</strong>
+PING 2001:db8:1::20(2001:db8:1::20) 56 data bytes
+64 bytes from 2001:db8:1::20: icmp_seq=1 ttl=64 time=0.451 ms
+64 bytes from 2001:db8:1::20: icmp_seq=2 ttl=64 time=0.438 ms
+# <strong>route -6 del 2001:db8:1::/64 gw 2001:db8::3</strong>
+# <strong>ping6 -c 2 2001:db8:1::20</strong>
+connect: Network is unreachable</code></pre><p>Below is the same example using the <code>ip route</code> command:</p><pre tabindex="0"><code># <strong>ping6 -c 2 2001:db8:1:20</strong>
+connect: Network is unreachable
+# <strong>ip route add 2001:db8:1::/64 via 2001:db8::3</strong>
+# <strong>ping6 -c 2 2001:db8:1:20</strong>
+PING 2001:db8:1::20(2001:db8:1::20) 56 data bytes
+64 bytes from 2001:db8:1::20: icmp_seq=2 ttl=64 time=0.529 ms
+64 bytes from 2001:db8:1::20: icmp_seq=2 ttl=64 time=0.438 ms
+# <strong>ip route del 2001:db8:1::/64 via 2001:db8::3</strong>
+# <strong>ping6 -c 2 2001:db8:1::20</strong>
+connect: Network is unreachable</code></pre></section>
+<section><h2>Guided Exercises</h2><ol><li><p>Which commands can be used to list network interfaces?</p><div class="blank"></div></li><li><p>How would you temporarily disable an interface? How would you re-enable it?</p><div class="blank"></div></li><li><p>Which of the following is a reasonable subnet mask for IPv4?</p><div class="table" tabindex="0"><table><tbody><tr><td><code>0.0.0.255</code></td><td></td></tr><tr><td><code>255.0.255.0</code></td><td></td></tr><tr><td><code>255.252.0.0</code></td><td></td></tr><tr><td><code>/24</code></td><td></td></tr></tbody></table></div></li><li><p>Which commands can you use to verify your default route?</p><div class="blank"></div></li><li><p>How would add a second IP address to an interface?</p><div class="blank"></div></li></ol></section>
+<section><h2>Explorational Exercises</h2><ol><li><p>Which subcommand of <code>ip</code> can be used to configure vlan tagging?</p><div class="blank"></div></li><li><p>How would you configure a default route?</p><div class="blank"></div></li><li><p>How would you get detailed information about the <code>ip neighbour</code> command? What happens if you run it by itself?</p><div class="blank"></div></li><li><p>How would you backup your routing table? How would you restore from it?</p><div class="blank"></div></li><li><p>Which <code>ip</code> subcommand can be used to configure spanning tree options?</p><div class="blank"></div></li></ol></section>
+<section><h2>Summary</h2><p>Networking is usually configured by a system’s startup scripts or a helper such as NetworkManager. Most distributions have tools that will edit the startup script configuration files for you. Consult your distribution’s documentation for details.</p><p>Being able to manually configure networking allows you to troubleshoot more effectively. It is useful in minimal environments used for things like restoring from backups or migrating to new hardware.</p><p>The utilities covered in this section have more functionality than covered in this lesson. It would be worthwhile to skim through the man page of each to familiarize yourself with the options available. The <code>ss</code> and <code>ip</code> commands are the modern way of doing things, while the rest that are covered, while still in common use, are considered legacy tools.</p><p>The best way to get familiar with the tools covered is practice. Using a computer with a modest amount of RAM, it is possible to setup a virtual network lab using virtual machines that you can practice with. Three virtual machines are enough to get comfortable with the tools listed.</p><p>Commands used in this lesson include:</p><dl><dt><code>ifconfig</code></dt><dd><p>Legacy utility used to configure network interfaces and review their states.</p></dd><dt><code>ip</code></dt><dd><p>Modern and versatile utility used to configure network interfaces and review their states.</p></dd><dt><code>netstat</code></dt><dd><p>Legacy command used to view current network connections and route information.</p></dd><dt><code>route</code></dt><dd><p>Legacy command used to view or modify a system’s routing table.</p></dd></dl></section>
+<section><h2>Answers to Guided Exercises</h2><ol><li><p>Which commands can be used to list network interfaces?</p><p>Any of the commands below:</p><p><code>ip link</code>, <code>ifconfig -a</code>, or <code>ls /sys/class/net</code></p></li><li><p>How would you temporarily disable an interface? How would you re-enable it?</p><p>You could use <code>ifconfig</code> or <code>ip link</code>:</p><p>Using <code>ifconfig</code>:</p><pre tabindex="0"><code>$ <strong>ifconfig wlan1 down</strong>
+$ <strong>ifconfig wlan1 up</strong></code></pre><p>Using <code>ip link</code>:</p><pre tabindex="0"><code>$ <strong>ip link set wlan1 down</strong>
+$ <strong>ip link set wlan1 up</strong></code></pre></li><li>Which of the following is a reasonable subnet mask for IPv4?<ul><li><code>255.252.0.0</code></li><li><p><code>/24</code></p><p>The other masks listed are invalid because they don’t separate the address cleanly into two sections, the first part defining the network, and the second the host. The left most bits of a mask will always be <code>1</code> and the right bits will always be <code>0</code>.</p></li></ul></li><li><p>Which commands can you use to verify your default route?</p><p>You can use <code>route</code>, <code>netstat -r</code>, or <code>ip route</code>:</p><pre tabindex="0"><code>$ <strong>route</strong>
+Kernel IP routing table
+Destination     Gateway         Genmask         Flags Metric Ref    Use Iface
+default         server          0.0.0.0         UG    600    0        0 wlan1
+192.168.1.0     0.0.0.0         255.255.255.0   U     600    0        0 wlan1
+$ <strong>netstat -r</strong>
+Kernel IP routing table
+Destination     Gateway         Genmask         Flags   MSS Window  irtt Iface
+default         server          0.0.0.0         UG        0 0          0 wlan1
+192.168.1.0     0.0.0.0         255.255.255.0   U         0 0          0 wlan1
+$ <strong>ip route</strong>
+default via 192.168.1.20 dev wlan1 proto static metric 600
+192.168.1.0/24 dev wlan1 proto kernel scope link src 192.168.1.24 metric 600</code></pre></li><li><p>How would add a second IP address to an interface?</p><p>You would use <code>ip address</code> or <code>ifconfig</code>. Keep in mind that <code>ifconfig</code> is a legacy tool:</p><pre tabindex="0"><code>$ <strong>ip addr add 172.16.15.16/16 dev enp0s9 label enp0s9:sub1</strong></code></pre><p>The portion of the command <code>label enp0s9:sub1</code> adds an alias to <code>enp0s9</code>. If you don’t use the legacy <code>ifconfig</code> you can omit this. If you do, the command will still work, but the address you just added won’t show up in the output of <code>ifconfig</code>.</p><p>You can also use <code>ifconfig</code>:</p><pre tabindex="0"><code>$ <strong>ifconfig enp0s9:sub1 172.16.15.16/16</strong></code></pre></li></ol></section>
+<section><h2>Answers to Explorational Exercises</h2><ol><li><p>Which subcommand of <code>ip</code> can be used to configure vlan tagging?</p><p><code>ip link</code> has a <code>vlan</code> option that can be used. Below is an example of tagging a sub interface with vlan 20.</p><pre tabindex="0"><code># <strong>ip link add link enp0s9 name enp0s9.20 type vlan id 20</strong></code></pre></li><li><p>How would you configure a default route?</p><p>Using <code>route</code> or <code>ip route</code>:</p><pre tabindex="0"><code># <strong>route add default gw 192.168.1.1</strong>
+# <strong>ip route add default via 192.168.1.1</strong></code></pre></li><li><p>How would you get detailed information about the <code>ip neighbour</code> command? What happens if you run it by itself?</p><p>By reading the man page:</p><pre tabindex="0"><code>$ <strong>man ip-neigbour</strong></code></pre><p>It displays your ARP cache:</p><pre tabindex="0"><code>$ <strong>ip neighbour</strong>
+10.0.2.2 dev enp0s3 lladdr 52:54:00:12:35:02 REACHABLE</code></pre></li><li><p>How would you backup your routing table? How would you restore from it?</p><p>The example below demonstrates backing up and restoring a routing table:</p><pre tabindex="0"><code># <strong>ip route save &gt; /root/routes/route_backup</strong>
+# <strong>ip route restore &lt; /root/routes/route_backup</strong></code></pre></li><li><p>Which <code>ip</code> subcommand can be used to configure spanning tree options?</p><p>Similar to managing vlan settings, <code>ip link</code> can configure spanning tree by using the <code>bridge</code> type. The example shows adding a virtual interface with a STP priority of 50:</p><pre tabindex="0"><code># <strong>ip link add link enp0s9 name enp0s9.50 type bridge priority 50</strong></code></pre></li></ol></section>
+

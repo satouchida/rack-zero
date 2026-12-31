@@ -299,5 +299,11 @@
         button('Back to Exam Mode', home, { class: 'is-main' })))], { focus: heading });
   }
 
-  home();
+  // Learning Mode links to the questions of one objective, for example ?practise=103.2. Back and reload lead to the start screen.
+  const wanted = new URLSearchParams(location.search).get('practise');
+  if (NAMES.has(wanted)) {
+    history.replaceState(null, '', location.pathname);
+    exam = wanted.slice(0, 3) <= '104' ? '101' : '102';
+    practice(X.planPractice(store.load(), { objective: wanted, seed: newSeed() }));
+  } else home();
 })();

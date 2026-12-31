@@ -22,5 +22,5 @@
 [data-fold="book"] .start { grid-template-columns: var(--fold-start) var(--fold-rest); column-gap: calc(var(--fold-end) - var(--fold-start)); }
 /* Half open like a laptop: the choices lie below the crease. */
 [data-fold="table"] .start { grid-template: "head art" var(--fold-start) "choices choices" 1fr / 1fr 1fr; row-gap: calc(var(--fold-end) - var(--fold-start)); }
-[data-fold="table"] .start .ready-modes { grid-template-columns: repeat(3, 1fr); }
+[data-fold="table"] .start .ready-modes { grid-template-columns: repeat(2, 1fr); }
 [data-fold="table"] .start-choices { align-self: start; padding-block-start: 1rem; }

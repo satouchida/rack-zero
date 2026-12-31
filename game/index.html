@@ -29,7 +29,7 @@
       <span id="sec-badge" class="badge is-meter">SEC 100%</span>
     </div>
     <div class="hud-actions">
-      <button id="btn-learn" data-ga-learn="toggle" type="button" aria-pressed="false">Learn: Off</button>
+      <button id="btn-learn" data-ga-learn="toggle" type="button" aria-pressed="false">Tips: Off</button>
       <button id="btn-tutorial" data-ga-tutorial="toggle" type="button" aria-expanded="false">Tutorial</button>
       <button id="mute" data-ga-audio="mute" type="button" aria-pressed="false">Sound: On</button>
       <button id="pause" type="button">Pause</button>
@@ -142,10 +142,10 @@
       <p id="tut-feedback" hidden></p>
     </aside>
 
-    <aside id="learn-panel" aria-label="LPIC-1 Learning Mode Coach" aria-live="polite" hidden>
+    <aside id="learn-panel" aria-label="Shift tips" aria-live="polite" hidden>
       <div class="learn-head">
         <div class="learn-heading">
-          <span id="learn-badge" class="badge learn-badge">Learning Mode</span>
+          <span id="learn-badge" class="badge learn-badge">Shift Tips</span>
           <span id="learn-topic" class="badge badge-stage">OS Discovery</span>
           <span id="learn-distro-ref" class="learn-distro-ref">Probe blade to see distro tools.</span>
         </div>
@@ -198,6 +198,7 @@
         <p id="rules" class="visually-hidden">Pick an exam track and start.</p>
       </header>
       <nav class="ready-modes" aria-label="Practice without a shift">
+        <button type="button" id="btn-lessons" data-lessons><strong>Learning Mode</strong> <span>LPI’s official lessons with exercises</span></button>
         <button type="button" id="btn-exam" data-exam><strong>Exam Mode</strong> <span>Timed mock exams and practice questions</span></button>
         <button type="button" id="btn-drills" data-drills><strong>Drills</strong> <span>Short hands-on tasks for every objective</span></button>
         <button type="button" data-ga-progress><strong>My Progress</strong> <span>What is strong and what to repeat</span></button>
@@ -239,7 +240,7 @@
         </div>
         <div class="ready-actions">
           <button type="button" id="btn-ready-tutorial" data-ga-tutorial="start">Tutorial</button>
-          <button type="button" id="btn-ready-learn" data-ga-learn="toggle" aria-pressed="false">Learning Mode: Off</button>
+          <button type="button" id="btn-ready-learn" data-ga-learn="toggle" aria-pressed="false">Shift Tips: Off</button>
           <button type="button" data-new-seed="1">New Random Distros</button>
           <button type="button" id="sound" aria-pressed="false">Sound: On</button>
         </div>
@@ -283,7 +284,7 @@
     <h2 id="menu-title">Shift Paused</h2>
     <div class="menu-actions">
       <button type="button" class="is-main" data-ga-ui="resume">Resume</button>
-      <button type="button" id="btn-menu-learn" data-ga-learn="toggle" aria-pressed="false">Learning Mode: Off</button>
+      <button type="button" id="btn-menu-learn" data-ga-learn="toggle" aria-pressed="false">Shift Tips: Off</button>
       <button type="button" data-ga-ui="reset">Restart Shift</button>
     </div>
   </dialog>

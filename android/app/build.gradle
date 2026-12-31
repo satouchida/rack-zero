@@ -15,7 +15,7 @@ android {
         versionName = "1.0.${versionCode}"
     }
 
-    // Drills, exam mode and progress are not copied: the app packs them from game/ as they are.
+    // Lessons, drills, exam mode and progress are not copied: the app packs them from game/ as they are.
     // It leaves out the shifts and their terminal. start.html is its own start page.
     sourceSets.main.assets.srcDir '../../game'
     androidResources.ignoreAssetsPattern = '!index.html:!main.js:!rules.js:!host.js:!shell-parser.js:!ga-kernel.js:!audio.js:!i18n:!.*'

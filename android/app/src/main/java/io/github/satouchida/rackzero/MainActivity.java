@@ -38,7 +38,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
-/** Shows the drills and the exam mode of the web game from the app's own files. */
+/** Shows the lessons, the drills and the exam mode of the web game from the app's own files. */
 public class MainActivity extends Activity {
     // Google reserves this host for app files. Saved progress belongs to this address, so never change it.
     private static final String HOST = "appassets.androidplatform.net";
@@ -267,7 +267,18 @@ public class MainActivity extends Activity {
 
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-            return !HOST.equals(request.getUrl().getHost());
+            Uri url = request.getUrl();
+            if (HOST.equals(url.getHost())) return false;
+            // The lessons link to web pages. The app has no internet access, so the phone's browser opens them.
+            String scheme = url.getScheme();
+            if (request.hasGesture() && ("https".equals(scheme) || "http".equals(scheme))) {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE));
+                } catch (ActivityNotFoundException e) {
+                    // No browser on this phone.
+                }
+            }
+            return true;
         }
 
         @Override
@@ -280,6 +291,8 @@ public class MainActivity extends Activity {
             if (path.endsWith(".html")) return "text/html";
             if (path.endsWith(".css")) return "text/css";
             if (path.endsWith(".js")) return "text/javascript";
+            if (path.endsWith(".png")) return "image/png";
+            if (path.endsWith(".txt")) return "text/plain";
             if (path.endsWith(".json")) return "application/json";
             if (path.endsWith(".woff2")) return "font/woff2";
             return "application/octet-stream";
