@@ -91,9 +91,13 @@ To build it yourself with the Android SDK installed: `cd android && ./gradlew as
 
 ## Licences
 
+Rack Zero is open source under the [MIT License](LICENSE): its code, drills, exam questions, texts and pictures. You may use, change and pass them on, also in your own projects, as long as the licence notice stays with them. These parts are the work of others and keep their own licences:
+
 - **`game/learn/101`, `game/learn/102` and `game/learn/lessons.js`** are LPI's work, not ours: © 2026 by Linux Professional Institute, [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/), from [learning.lpi.org](https://learning.lpi.org). You may pass them on for free with this notice. You may not use them commercially or pass on changed versions. No licence of this repository covers them. To sell a copy of the game, delete them first. The game around them may be changed freely, as long as the lessons stay as they are. Details are in `game/learn/LICENSE.txt`.
-- **Do not edit the lessons by hand,** not even to correct a mistake. Report mistakes to learning@lpi.org. When LPI publishes new PDF files, run `tools/lpi-lessons.py` on them. It checks every letter of the result against the PDF and writes nothing if they differ.
-- **`game/fonts`** has the SIL Open Font License.
+- **Do not edit the lessons by hand,** not even to correct a mistake. Report mistakes to learning@lpi.org. When LPI publishes new PDF files, run `tools/lpi-lessons.py` on them. It checks every letter of the result against the PDF and writes nothing if they differ. Then run `tools/check-lessons.py`, which compares the result with the PDF a second way: words, bold and code text, lists, tables, code blocks, links and pictures. `tests/lessons.sha256` holds a checksum of every file, so the tests fail if one is changed.
+- **`game/fonts`** (Geist) has the SIL Open Font License.
+- **`game/ga-kernel.js`** is from [Game-Anything](https://github.com/HKUDS/Game-Anything), © 2026 Game-Anything contributors, also under the MIT License.
+- **The desktop app** comes with QEMU (GPL version 2, a separate program that the app starts), Electron and xterm.js (both MIT).
 
 ## Tests
 
@@ -108,7 +112,7 @@ node --test "tests/*.test.mjs"
 - `game/` — Playable HTML5 Canvas + SSH terminal simulation (`index.html`, `main.js`, `rules.js`, `host.js`, `shell-parser.js`, `progress.js`, `progress-ui.js`, `art.js`, `drills.js`, `drills-ui.js`, `sandbox.js`, `vi.js`, `drills/`, `audio.js`, `ga-kernel.js`, `fold.js`, `style.css`, `i18n/en.json`) the lesson page (`learn.html`, `learn.css`, `learn.js`, `learn/`) and the exam page (`exam.html`, `exam.css`, `exam-ui.js`, `exam.js`, `exam/`). `rules.js` decides which faults arrive, `host.js` models each server and holds the hints, `shell-parser.js` holds the admin commands and runs typed lines on it with the shell from `sandbox.js`, `progress.js` keeps the saved progress and decides when a fault or drill comes back. `drills/` holds the drills as data, `drills.js` checks answers and picks what comes next, `sandbox.js` is the shell and `vi.js` the editor for them. `exam/` holds the exam questions as data, and `exam.js` builds exams, checks answers and adds up results
 - `desktop/` — Mac and Windows app that runs shifts on real Linux machines. `icon.png` is made from `icon.svg`, the same picture as the Android icon
 - `android/` — Android app with the lessons, drills and exam mode from `game/`: a web view, its own start page (`start.html`), file saving and the Back button. `build.gradle` lists the files of the shifts that it leaves out
-- `tools/lpi-lessons.py` — Turns LPI's PDF files into the lessons in `game/learn/`
+- `tools/lpi-lessons.py` — Turns LPI's PDF files into the lessons in `game/learn/`. `tools/check-lessons.py` compares them with the PDF files independently
 - `tests/` — Command-checking tests (which commands fix, damage, or do nothing), full-shift checks, and checks of every drill. The drill shell and editor are compared with the real bash, GNU tools and vim when those are installed
 - `agents/informed.mjs` — Deterministic reference agent policy for RL & verification suites
 - `design/` — Domain knowledge map (`knowledge.json`), progression beats (`levels.json`), and public LPIC-1 / Linux man-page source excerpts (`sources/`)

@@ -89,9 +89,12 @@
         el('details', {}, el('summary', {}, 'About the materials'), el('div', {},
           el('p', {}, 'Linux Professional Institute wrote these lessons. It did not make this app and does not endorse it.'),
           el('p', {}, 'They have their own licence, CC BY-NC-ND 4.0. You may pass them on for free with this notice, but you may not sell them or pass on changed versions.'),
-          el('p', {}, 'We turned the PDF files into this format. The text is complete and unchanged. Only page headers, page numbers, covers and the table of contents are left out. The buttons for drills and exam questions lead to our own practice.'),
+          el('p', {}, 'We turned the PDF files into this format. The text is complete and unchanged. Only page headers, page numbers, covers, logos and the table of contents are left out.'),
+          el('p', {}, 'Around the text we added a few things of our own: the answers start closed, you can write in the empty boxes, and buttons lead to our drills and exam questions.'),
           el('h3', {}, 'LPI’s own notices'),
-          ...Object.values(L.sources).map((lines) => el('div', { class: 'notice' }, lines.map((t) => el('p', {}, linked(t)))))))),
+          ...Object.values(L.sources).map((lines) => el('div', { class: 'notice' }, lines.map((t) => el('p', {}, linked(t))))),
+          el('h3', {}, 'The rest of Rack Zero'),
+          el('p', {}, 'The app itself, with its drills and exam questions, is open source under the MIT License. ', el('a', { href: 'LICENSE.txt' }, 'Read the licences'))))),
       el('div', { class: 'page' }, el('fieldset', { class: 'choice' }, el('legend', {}, 'Which exam?'), el('div', {}, pick('101'), pick('102'))), list));
     outside(view);
     window.scrollTo(0, 0);
@@ -136,10 +139,13 @@
     article.innerHTML = html[0]; // our own file, made from LPI's PDF
     const heading = article.querySelector('h1');
     heading.tabIndex = -1;
+    const by = el('p', { class: 'by' }, 'From the official LPI Learning Materials, © 2026 by Linux Professional Institute, ',
+      el('a', { href: 'https://creativecommons.org/licenses/by-nc-nd/4.0/' }, 'CC BY-NC-ND 4.0'), '.');
+    heading.after(by);
     if (first) {
       const goals = el('div', {});
       goals.innerHTML = html[1];
-      heading.after(el('details', {}, el('summary', {}, 'Objective, weight and key knowledge areas'), goals));
+      by.after(el('details', {}, el('summary', {}, 'Objective, weight and key knowledge areas'), goals));
     }
     closeAnswers(article);
     boxes(article, id);

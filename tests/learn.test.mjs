@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { Script } from 'node:vm';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -29,6 +31,18 @@ test('every page is there and carries the credit and licence of LPI', () => {
     assert.match(L.sources[exam].join(' '), /^© 2026 by Linux Professional Institute.*by-nc-nd\/4\.0.*disclaims all responsibility/);
   }
   assert.match(read('game/learn/LICENSE.txt'), /Section 3 – License Conditions/);
+});
+
+test("nothing in LPI's files has changed since they were made from the PDFs", () => {
+  const folder = new URL('../game/learn/', import.meta.url);
+  const now = ['lessons.js', ...['101', '102'].flatMap((d) => readdirSync(new URL(`${d}/`, folder)).map((f) => `${d}/${f}`))]
+    .map((f) => `${createHash('sha256').update(readFileSync(new URL(f, folder))).digest('hex')}  ${f}`);
+  assert.deepEqual(now.sort(), read('tests/lessons.sha256').trim().split('\n').sort(), 'The licence allows no changed versions. Make the files with tools/lpi-lessons.py.');
+});
+
+test('the page has no syntax error and names LPI under every title', () => {
+  assert.ok(new Script(read('game/learn.js')));
+  assert.match(read('game/learn.js'), /heading\.after\(by\)/);
 });
 
 test('each lesson says the number that the contents give it', () => {

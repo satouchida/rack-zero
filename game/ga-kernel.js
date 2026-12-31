@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Game-Anything contributors, MIT License (see LICENSE.txt), https://github.com/HKUDS/Game-Anything
 // Game-Anything kernel: turns a pure rules definition into window.__GA__.
 // Runs identically in the browser and inside the headless Node VM env sandbox.
 (function () {

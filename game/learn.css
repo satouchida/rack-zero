@@ -101,6 +101,7 @@ summary { padding: 0.875rem 0; min-block-size: 3rem; cursor: pointer; }
   & summary :is(h2, h3) { display: inline; margin: 0; font-size: 1.125rem; letter-spacing: 0; }
   & details :is(pre, table th) { background: var(--bg); }
 }
+.lpi > .by { font-size: 0.875rem; color: var(--ink-2); }
 .credit { margin-block-start: 3rem; padding-block: 0.5rem; border-block-start: 1px solid var(--line); font-size: 0.875rem; color: var(--ink-2); }
 
 /* A computer shows the contents beside the text. */

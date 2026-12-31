@@ -14,7 +14,7 @@ What this means for you:
   - You may not pass on changed versions, such as corrections, shorter versions or translations.
 
 What Rack Zero did: tools/lpi-lessons.py turned the PDF files into web pages. The text is complete and unchanged. Only
-what belongs to the paper is left out: page headers, footers and numbers, the cover, the pages that only name a topic,
+what belongs to the paper is left out: page headers, footers and numbers, logos, the cover, the pages that only name a topic,
 and the table of contents. Linux Professional Institute did not make Rack Zero and does not endorse it.
 
 LPI's own notice: "While Linux Professional Institute has used good faith efforts to ensure that the information and

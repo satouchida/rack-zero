@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "description": "LPIC-1 practice on real Linux machines",
   "author": "Rack Zero",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "main": "main.mjs",

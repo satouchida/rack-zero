@@ -1,0 +1,37 @@
+Rack Zero is open source under the MIT License below: its code, drills, exam questions, texts and pictures.
+
+These parts are the work of others and keep their own licences:
+
+  learn/101, learn/102 and learn/lessons.js
+      The official LPI Learning Materials, (c) 2026 by Linux Professional Institute, CC BY-NC-ND 4.0.
+      The MIT License does not cover them: they may not be sold or changed. See learn/LICENSE.txt.
+  fonts
+      Geist, (c) 2024 The Geist Project Authors, SIL Open Font License 1.1. See fonts/LICENSE.txt.
+  ga-kernel.js
+      From Game-Anything (https://github.com/HKUDS/Game-Anything), (c) 2026 Game-Anything contributors,
+      also under the MIT License.
+
+------------------------------------------------------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2026 satouchida
+Copyright (c) 2026 Game-Anything contributors (ga-kernel.js)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -8,9 +8,10 @@ The licence of the materials (CC BY-NC-ND 4.0) allows another format but no chan
 only leaves out what belongs to the paper: page headers and footers, page numbers, the cover pages and the table of
 contents. It joins what a page break had cut in two. After that it reads the result back and compares it, letter by
 letter, with the text that Poppler's pdftotext, a different program, finds in the PDF. It stops if anything differs.
+Then run tools/check-lessons.py, which compares more than letters.
 Do not edit the files in game/learn/101 and game/learn/102 by hand.
 """
-import collections, html, html.parser, json, pathlib, re, subprocess, sys
+import collections, hashlib, html, html.parser, json, pathlib, re, subprocess, sys
 import pymupdf
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / 'game' / 'learn'
@@ -26,14 +27,28 @@ def near(a, b, by=1.0):
 
 # ---- One page: lines of text, and the boxes drawn around some of them ----
 
-def read_lines(page):
+def split_at_cells(span, cells):
+    """MuPDF can take the text of two table cells side by side for one piece. The border between them parts it."""
+    y = span['origin'][1]
+    borders = [c.x0 for c in cells if c.y0 <= y <= c.y1]
+    parts = [[]]
+    for c in span['chars']:
+        if parts[-1] and any(parts[-1][-1]['bbox'][0] < b <= c['bbox'][0] for b in borders): parts.append([])
+        parts[-1].append(c)
+    for n, chars in enumerate(parts):
+        if n < len(parts) - 1:
+            while chars and chars[-1]['c'].isspace(): chars.pop()
+        if chars: yield ''.join(c['c'] for c in chars), pymupdf.Rect(chars[0]['bbox']) | pymupdf.Rect(chars[-1]['bbox'])
+
+
+def read_lines(page, cells):
     links = [(pymupdf.Rect(l['from']), l['uri']) for l in page.get_links() if l.get('uri')]
     spans = []
-    for block in page.get_text('dict', flags=FLAGS)['blocks']:
+    for block in page.get_text('rawdict', flags=FLAGS)['blocks']:
         for line in block.get('lines', []):
             for s in line['spans']:
                 y = s['origin'][1]
-                if not s['text'] or not TOP < y < BOTTOM:
+                if not s['chars'] or not TOP < y < BOTTOM:
                     continue
                 font, size = s['font'], round(s['size'], 1)
                 style = set()
@@ -41,11 +56,11 @@ def read_lines(page):
                 if 'Bold' in font: style.add('b')
                 if 'Italic' in font: style.add('i')
                 if size == 6.4: style.add('sup'); y += 5.8
-                box = pymupdf.Rect(s['bbox'])
-                mid = pymupdf.Point((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2)
-                href = next((u for r, u in links if r.contains(mid)), None)
-                spans.append(dict(y=y, x0=box.x0, x1=box.x1, text=s['text'], style=frozenset(style), href=href,
-                                  size=size, sans='Sans-' in font, gray=s['color'] not in (0, 0x333333)))
+                for text, box in split_at_cells(s, cells):
+                    mid = pymupdf.Point((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2)
+                    href = next((u for r, u in links if r.contains(mid)), None)
+                    spans.append(dict(y=y, x0=box.x0, x1=box.x1, text=text, style=frozenset(style), href=href,
+                                      size=size, sans='Sans-' in font, gray=s['color'] not in (0, 0x333333)))
     return spans
 
 
@@ -106,6 +121,7 @@ def add_runs(runs, line, before=None, width=0):
         old, text = plain(runs), plain(new)
         url = runs[-1][2] and runs[-1][2] == new[0][2] and '://' in old
         joined = (url or old[-1:].isspace() or text[:1].isspace() or re.search(r'[^\s-]-$|[(“]$', old)
+                  or 'code' in new[0][1] and re.search(r'(^|\s)--[a-z-]+$', old) and re.match(r'-[a-z]{2}', text)  # --gen|-key
                   or 'code' not in new[0][1] and re.match(r'[.,;:)?!”](?!\w)', text)
                   or 'code' not in runs[-1][1] and re.search(r'\S/$', old))
         # Something without spaces that is too long for a whole line, as in a narrow table, was cut anywhere.
@@ -335,7 +351,9 @@ def convert(exam, path):
     doc = pymupdf.open(path)
     parts, part, imprint = [], None, ''
     for number, page in enumerate(doc, 1):
-        items = items_of(read_lines(page), read_boxes(page), LEFT, RIGHT)
+        boxes = read_boxes(page)
+        cells = [c for b in boxes if b['kind'] == 'table' for row in b['rows'] for c in row]
+        items = items_of(read_lines(page, cells), boxes, LEFT, RIGHT)
         first = next((i for i in items if i['kind'] == 'text'), None)
         title = plain(runs_of(first)) if first else ''
         size = first['rows'][0][0]['size'] if first else 0
@@ -444,6 +462,9 @@ def main():
         (OUT / name).parent.mkdir(parents=True, exist_ok=True)
         (OUT / name).write_bytes(data if isinstance(data, bytes) else data.encode())
     (OUT / 'lessons.js').write_text('// Made by tools/lpi-lessons.py. The titles and notices are LPI\'s, see LICENSE.txt.\nwindow.RackLessons = ' + json.dumps(index, ensure_ascii=False, indent=1) + ';\n')
+    # tests/learn.test.mjs compares these, so nobody changes LPI's text by accident.
+    made = sorted([*OUT.glob('10?/*'), OUT / 'lessons.js'])
+    (OUT.parent.parent / 'tests' / 'lessons.sha256').write_text(''.join(f'{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.relative_to(OUT).as_posix()}\n' for f in made))
     print(f"\n{len(index['lessons'])} pages and {len(files) - len(index['lessons'])} pictures. Every letter and its order match the PDFs.")
 
 
