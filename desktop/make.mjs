@@ -26,34 +26,42 @@ export function missing(dir) {
   return { names, size: names.reduce((sum, d) => sum + IMAGES[d].size, 0) };
 }
 
-async function fetched(url, headers, method = 'GET') {
+// A server that says nothing for this long will not go on by itself.
+const SILENCE = 60000;
+
+async function fetched(url, headers, method = 'GET', signal = AbortSignal.timeout(SILENCE)) {
   // Without this a server may send a packed copy, which has another size and checksum.
-  const r = await fetch(url, { method, headers: { 'Accept-Encoding': 'identity', ...headers }, cache: 'no-store' });
+  const r = await fetch(url, { method, signal, headers: { 'Accept-Encoding': 'identity', ...headers }, cache: 'no-store' });
   if (!r.ok) throw new Error(`${new URL(url).host} answers with HTTP ${r.status}`);
   return r;
 }
 
-// Goes on where an earlier try stopped, also when the server breaks off in the middle, as archives often do.
-export async function download(url, file, tell, pause = 3000) {
+// Goes on where an earlier try stopped, also when the server breaks off or goes silent in the middle, as archives often do.
+export async function download(url, file, tell, pause = 3000, silence = SILENCE) {
   const size = Number((await fetched(url, {}, 'HEAD')).headers.get('content-length'));
   let at = fs.existsSync(file) ? fs.statSync(file).size : 0;
   if (at > size) at = 0;
   for (let stuck = 0; !size || at < size;) {
-    const from = at; let trouble;
+    const from = at; let trouble; let timer;
+    const quiet = new AbortController();
+    const alive = () => { clearTimeout(timer); timer = setTimeout(() => quiet.abort(new Error('it went silent')), silence); };
     try {
-      const r = await fetched(url, at ? { Range: `bytes=${at}-` } : {});
+      alive();
+      const r = await fetched(url, at ? { Range: `bytes=${at}-` } : {}, 'GET', quiet.signal);
       if (r.status !== 206) at = 0;
       const out = fs.createWriteStream(file, { flags: at ? 'a' : 'w' });
       try {
         for await (const chunk of r.body) {
           await new Promise((done, fail) => { out.write(chunk, (e) => (e ? fail(e) : done())); });
           tell(at += chunk.length, size);
+          alive();
         }
       } finally { await new Promise((done) => { out.end(done); }); }
       if (!size) return;
-    } catch (e) { if (e.code === 'ENOSPC') throw new Error('the disk is full'); trouble = e; }
+    } catch (e) { if (e.code === 'ENOSPC') throw new Error('the disk is full'); trouble = e; } finally { clearTimeout(timer); }
     if (at >= size && size) return;
-    stuck = at > from ? 0 : stuck + 1;
+    // A few bytes for each try would take forever.
+    stuck = at - from > Math.min(1e6, size / 100) ? 0 : stuck + 1;
     if (stuck === 5) throw new Error(`${new URL(url).host} breaks off the download${trouble ? ` (${trouble.message})` : ''}`);
     await new Promise((done) => { setTimeout(done, pause); });
   }
