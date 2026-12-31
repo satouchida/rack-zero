@@ -49,11 +49,15 @@ if not any('My Progress' in x for x,_ in texts()):
 else: tap('My Progress')
 shot('3-cover-progress')
 for _ in range(14): sh('input swipe 500 1500 500 500 120')
-time.sleep(2); tap('Export File'); time.sleep(3)
-b=[x for x in texts() if x[0].lower()=='save']; a=list(map(int,re.findall(r'\d+',b[0][1]))); sh(f'input tap {(a[0]+a[2])//2} {(a[1]+a[3])//2}'); time.sleep(4)
+time.sleep(2); tap('Export File')
+for _ in range(10):
+    time.sleep(2); b=[x for x in texts() if x[0].lower()=='save']
+    if b: break
+shot('3b-export'); print(b,focus())
+if b: a=list(map(int,re.findall(r'\d+',b[0][1]))); sh(f'input tap {(a[0]+a[2])//2} {(a[1]+a[3])//2}'); time.sleep(4)
 f=sh('cat /sdcard/*/rack-zero-progress.json'); check('export file',f.startswith('{') and 'attempts' in f)
 tap('Import File'); time.sleep(3); tap('rack-zero-progress.json'); time.sleep(2); check('import',wait('Imported and joined',3)); back()
-sh('wm size 1968x2184'); sh("settings put global display_features 'fold-[984,0,984,2184]-flat'"); time.sleep(5); shot('4-inner-start')
+sh('am force-stop '+P); sh('wm size 1968x2184'); start(); sh("settings put global display_features 'fold-[984,0,984,2184]-flat'"); time.sleep(8); shot('4-inner-start')
 b=wait('Short hands-on',3); check('open: choices right of the crease',b and int(re.findall(r'\d+',b)[0])>=984)
 tap('Drills'); shot('5-inner-drills'); back(); sh('wm size 1080x2520'); sh("settings put global display_features ''"); time.sleep(4)
 back(); check('back leaves the app',P not in focus()); 
