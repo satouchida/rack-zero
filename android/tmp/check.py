@@ -24,6 +24,12 @@ def focus(): return sh('dumpsys activity activities | grep -m1 -i resumedactivit
 def check(name,ok): print('PASS' if ok else 'FAIL',name,flush=True)
 import base64,glob,io
 from PIL import Image
+import atexit
+def dump():
+    for f in sorted(glob.glob('shots/*.png')):
+        i=Image.open(f).convert('RGB'); i.thumbnail((560,1000)); b=io.BytesIO(); i.save(b,'JPEG',quality=60); d=base64.b64encode(b.getvalue()).decode()
+        for k in range(0,len(d),4000): print('IMG',f[6:-4],d[k:k+4000])
+atexit.register(dump)
 def start(): sh(f'am start -W -n {P}/.MainActivity'); time.sleep(6)
 sh('wm density 420'); sh('wm size 1080x2520'); subprocess.run('mkdir -p shots; adb install old.apk',shell=True)
 start(); check('old app has the shifts',wait('Start Shift',3)); tap('Drills'); tap('Exam 101-500')
@@ -36,7 +42,12 @@ print(subprocess.run('adb install -r new.apk; adb logcat -c',shell=True,capture_
 start(); shot('1-cover-start'); check('new start page',wait('Short hands-on',3)); t=str(texts()); check('no shift',not re.search('shift|terminal|ssh',t,re.I)); print(t)
 tap('Drills'); shot('2-cover-drills'); print([x for x in texts() if 'tried' in x[0]]); check('update kept the drill',wait('1 of 176 drills tried',3))
 back(); check('back closes drills',wait('Exam Mode',3)); tap('Exam Mode'); check('update kept the open exam',wait('Continue Exam',3)); check('link text',wait('Back to Start',1))
-back(); check('back to start page',wait('My Progress',3)); tap('My Progress'); shot('3-cover-progress')
+back(); shot('2b-back-from-exam'); check('back to start page',wait('My Progress',3))
+if not any('My Progress' in x for x,_ in texts()):
+    print([(n['class'],n['text'],n['content-desc'],n['bounds']) for n in nodes()])
+    sh('input tap 540 2150'); time.sleep(3); shot('2c-tapped'); print('after tap',texts()[:12]); check('buttons work by touch',wait('Weakest objectives',2))
+else: tap('My Progress')
+shot('3-cover-progress')
 for _ in range(14): sh('input swipe 500 1500 500 500 120')
 time.sleep(2); tap('Export File'); time.sleep(3)
 b=[x for x in texts() if x[0].lower()=='save']; a=list(map(int,re.findall(r'\d+',b[0][1]))); sh(f'input tap {(a[0]+a[2])//2} {(a[1]+a[3])//2}'); time.sleep(4)
@@ -48,6 +59,3 @@ tap('Drills'); shot('5-inner-drills'); back(); sh('wm size 1080x2520'); sh("sett
 back(); check('back leaves the app',P not in focus()); 
 sh('input keyevent 3'); time.sleep(3); sh('input swipe 540 2000 540 500 200'); time.sleep(3); shot('6-launcher')
 print(subprocess.run('adb logcat -d | grep -iE "chromium.*(error|uncaught)|AndroidRuntime" | head -30',shell=True,capture_output=True,text=True).stdout)
-for f in sorted(glob.glob('shots/*.png')):
-    i=Image.open(f).convert('RGB'); i.thumbnail((560,1000)); b=io.BytesIO(); i.save(b,'JPEG',quality=60); d=base64.b64encode(b.getvalue()).decode()
-    for k in range(0,len(d),4000): print('IMG',f[6:-4],d[k:k+4000])

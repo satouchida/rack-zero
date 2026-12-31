@@ -19,6 +19,6 @@ jobs:
           curl -fsSL -o old.apk https://github.com/satouchida/rack-zero/releases/latest/download/rack-zero.apk && ls -l *.apk
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          python3 -c 'import PIL' || sudo apt-get install -y python3-pil
+          sudo apt-get install -y -q python3-pil >/dev/null
       - uses: reactivecircus/android-emulator-runner@v2
         with: { api-level: 36, target: google_apis, arch: x86_64, profile: pixel_6, disable-animations: true, script: python3 android/tmp/check.py }
