@@ -30,7 +30,7 @@ app.whenReady().then(() => {
     webPreferences: { preload: path.join(here, 'preload.cjs'), contextIsolation: true, sandbox: true, spellcheck: false },
   });
   window.setMenuBarVisibility(false);
-  window.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) shell.openExternal(url); return { action: 'deny' }; });
+  window.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   window.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('rack://game/')) e.preventDefault(); });
 
   const accel = process.env.RACK_ACCEL;

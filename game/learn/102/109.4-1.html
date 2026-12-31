@@ -1,0 +1,177 @@
+<!-- © 2026 by Linux Professional Institute: Learning Materials, “LPIC-1 (102) (Version 5.0)”. CC BY-NC-ND 4.0, not under the licence of this repository. See ../LICENSE.txt. Made by tools/lpi-lessons.py; do not edit. -->
+<h1>109.4 Lesson 1</h1><div class="table" tabindex="0"><table><tbody><tr><td><strong>Certificate:</strong></td><td>LPIC-1</td></tr><tr><td><strong>Version:</strong></td><td>5.0</td></tr><tr><td><strong>Topic:</strong></td><td>109 Networking Fundamentals</td></tr><tr><td><strong>Objective:</strong></td><td>109.4 Configure client side DNS</td></tr><tr><td><strong>Lesson:</strong></td><td>1 of 1</td></tr></tbody></table></div><section><h2>Introduction</h2><p>This lesson covers configuring client side name resolution and how to use a few CLI name resolution tools.</p><p>Remembering and maintaining IP addresses, UIDs, and GIDs, and other numbers for everything isn’t feasible. Name resolution services translate easy to remember names to numbers and vice versa. This lesson focuses on host name resolution, but a similar process happens for user names, group names, port numbers, and several others.</p><h3>Name Resolution Process</h3><p>Programs that resolve names to numbers almost always use functions provided by the standard C library, which on Linux systems is the GNU project’s glibc. The first things these functions do is read the file <code>/etc/nsswitch.conf</code> for instructions on how to resolve that type of name. This lesson is focused on host name resolution, but the same process applies to other types of name resolution as well. Once the process reads <code>/etc/nsswitch.conf</code>, it looks up the name in the manner specified. Since <code>/etc/nsswitch.conf</code> supports plugins, what comes next could be anything. After the function is done looking up the name or number, it returns the result to the calling process.</p><h3>DNS Classes</h3><p>DNS has three record classes, IN, HS, and CH. In this lesson, all DNS queries will be of type IN. The IN class is for internet addresses using the TCP/IP stack. CH is for ChaosNet, which is a network technology that was short lived and is no longer in use. The HS class is for Hesiod. Hesiod is a way to store things like passwd and group entries in DNS. Hesiod is beyond the scope of this lesson.</p><h4>Understanding <code>/etc/nsswitch.conf</code></h4><p>The best way to learn about this file is to read the man page that is part of the Linux man-pages project. It is available on most systems. It can be accessed with the command <code>man nsswitch.conf</code>. Alternatively, it can be found at <a href="https://man7.org/linux/man-pages/dir_section_5.html">https://man7.org/linux/man-pages/dir_section_5.html</a></p><p>Below is a simple example of <code>/etc/nsswitch.conf</code> from its man page:</p><pre tabindex="0"><code>           passwd:         compat
+           group:          compat
+           shadow:         compat
+
+           hosts:          dns [!UNAVAIL=return] files
+           networks:       nis [NOTFOUND=return] files
+           ethers:         nis [NOTFOUND=return] files
+           protocols:      nis [NOTFOUND=return] files
+           rpc:            nis [NOTFOUND=return] files
+           services:       nis [NOTFOUND=return] files
+           # This is a comment. It is ignored by the resolution functions.</code></pre><p>The file is organized into columns. The far left column is the type of name database. The rest of the columns are the methods the resolution functions should use to lookup a name. The methods are followed by the functions from left to right. Columns with <code>[]</code> are used to provide some limited conditional logic to the column immediately to the left of it.</p><p>Suppose a process is trying to resolve the host name <code>learning.lpi.org</code>. It would make an appropriate C library call (most likely <code>gethostbyname</code>). This function will then read <code>/etc/nsswitch.conf</code>. Since the process is looking up a host name, it will find the line starting with <code>hosts</code>. It would then attempt to use DNS to resolve the name. The next column, <code>[!UNAVAIL=return]</code> means that if the service is <em>not</em> unavailable, then do not try the next source, i.e., if DNS is available, stop trying to resolve the host name even if the name servers are unable to. If DNS is unavailable, then continue on to the next source. In this case, the next source is <code>files</code>.</p><p>When you see a column in the format <code>[result=action]</code>, it means that when a resolver lookup of the column to the left of it is <code>result</code>, then <code>action</code> is performed. If <code>result</code> is preceded with a <code>!</code>, it means if the result is not <code>result</code>, then perform <code>action</code>. For descriptions of the possible results and actions, see the man page.</p><p>Now suppose a process is trying to resolve a port number to a service name. It would read the <code>services</code> line. The first source listed is NIS. NIS stands for <em>Network Information Service</em> (it is sometimes referred to as yellow pages). It is an old service that allowed central management of things such as users. It is rarely used anymore due to its weak security. The next column <code>[NOTFOUND=return]</code> means that if the lookup succeeded but the service was not found to stop looking. If the aforementioned condition does not apply, use local files.</p><p>Anything to the right of <code>#</code> is a comment and ignored.</p><h4>The <code>/etc/resolv.conf</code> File</h4><p>The file <code>/etc/resolv.conf</code> is used to configure host resolution via DNS. Some distributions have startup scripts, daemons, and other tools that write to this file. Keep this in mind when manually editing this file. Check your distribution and any network configuration tools documentation if this is the case. Some tools, such as Network Manager will leave a comment in the file letting you know that manual changes will be overwritten.</p><p>As with <code>/etc/nsswitch.conf</code>, there is a man page associated with the file. It can be accessed with the command <code>man resolv.conf</code> or at <a href="https://man7.org/linux/man-pages/man5/resolv.conf.5.html">https://man7.org/linux/man-pages/man5/resolv.conf.5.html</a>.</p><p>The file format is rather straight forward. In the far left column, you have the option <code>name</code>. The rest of the columns on the same line are the option’s value.</p><p>The most common option is the <code>nameserver</code> option. It is used to specify the IPv4 or IPv6 address of a DNS server. As of the date of this writing, you can specify up to three name servers. If your <code>/etc/resolv.conf</code> does not have a <code>nameserver</code> option, your system will by default use the name server on the local machine.</p><p>Below is a simple example file that is representative of common configurations:</p><pre tabindex="0"><code>search lpi.org
+nameserver 10.0.0.53
+nameserver fd00:ffff::2:53</code></pre><p>The <code>search</code> option is used to allow short form searches. In the example, a single search domain of <code>lpi.org</code> is configured. This means that any attempt to resolve a host name without a domain portion will have <code>.lpi.org</code> appended before the search. For example, if you were to try to search for a host named <code>learning</code>, the resolver would search for <code>learning.lpi.org</code>. You can have up to six search domains configured.</p><p>Another common option is the <code>domain</code> option. This is used to set your local domain name. If this option is missing, this defaults to everything after the first <code>.</code> in the machine’s host name. If the host name does not contain a <code>.</code>, it is assumed that the machine is part of the root domain. Like <code>search</code>, <code>domain</code> can be used for short name searches.</p><p>Keep in mind that <code>domain</code> and <code>search</code> are mutually exclusive. If both are present, the last instance in the file is used.</p><p>There are several options that can be set to affect the behavior of the resolver. To set these, use the <code>options</code> keyword, followed by the name of the option to set, and if applicable, a <code>:</code> followed by the value. Below is an example of setting the timeout option, which is the length of time in seconds the resolver will wait for a name server before giving up:</p><pre tabindex="0"><code>option timeout:3</code></pre><p>There are other options to <code>resolv.conf</code>, but these are the most common.</p><h4>The <code>/etc/hosts</code> File</h4><p>The file <code>/etc/hosts</code> is used to resolve names to IP addresses and vice versa. Both IPv4 and IPv6 are supported. The left column is the IP address, the rest are names associated with that address. The most common use for <code>/etc/hosts</code> is for hosts and addresses where DNS is not possible, such as loop back addresses. In the example below, IP addresses of critical infrastructure components are defined.</p><p>Here is a realistic example of an <code>/etc/hosts</code> file:</p><pre tabindex="0"><code>127.0.0.1       localhost
+127.0.1.1       proxy
+::1             localhost ip6-localhost ip6-loopback
+ff02::1         ip6-allnodes
+ff02::2         ip6-allrouters
+
+10.0.0.1        gateway.lpi.org gateway gw
+fd00:ffff::1    gateway.lpi.org gateway gw
+
+10.0.1.53       dns1.lpi.org
+fd00:ffff::1:53 dns1.lpi.org
+10.0.2.53       dns2.lpi.org
+fd00:ffff::2:53 dns2.lpi.org</code></pre><h4>systemd-resolved</h4><p>Systemd provides a service called <code>systemd-resolved</code>. It provides mDNS, DNS, and LLMNR. When it is running, it listens for DNS requests on <code>127.0.0.53</code>. It does <em>not</em> provide a full fledged DNS server. Any DNS requests it receives are looked up by querying servers configured in <code>/etc/systemd/resolv.conf</code> or <code>/etc/resolv.conf</code>. If you wish to use this, use <code>resolve</code> for <code>hosts</code> in <code>/etc/nsswitch.conf</code>. Keep in mind that the OS package that has the <code>systemd-resolved</code> library may not be installed by default.</p><h3>Name Resolution Tools</h3><p>There are many tools available to Linux users for name resolution. This lesson covers three. One, <code>getent</code>, is useful for seeing how real world requests will resolve. Another command is <code>host</code>, which is useful for simple DNS queries. A program called <code>dig</code> is useful for complex DNS operations that can aid with troubleshooting DNS server problems.</p><h4>The <code>getent</code> Command</h4><p>The <code>getent</code> utility is used to display entries from name service databases. It can retrieve records from any source configurable by <code>/etc/nsswitch.conf</code>.</p><p>To use <code>getent</code>, follow the command with the type of name you wish to resolve and optionally a specific entry to lookup. If you only specify the type of name, <code>getent</code> will attempt to display all entries of that data type:</p><pre tabindex="0"><code>$ <strong>getent hosts</strong>
+127.0.0.1       localhost
+127.0.1.1       proxy
+10.0.1.53       dns1.lpi.org
+10.0.2.53       dns2.lpi.org
+127.0.0.1       localhost ip6-localhost ip6-loopback
+$ <strong>getent hosts dns1.lpi.org</strong>
+fd00:ffff::1:53 dns1.lpi.org</code></pre><p>Starting with glibc version 2.2.5, you can force <code>getent</code> to use a specific data source with the <code>-s</code> option. The example below demonstrates this:</p><pre tabindex="0"><code>$ <strong>getent -s files hosts learning.lpi.org</strong>
+::1             learning.lpi.org
+$ <strong>getent -s dns hosts learning.lpi.org</strong>
+208.94.166.198  learning.lpi.org</code></pre><h4>The <code>host</code> Command</h4><p><code>host</code> is a simple program for looking up DNS entries. With no options, if <code>host</code> is given a name, it returns the A, AAAA, and MX record sets. If given an IPv4 or IPv6 address, it outputs the PTR record if one is available:</p><pre tabindex="0"><code>$ <strong>host wikipedia.org</strong>
+wikipedia.org has address 208.80.154.224
+wikipedia.org has IPv6 address 2620:0:861:ed1a::1
+wikipedia.org mail is handled by 10 mx1001.wikimedia.org.
+wikipedia.org mail is handled by 50 mx2001.wikimedia.org.
+$ <strong>host 208.80.154.224</strong>
+224.154.80.208.in-addr.arpa domain name pointer text-lb.eqiad.wikimedia.org.</code></pre><p>If you are looking for a specific record type, you can use <code>host -t</code>:</p><pre tabindex="0"><code>$ <strong>host -t NS lpi.org</strong>
+lpi.org name server dns1.easydns.com.
+lpi.org name server dns3.easydns.ca.
+lpi.org name server dns2.easydns.net.
+$ <strong>host -t SOA lpi.org</strong>
+lpi.org has SOA record dns1.easydns.com. zone.easydns.com. 1593109612 3600 600 1209600 300</code></pre><p><code>host</code> can also be used to query a specific name server if you do not wish to use the ones in <code>/etc/resolv.conf</code>. Simply add the IP address or host name of the server you wish to use as the last argument:</p><pre tabindex="0"><code>$ <strong>host -t MX lpi.org dns1.easydns.com</strong>
+Using domain server:
+Name: dns1.easydns.com
+Address: 64.68.192.10#53
+Aliases:
+
+lpi.org mail is handled by 10 aspmx4.googlemail.com.
+lpi.org mail is handled by 10 aspmx2.googlemail.com.
+lpi.org mail is handled by 5 alt1.aspmx.l.google.com.
+lpi.org mail is handled by 0 aspmx.l.google.com.
+lpi.org mail is handled by 10 aspmx5.googlemail.com.
+lpi.org mail is handled by 10 aspmx3.googlemail.com.
+lpi.org mail is handled by 5 alt2.aspmx.l.google.com.</code></pre><h4>The <code>dig</code> Command</h4><p>Another tool for querying DNS servers is <code>dig</code>. This command is much more verbose than <code>host</code>. By default, <code>dig</code> queries for A records. It is probably too verbose for simply looking up an IP address or host name. <code>dig</code> will work for simple lookups, but it is more suited for troubleshooting DNS server configuration:</p><pre tabindex="0"><code>$ <strong>dig learning.lpi.org</strong>
+
+; &lt;&lt;&gt;&gt; DiG 9.11.5-P4-5.1+deb10u1-Debian &lt;&lt;&gt;&gt; learning.lpi.org
+;; global options: +cmd
+;; Got answer:
+;; -&gt;&gt;HEADER&lt;&lt;- opcode: QUERY, status: NOERROR, id: 63004
+;; flags: qr rd ra; QUERY: 1, ANSWER: 1, AUTHORITY: 3, ADDITIONAL: 5
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 4096
+; COOKIE: ca7a415be1cec45592b082665ef87f3483b81ddd61063c30 (good)
+;; QUESTION SECTION:
+;learning.lpi.org.      IN  A
+
+;; ANSWER SECTION:
+learning.lpi.org.   600 IN  A   208.94.166.198
+
+;; AUTHORITY SECTION:
+lpi.org.        86400   IN  NS  dns2.easydns.net.
+lpi.org.        86400   IN  NS  dns1.easydns.com.
+lpi.org.        86400   IN  NS  dns3.easydns.ca.
+
+;; ADDITIONAL SECTION:
+dns1.easydns.com.   172682  IN  A   64.68.192.10
+dns2.easydns.net.   170226  IN  A   198.41.222.254
+dns1.easydns.com.   172682  IN  AAAA    2400:cb00:2049:1::a29f:1835
+dns2.easydns.net.   170226  IN  AAAA    2400:cb00:2049:1::c629:defe
+
+;; Query time: 135 msec
+;; SERVER: 192.168.1.20#53(192.168.1.20)
+;; WHEN: Sun Jun 28 07:29:56 EDT 2020
+;; MSG SIZE  rcvd: 266</code></pre><p>As you can see, <code>dig</code> provides a lot of information. The output is divided into sections. The first section displays information about the version of <code>dig</code> installed and the query sent, along with any options used for the command. Next it shows information about the query and the response.</p><p>The next section shows information about EDNS extensions used and the query. In the example, the cookie extension is used. <code>dig</code> is looking for an A record for <code>learning.lpi.org</code>.</p><p>The next section shows the result of the query. The number in the second column is the TTL of the resource in seconds.</p><p>The rest of the output provides information about the domain’s name servers, including the NS records for the server along with the A and AAAA records of the servers in the domain’s NS record.</p><p>Like <code>host</code>, you can specify a record type with the <code>-t</code> option:</p><pre tabindex="0"><code>$ <strong>dig -t SOA lpi.org</strong>
+
+; &lt;&lt;&gt;&gt; DiG 9.11.5-P4-5.1+deb10u1-Debian &lt;&lt;&gt;&gt; -t SOA lpi.org
+;; global options: +cmd
+;; Got answer:
+;; -&gt;&gt;HEADER&lt;&lt;- opcode: QUERY, status: NOERROR, id: 16695
+;; flags: qr rd ra; QUERY: 1, ANSWER: 1, AUTHORITY: 3, ADDITIONAL: 6
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 4096
+; COOKIE: 185c67140a63baf46c4493215ef8906f7bfbe15bdca3b01a (good)
+;; QUESTION SECTION:
+;lpi.org.           IN  SOA
+
+;; ANSWER SECTION:
+lpi.org.        600 IN  SOA dns1.easydns.com. zone.easydns.com. 1593109612 3600 600 1209600
+300
+
+;; AUTHORITY SECTION:
+lpi.org.        81989   IN  NS  dns1.easydns.com.
+lpi.org.        81989   IN  NS  dns2.easydns.net.
+lpi.org.        81989   IN  NS  dns3.easydns.ca.
+
+;; ADDITIONAL SECTION:
+dns1.easydns.com.   168271  IN  A   64.68.192.10
+dns2.easydns.net.   165815  IN  A   198.41.222.254
+dns3.easydns.ca.    107 IN  A   64.68.196.10
+dns1.easydns.com.   168271  IN  AAAA    2400:cb00:2049:1::a29f:1835
+dns2.easydns.net.   165815  IN  AAAA    2400:cb00:2049:1::c629:defe
+
+;; Query time: 94 msec
+;; SERVER: 192.168.1.20#53(192.168.1.20)
+;; WHEN: Sun Jun 28 08:43:27 EDT 2020
+;; MSG SIZE  rcvd: 298</code></pre><p>Dig has many options to fine tune both the output and query sent to the server. These options begin with <code>+</code>. One option is the <code>short</code> option, which suppresses all output except the result:</p><pre tabindex="0"><code>$ <strong>dig +short lpi.org</strong>
+65.39.134.165
+$ <strong>dig +short -t SOA lpi.org</strong>
+dns1.easydns.com. zone.easydns.com. 1593109612 3600 600 1209600 300</code></pre><p>Here is an example of turning off the cookie EDNS extension:</p><pre tabindex="0"><code>$ <strong>dig +nocookie -t MX lpi.org</strong>
+
+; &lt;&lt;&gt;&gt; DiG 9.11.5-P4-5.1+deb10u1-Debian &lt;&lt;&gt;&gt; +nocookie -t MX lpi.org
+;; global options: +cmd
+;; Got answer:
+;; -&gt;&gt;HEADER&lt;&lt;- opcode: QUERY, status: NOERROR, id: 47774
+;; flags: qr rd ra; QUERY: 1, ANSWER: 7, AUTHORITY: 3, ADDITIONAL: 5
+
+;; OPT PSEUDOSECTION:
+; EDNS: version: 0, flags:; udp: 4096
+;; QUESTION SECTION:
+;lpi.org.           IN  MX
+
+;; ANSWER SECTION:
+lpi.org.        468 IN  MX  0 aspmx.l.google.com.
+lpi.org.        468 IN  MX  10 aspmx4.googlemail.com.
+lpi.org.        468 IN  MX  10 aspmx5.googlemail.com.
+lpi.org.        468 IN  MX  10 aspmx2.googlemail.com.
+lpi.org.        468 IN  MX  10 aspmx3.googlemail.com.
+lpi.org.        468 IN  MX  5 alt2.aspmx.l.google.com.
+lpi.org.        468 IN  MX  5 alt1.aspmx.l.google.com.
+
+;; AUTHORITY SECTION:
+lpi.org.        77130   IN  NS  dns2.easydns.net.
+lpi.org.        77130   IN  NS  dns3.easydns.ca.
+lpi.org.        77130   IN  NS  dns1.easydns.com.
+
+;; ADDITIONAL SECTION:
+dns1.easydns.com.   76140   IN  A   64.68.192.10
+dns2.easydns.net.   73684   IN  A   198.41.222.254
+dns1.easydns.com.   76140   IN  AAAA    2400:cb00:2049:1::a29f:1835
+dns2.easydns.net.   73684   IN  AAAA    2400:cb00:2049:1::c629:defe
+
+;; Query time: 2 msec
+;; SERVER: 192.168.1.20#53(192.168.1.20)
+;; WHEN: Mon Jun 29 10:18:58 EDT 2020
+;; MSG SIZE  rcvd: 389</code></pre></section>
+<section><h3>Guided Exercises</h3><ol><li><p>What will the command below do?</p><pre tabindex="0"><code>getent group openldap</code></pre></li><li><p>What is the biggest difference between <code>getent</code> and the other tools covered, <code>host</code> and <code>dig</code>?</p><div class="blank"></div></li><li><p>Which option to <code>dig</code> and <code>host</code> is used to specify the type of record you wish to retrieve?</p><div class="blank"></div></li><li><p>Which of the following is a proper <code>/etc/hosts</code> entry?</p><div class="table" tabindex="0"><table><tbody><tr><td><code>::1 localhost</code></td><td></td></tr><tr><td><code>localhost 127.0.0.1</code></td><td></td></tr></tbody></table></div></li><li><p>Which option to <code>getent</code> is used to specify which data source should be used to perform a lookup?</p><div class="blank"></div></li></ol></section>
+<section><h3>Explorational Exercises</h3><ol><li><p>If you were to edit the <code>/etc/resolv.conf</code> below with a text editor, what is likely to happen?</p><pre tabindex="0"><code># Generated by NetworkManager
+nameserver 192.168.1.20</code></pre><div class="table" tabindex="0"><table><tbody><tr><td>The changes will be overwritten by NetworkManager.</td><td></td></tr><tr><td>NetworkManager will update its configuration with your changes.</td><td></td></tr><tr><td>Your changes won’t affect the system.</td><td></td></tr><tr><td>NetworkManager will be disabled.</td><td></td></tr></tbody></table></div></li><li><p>What does the following line in <code>/etc/nsswitch.conf</code> mean:</p><pre tabindex="0"><code>hosts: files [SUCCESS=continue] dns</code></pre></li><li><p>Considering the following <code>/etc/resolv.conf</code> why isn’t the system resolving names through DNS?</p><pre tabindex="0"><code>search lpi.org
+#nameserver fd00:ffff::1:53
+#nameserver 10.0.1.53</code></pre></li><li><p>What does the command <code>dig +noall +answer +question lpi.org</code> do?</p><div class="blank"></div></li><li><p>How can you override the defaults of <code>dig</code> without specifying them on the command line?</p><div class="blank"></div></li></ol></section>
+<section><h2>Summary</h2><p>The <code>getent</code> command is a great tool to see the results of resolver calls. For simple DNS queries, <code>host</code> is easy to use and produces straightforward output. If you need detailed information or need to fine tune a DNS query, <code>dig</code> is most likely your best bet.</p><p>Due to the ability to add shared library plugins and configure the resolver behavior, Linux has excellent support for name and number resolution of various types. The <code>getent</code> program can be used to resolve names using the resolver libraries. <code>host</code> and <code>dig</code> can be used to query DNS servers.</p><p>The file <code>/etc/nsswitch.conf</code> is used to configure the resolver behavior. You are able to change data sources and add some simple conditional logic for name types with multiple sources.</p><p>DNS is configured by editing <code>/etc/resolv.conf</code>. Many distributions have tools that manage this file for you, so make sure to check your system’s documentation if manual changes aren’t persisting.</p><p>The <code>/etc/hosts</code> file is used to resolve host names to IPs and vice versa. It is typically used to define names, such as <code>localhost</code>, that aren’t available through DNS.</p><p>It is possible to leave comments in the configuration files covered in this lesson. Any text to the right of <code>#</code> is ignored by the system.</p></section>
+<section><h3>Answers to Guided Exercises</h3><ol><li><p>What will the command below do?</p><pre tabindex="0"><code>getent group openldap</code></pre><p>It will read <code>/etc/nsswitch.conf</code>, lookup the <code>openldap</code> group from the sources listed, and display information about it if it is found.</p></li><li><p>What is the biggest difference between <code>getent</code> and the other tools covered, <code>host</code> and <code>dig</code>?</p><p><code>getent</code> looks up names using the resolver libraries, the others just query DNS. <code>getent</code> can be used to troubleshoot your <code>/etc/nsswitch.conf</code> and the configuration of name resolution libraries your system is configured to use. <code>host</code> and <code>dig</code> are used to lookup DNS records.</p></li><li><p>Which option to <code>dig</code> and <code>host</code> is used to specify the type of record you wish to retrieve?</p><p>Both programs use <code>-t</code> to specify the type of record you wish to look up.</p></li><li><p>Which of the following is a proper <code>/etc/hosts</code> entry?</p><div class="table" tabindex="0"><table><tbody><tr><td><code>::1 localhost</code></td><td>X</td></tr><tr><td><strong><code>localhost 127.0.0.1</code></strong></td><td></td></tr></tbody></table></div><p><code>::1 localhost</code> is the correct line. The left column is always an IPv4 or IPv6 address.</p></li><li><p>Which option to <code>getent</code> is used to specify which data source should be used to perform a lookup?</p><p>The <code>-s</code> option is used to specify the data source. For example:</p><pre tabindex="0"><code>$ <strong>getent -s files hosts learning.lpi.org</strong>
+192.168.10.25   learning.lpi.org
+$ <strong>getent -s dns hosts learning.lpi.org</strong>
+208.94.166.198  learning.lpi.org</code></pre></li></ol></section>
+<section><h3>Answers to Explorational Exercises</h3><ol><li><p>If you were to edit the <code>/etc/resolv.conf</code> below with a text editor, what is likely to happen?</p><pre tabindex="0"><code># Generated by NetworkManager
+nameserver 192.168.1.20</code></pre><div class="table" tabindex="0"><table><tbody><tr><td>The changes will be overwritten by NetworkManager.</td><td>X</td></tr><tr><td>NetworkManager will update its configuration with your changes.</td><td></td></tr><tr><td>Your changes won’t affect the system.</td><td></td></tr><tr><td>NetworkManager will be disabled.</td><td></td></tr></tbody></table></div></li><li><p>What does the following line in <code>/etc/nsswitch.conf</code> mean:</p><pre tabindex="0"><code>hosts: files [SUCCESS=continue] dns</code></pre><p>Lookups for host names will check your <code>/etc/hosts</code> files first and then DNS. If an entry found is found in files and DNS, the entry in DNS will be used.</p></li><li><p>Considering the following <code>/etc/resolv.conf</code> why isn’t the system resolving names through DNS?</p><pre tabindex="0"><code>search lpi.org
+#nameserver fd00:ffff::1:53
+#nameserver 10.0.1.53</code></pre><p>Both DNS servers are commented out and there is no DNS server running on the local host.</p></li><li><p>What does the command <code>dig +noall +answer +question lpi.org</code> do?</p><p>It looks up the A record for <code>lpi.org</code> and displays only the query and response.</p></li><li><p>How can you override the defaults of <code>dig</code> without specifying them on the command line?</p><p>You create a <code>.digrc</code> file in your home directory.</p></li></ol></section>
+

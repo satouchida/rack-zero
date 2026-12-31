@@ -1,0 +1,200 @@
+<!-- © 2026 by Linux Professional Institute: Learning Materials, “LPIC-1 (102) (Version 5.0)”. CC BY-NC-ND 4.0, not under the licence of this repository. See ../LICENSE.txt. Made by tools/lpi-lessons.py; do not edit. -->
+<h1>110.3 Lesson 2</h1><div class="table" tabindex="0"><table><tbody><tr><td><strong>Certificate:</strong></td><td>LPIC-1</td></tr><tr><td><strong>Version:</strong></td><td>5.0</td></tr><tr><td><strong>Topic:</strong></td><td>110 Security</td></tr><tr><td><strong>Objective:</strong></td><td>110.3 Securing data with encryption</td></tr><tr><td><strong>Lesson:</strong></td><td>2 of 2</td></tr></tbody></table></div><section><h2>Introduction</h2><p>In the previous lesson we learned how to use <em>OpenSSH</em> to encrypt remote login sessions as well as any other subsequent exchange of information. There may be other scenarios where you may want to encrypt files or email so that they reach their recipient safely and free from prying eyes. You may also need to digitally sign those files or messages to prevent them from being tampered with.</p><p>A great tool for these types of uses is the <em>GNU Privacy Guard</em> (aka <em>GnuPG</em> or simply <em>GPG</em>), which is a free and open source implementation of the proprietary <em>Pretty Good Privacy</em> (<em>PGP</em>). <em>GPG</em> uses the <em>OpenPGP</em> standard as defined by the <em>OpenPGP Working Group</em> of the <em>Internet Engineering Task Force</em> (<em>IETF</em>) in RFC 4880. In this lesson we will be reviewing the basics of the <em>GNU Privacy Guard</em>.</p><h3>Perform Basic GnuPG Configuration, Usage and Revocation</h3><p>Just as with SSH, the underlying mechanism to GPG is that of <em>asymmetric cryptography</em> or <em>public-key cryptography</em>. A user generates a key pair which is made up of a <em>private key</em> and a <em>public key</em>. The keys are mathematically related in such a way that what is encrypted by one can only be decrypted by the other. For communication to take place successfully, the user has to send their public key to the intended recipient.</p><h4>GnuPG Configuration and Usage</h4><p>The command to work with GPG is <code>gpg</code>. You can pass it a number of options to carry out different tasks. Let us start by generating a key pair as user <code>carol</code>. For that, you will use the <code>gpg --gen -key</code> command:</p><pre tabindex="0"><code>carol@debian:~$ <strong>gpg --gen-key</strong>
+gpg (GnuPG) 2.2.12; Copyright (C) 2018 Free Software Foundation, Inc.
+This is free software: you are free to change and redistribute it.
+There is NO WARRANTY, to the extent permitted by law.
+
+gpg: directory '/home/carol/.gnupg' created
+gpg: keybox '/home/carol/.gnupg/pubring.kbx' created
+Note: Use "gpg --full-generate-key" for a full featured key generation dialog.
+
+GnuPG needs to construct a user ID to identify your key.
+
+Real name:
+
+(...)</code></pre><p>After informing you — amongst other things — that the configuration directory <code>~/.gnupg</code> and your public keyring <code>~/.gnugpg/pubring.kbx</code> have been created, <code>gpg</code> goes on to ask you to provide your real name and email address:</p><pre tabindex="0"><code>(...)
+Real name: carol
+Email address: carol@debian
+You selected this USER-ID:
+    "carol &lt;carol@debian&gt;"
+
+Change (N)ame, (E)mail, or (O)kay/(Q)uit?</code></pre><p>If you are OK with the resulting <code>USER-ID</code> and press <kbd>O</kbd>, you will be then asked for a passphrase (it is recommended that it has enough complexity):</p><pre tabindex="0"><code>┌──────────────────────────────────────────────────────┐
+│ Please enter the passphrase to                       │
+│ protect your new key                                 │
+│                                                      │
+│ Passphrase:  │
+
+(...)</code></pre><p>Some final messages will be displayed telling you about the creation of other files as well as the keys themselves and then you are done with the key generation process:</p><pre tabindex="0"><code>(...)
+We need to generate a lot of random bytes. It is a good idea to perform
+some other action (type on the keyboard, move the mouse, utilize the
+disks) during the prime generation; this gives the random number
+generator a better chance to gain enough entropy.
+gpg: /home/carol/.gnupg/trustdb.gpg: trustdb created
+gpg: key 19BBEFD16813034E marked as ultimately trusted
+gpg: directory '/home/carol/.gnupg/openpgp-revocs.d' created
+gpg: revocation certificate stored as '/home/carol/.gnupg/openpgp-
+revocs.d/D18FA0021F644CDAF57FD0F919BBEFD16813034E.rev'
+public and secret key created and signed.
+
+pub   rsa3072 2020-07-03 [SC] [expires: 2022-07-03]
+      D18FA0021F644CDAF57FD0F919BBEFD16813034E
+uid                      carol &lt;carol@debian&gt;
+sub   rsa3072 2020-07-03 [E] [expires: 2022-07-03]</code></pre><p>You can now see what is inside the <code>~/.gnupg</code> directory (GPG’s configuration directory):</p><pre tabindex="0"><code>carol@debian:~/.gnupg$ <strong>ls -l</strong>
+total 16
+drwx------ 2 carol carol 4096 Jul  3 23:34 openpgp-revocs.d
+drwx------ 2 carol carol 4096 Jul  3 23:34 private-keys-v1.d
+-rw-r--r-- 1 carol carol 1962 Jul  3 23:34 pubring.kbx
+-rw------- 1 carol carol 1240 Jul  3 23:34 trustdb.gpg</code></pre><p>Let us explain the use of each file:</p><dl><dt><code>openpgp-revocs.d</code></dt><dd><p>The revocation certificate that was created along with the key pair is kept here. The permissions on this directory are quite restrictive as anyone who has access to the certificate could revoke the key (more on key revocation in the next subsection).</p></dd><dt><code>private-keys-v1.d</code></dt><dd><p>This is the directory that keeps your private keys, therefore permissions are restrictive.</p></dd><dt><code>pubring.kbx</code></dt><dd><p>This is your public keyring. It stores your own as well as any other imported public keys.</p></dd><dt><code>trustdb.gpg</code></dt><dd><p>The trust database. This has to do with the concept of <em>Web of Trust</em> (which is outside the scope of this lesson).</p></dd></dl><aside class="note"><strong>NOTE</strong><div><p>The arrival of <em>GnuPG 2.1</em> brought along some significant changes, such as the disappearance of the <code>secring.gpg</code> and <code>pubring.gpg</code> files in favour of <code>private-keys-v1.d</code> and <code>pubring.kbx</code>, respectively.</p></div></aside><p>Once your key pair has been created, you can view your public keys with <code>gpg --list-keys</code> — which will display the contents of your public keyring:</p><pre tabindex="0"><code>carol@debian:~/.gnupg$ <strong>gpg --list-keys</strong>
+/home/carol/.gnupg/pubring.kbx
+------------------------------
+pub   rsa3072 2020-07-03 [SC] [expires: 2022-07-03]
+      D18FA0021F644CDAF57FD0F919BBEFD16813034E
+uid           [ultimate] carol &lt;carol@debian&gt;
+sub   rsa3072 2020-07-03 [E] [expires: 2022-07-03]</code></pre><p>The hexadecimal string <code>D18FA0021F644CDAF57FD0F919BBEFD16813034E</code> is your <em>public key fingerprint</em>.</p><aside class="note"><strong>NOTE</strong><div><p>Apart from the <code>USER-ID</code> (<code>carol</code> in the example), there is also the <code>KEY-ID</code>. The <code>KEY-ID</code> consists of the last 8 hexadecimal digits in your public key fingerprint (<code>6813 034E</code>). You can check your key fingerprint with the command <code>gpg --fingerprint USER-ID</code>.</p></div></aside><h4>Key Distribution and Revocation</h4><p>Now that you have your public key, you should save it (i.e. <em>export</em> it) to a file so that you can make it available to your future recipients. They will then be able to use it to encrypt files or messages intended for you (since you are the only one in posssession of the private key, you will also be the only one able to decrypt and read them). Likewise, your recipients will also use it to decrypt and verify your encrypted or signed messages/files. The command to use is <code>gpg --export</code> followed by the <code>USER-ID</code> and a redirection to the output file name of your choice:</p><pre tabindex="0"><code>carol@debian:~/.gnupg$ <strong>gpg --export carol &gt; carol.pub.key</strong>
+carol@debian:~/.gnupg$ <strong>ls</strong>
+carol.pub.key  openpgp-revocs.d  private-keys-v1.d  pubring.kbx  trustdb.gpg</code></pre><aside class="note"><strong>NOTE</strong><div><p>Passing the <code>-a</code> or <code>--armor</code> option to <code>gpg --export</code>(e.g.: <code>gpg --export --armor carol &gt; carol.pub.key</code>) will create ASCII armored output (instead of the default binary OpenPGP format) which can be safely emailed.</p></div></aside><p>As already noted, you must now send your public key file (<code>carol.pub.key</code>) to the recipient with whom you want to exchange information. For instance, let us send the public key file to <code>ina</code> on remote server <code>halof</code> using <code>scp</code>(<em>secure copy</em>):</p><pre tabindex="0"><code>carol@debian:~/.gnupg$ <strong>scp carol.pub.key ina@halof:/home/ina/</strong>
+Enter passphrase for key '/home/carol/.ssh/id_ecdsa':
+carol.pub.key
+100% 1740   775.8KB/s   00:00
+carol@debian:~/.gnupg$</code></pre><p><code>ina</code> is now in the possession of <code>carol.pub.key</code>. She will use it to encrypt a file and send it to <code>carol</code> in the next section.</p><aside class="note"><strong>NOTE</strong><div><p>Another means of public key distribution is through the use of <em>key servers</em>: you upload your public key to the server with the command <code>gpg --keyserver keyserver-name --send-keys KEY-ID</code> and other users will get (i.e. <em>import</em>) them with <code>gpg --keyserver keyserver-name --recv-keys KEY-ID</code>.</p></div></aside><p>Let us close this section by discussing key revocation. Key revocation should be used when your private keys have been compromised or retired. The first step is to create a revocation certificate by passing <code>gpg</code> the option <code>--gen-revoke</code> followed by the <code>USER-ID</code>. You can precede <code>--gen -revoke</code> with the <code>--output</code> option followed by a destination file name specification to save the resulting certificate into a file (instead of having it printed on the terminal screen). The output messages throughout the revocation process are quite self-explanatory:</p><pre tabindex="0"><code>sonya@debian:~/.gnupg$ <strong>gpg --output revocation_file.asc --gen-revoke sonya</strong>
+
+sec  rsa3072/0989EB7E7F9F2066 2020-07-03 sonya &lt;sonya@debian&gt;
+
+Create a revocation certificate for this key? (y/N) y
+Please select the reason for the revocation:
+  0 = No reason specified
+  1 = Key has been compromised
+  2 = Key is superseded
+  3 = Key is no longer used
+  Q = Cancel
+(Probably you want to select 1 here)
+Your decision? 1
+Enter an optional description; end it with an empty line:
+&gt; My laptop was stolen.
+&gt;
+Reason for revocation: Key has been compromised
+My laptop was stolen.
+Is this okay? (y/N) y
+ASCII armored output forced.
+Revocation certificate created.
+
+Please move it to a medium which you can hide away; if Mallory gets
+access to this certificate he can use it to make your key unusable.
+It is smart to print this certificate and store it away, just in case
+your media become unreadable.  But have some caution:  The print system of
+your machine might store the data and make it available to others!</code></pre><p>The revocation certificate has been saved to the file <code>revocation_file.asc</code> (<code>asc</code> for ASCII format):</p><pre tabindex="0"><code>sonya@debian:~/.gnupg$ <strong>ls</strong>
+openpgp-revocs.d  private-keys-v1.d  pubring.kbx  revocation_file.asc  trustdb.gpg
+sonya@debian:~/.gnupg$ <strong>cat revocation_file.asc</strong>
+-----BEGIN PGP PUBLIC KEY BLOCK-----
+Comment: This is a revocation certificate
+
+iQHDBCABCgAtFiEEiIVjfDnnpieFi0wvnlcN6yLCeHEFAl8ASx4PHQJzdG9sZW4g
+bGFwdG9wAAoJEJ5XDesiwnhxT9YMAKkjQiMpo9Uyiy9hyvukPPSrLcmtAGLk4pKS
+pLZfzA5kxa+HPQwBglAEvfNRR6VMxqXUgUGYC/IAyQQM62oNAcY2PCPrxyJNgVF7
+8l4mMZKvW++5ikjZwyg6WWV0+w6oroeo9qruJFjcu752p4T+9gsHVa2r+KRqcPQe
+aZ65sAvsBJlcsUDZqfWUXg2kQp9mNPCdQuqvDaKRgNCHA1zbzNFzXWVd2X5RgFo5
+nY+tUP8ZQA9DTQPBLPcggICmfLopMPZYB2bft5geb2mMi2oNpf9CNPdQkdccimNV
+aRjqdUP9C89PwTafBQkQiONlsR/dWTFcqprG5KOWQPA7xjeMV8wretdEgsyTxqHp
+v1iRzwjshiJCKBXXvz7wSmQrJ4OfiMDHeS4ipR0AYdO8QCzmOzmcFQKikGSHGMy1
+z/YRlttd6NZIKjf1TD0nTrFnRvPdsZOlKYSArbfqNrHRBQkgirOD4JPI1tYKTffq
+iOeZFx25K+fj2+0AJjvrbe4HDo5m+Q==
+=umI8
+-----END PGP PUBLIC KEY BLOCK-----</code></pre><p>To effectively revoke your private key, you now need to merge the certificate with the key, which is done by importing the revocation certificate file to your keyring:</p><pre tabindex="0"><code>sonya@debian:~/.gnupg$ <strong>gpg --import revocation_file.asc</strong>
+gpg: key 9E570DEB22C27871: "sonya &lt;sonya@debian&gt;" revocation certificate imported
+gpg: Total number processed: 1
+gpg:    new key revocations: 1
+gpg: marginals needed: 3  completes needed: 1  trust model: pgp
+gpg: depth: 0  valid:   1  signed:   0  trust: 0-, 0q, 0n, 0m, 0f, 1u
+gpg: next trustdb check due at 2022-07-04</code></pre><p>List your keys now and you will be informed about your revoked key:</p><pre tabindex="0"><code>sonya@debian:~/.gnupg$ <strong>gpg --list-keys</strong>
+/home/sonya/.gnupg/pubring.kbx
+pub   rsa3072 2020-07-04 [SC] [revoked: 2020-07-04]
+      8885637C39E7A627858B4C2F9E570DEB22C27871
+uid           [ revoked] sonya &lt;sonya@debian&gt;</code></pre><p>Last — but not least — make sure you make the revoked key available to any party that has public keys associated with it (including keyservers).</p><h3>Use GPG to Encrypt, Decrypt, Sign and Verify Files</h3><p>In the previous section, <code>carol</code> sent her public key to <code>ina</code>. We will use it now to discuss how GPG can encrypt, decrypt, sign and verify files.</p><h4>Encrypting and Decrypting Files</h4><p>First, <code>ina</code> must import <code>carol</code>'s public key (<code>carol.pub.key</code>) into her keyring so that she can start working with it:</p><pre tabindex="0"><code>ina@halof:~&gt; <strong>gpg --import carol.pub.key</strong>
+gpg: /home/ina/.gnupg/trustdb.gpg: trustdb created
+gpg: key 19BBEFD16813034E: public key "carol &lt;carol@debian&gt;" imported
+gpg: Total number processed: 1
+gpg:               imported: 1
+ina@halof:~&gt; <strong>gpg --list-keys</strong>
+/home/ina/.gnupg/pubring.kbx
+----------------------------
+pub   rsa3072 2020-07-03 [SC] [expires: 2022-07-03]
+      D18FA0021F644CDAF57FD0F919BBEFD16813034E
+uid           [ unknown] carol &lt;carol@debian&gt;
+sub   rsa3072 2020-07-03 [E] [expires: 2022-07-03]</code></pre><p>Next you will create a file by writing some text into it and then encrypt it using <code>gpg</code> (because you did not sign <code>carol</code>'s key, you will be explicitly asked if you want to use that key):</p><pre tabindex="0"><code>ina@halof:~&gt; <strong>echo "This is the message ..." &gt; unencrypted-message</strong>
+ina@halof:~&gt; <strong>gpg --output encrypted-message --recipient carol --armor --encrypt unencrypted-</strong>
+<strong>message</strong>
+gpg: 0227347CC92A5CB1: There is no assurance this key belongs to the named user
+sub  rsa3072/0227347CC92A5CB1 2020-07-03 carol &lt;carol@debian&gt;
+ Primary key fingerprint: D18F A002 1F64 4CDA F57F  D0F9 19BB EFD1 6813 034E
+      Subkey fingerprint: 9D89 1BF9 39A4 C130 E44B  1135 0227 347C C92A 5CB1
+
+It is NOT certain that the key belongs to the person named
+in the user ID.  If you <strong>really</strong> know what you are doing,
+you may answer the next question with yes.
+
+Use this key anyway? (y/N) y</code></pre><p>Let us break down the <code>gpg</code> command:</p><dl><dt><code>--output encrypted-message</code></dt><dd><p>Filename specification for the encrypted version of the original file (<code>encrypted-message</code> in the example).</p></dd><dt><code>--recipient carol</code></dt><dd><p>Recipient’s <code>USER-ID</code> specification (<code>carol</code> in our example). If not provided, GnuPG will ask for it (unless <code>--default-recipient</code> is specified).</p></dd><dt><code>--armor</code></dt><dd><p>This option produces ASCII armored output, which can be copied into an email.</p></dd><dt><code>--encrypt unencrypted-message</code></dt><dd><p>Filename specification of the original file to encrypt.</p></dd></dl><p>You can now send the <code>encrypted-message</code> to <code>carol</code> on <code>debian</code> using <code>scp</code>:</p><pre tabindex="0"><code>ina@halof:~&gt; <strong>scp encrypted-message carol@debian:/home/carol/</strong>
+carol@debian's password:
+encrypted-message                                                             100%  736
+1.8MB/s   00:00</code></pre><p>If you log in as <code>carol</code> now and try to read the <code>encrypted-message</code>, you will confirm that it is actually encrypted and — therefore — unreadable:</p><pre tabindex="0"><code>carol@debian:~$ <strong>cat encrypted-message</strong>
+-----BEGIN PGP MESSAGE-----
+
+hQGMAwInNHzJKlyxAQv/brJ8Ubs/xya35sbv6kdRKm1C7ONLxL3OueWA4mCs0Y/P
+GBna6ZEUCrMEgl/rCyByj3Yq74kuiTmzxAIRUDdvHfj0TtrOWjVAqIn/fPSfMkjk
+dTxKo1i55tLJ+sj17dGMZDcNBinBTP4U1atuN71A5w7vH+XpcesRcFQLKiSOmYTt
+F7SN3/5x5J6io4ISn+b0KbJgiJNNx+Ne/ub4Uzk4NlK7tmBklyC1VRualtxcG7R9
+1klBPYSld6fTdDwT1Y4MofpyILAiGMZvUR1RXauEKf7OIzwC5gWU+UQPSgeCdKQu
+X7QL0ZIBS0Ug2XKrO1k93lmDjf8PWsRIml6n/hNelaOBA3HMP0b6Ozv1gFeEsFvC
+IxhUYPb+rfuNFTMEB7xIO94AAmWB9N4qknMxdDqNE8WhA728Plw6y8L2ngsplY15
+MR4lIFDpljA/CcVh4BXVe9j0TdFWDUkrFMfaIfcPQwKLXEYJp19XYIaaEazkOs5D
+W4pENN0YOcX0KWyAYX6r0l8BF0rq/HMenQwqAVXMG3s8ATuUOeqjBbR1x1qCvRQP
+CR/3V73aQwc2j5ioQmhWYpqxiro0yKX2Ar/E6rZyJtJYrq+CUk8O3JoBaudknNFj
+pwuRwF1amwnSZ/MZ/9kMKQ==
+=g1jw
+-----END PGP MESSAGE-----</code></pre><p>However, as you are in possession of the private key, you can easily decrypt the message by passing <code>gpg</code> the <code>--decrypt</code> option followed by the path to the encrypted file (the private key’s passphrase will be required):</p><pre tabindex="0"><code>carol@debian:~$ <strong>gpg --decrypt encrypted-message</strong>
+gpg: encrypted with 3072-bit RSA key, ID 0227347CC92A5CB1, created 2020-07-03
+      "carol &lt;carol@debian&gt;"
+This is the message ...</code></pre><p>You can also specify the <code>--output</code> option to save the message into a new unencrypted file:</p><pre tabindex="0"><code>carol@debian:~$ <strong>gpg --output unencrypted-message --decrypt encrypted-message</strong>
+gpg: encrypted with 3072-bit RSA key, ID 0227347CC92A5CB1, created 2020-07-03
+      "carol &lt;carol@debian&gt;"
+carol@debian:~$ <strong>cat unencrypted-message</strong>
+This is the message ...</code></pre><h4>Signing and Verifying Files</h4><p>Apart from encrypting, GPG can also be used to sign files. The <code>--sign</code> option is relevant here. Let us start by creating a new message (<code>message</code>) and signing it with the <code>--sign</code> option (your private key’s passphrase will be required):</p><pre tabindex="0"><code>carol@debian:~$ <strong>echo "This is the message to sign ..." &gt; message</strong>
+carol@debian:~$ <strong>gpg --output message.sig --sign message</strong>
+(...)</code></pre><p>Breakdown of the <code>gpg</code> command:</p><dl><dt><code>--output message</code></dt><dd><p>Filename specification of the signed version of the original file (<code>message.sig</code> in our example).</p></dd><dt><code>--sign message</code></dt><dd><p>Path to original file.</p></dd></dl><aside class="note"><strong>NOTE</strong><div><p>Using <code>--sign</code> the document is compressed and then signed. The output is in binary format.</p></div></aside><p>Next we will transfer the file to <code>ina</code> on <code>halof</code> using <code>scp message.sig ina@halof:/home/ina</code> . Back as <code>ina</code> on <code>halof</code>, you can now verify it by using the <code>--verify</code> option:</p><pre tabindex="0"><code>ina@halof:~&gt; <strong>gpg --verify message.sig</strong>
+gpg: Signature made Sat 04 jul 2020 14:34:41 CEST
+gpg:                using RSA key D18FA0021F644CDAF57FD0F919BBEFD16813034E
+gpg: Good signature from "carol &lt;carol@debian&gt;" [unknown]
+(...)</code></pre><p>If you also want to read the file, you have to decrypt it to a new file (<code>message</code> in our case) using the <code>--output</code> option:</p><pre tabindex="0"><code>ina@halof:~&gt; <strong>gpg --output message --decrypt message.sig</strong>
+gpg: Signature made Sat 04 jul 2020 14:34:41 CEST
+gpg:                using RSA key D18FA0021F644CDAF57FD0F919BBEFD16813034E
+gpg: Good signature from "carol &lt;carol@debian&gt;" [unknown]
+gpg: WARNING: This key is not certified with a trusted signature!
+gpg:          There is no indication that the signature belongs to the owner.
+Primary key fingerprint: D18F A002 1F64 4CDA F57F  D0F9 19BB EFD1 6813 034E
+ina@halof:~&gt; <strong>cat message</strong>
+This is the message to sign ...</code></pre><p><strong>GPG-Agent</strong></p><p>We will round this lesson off by briefly touching upon <code>gpg-agent</code>. <code>gpg-agent</code> is the daemon that manages private keys for GPG (it is started on demand by <code>gpg</code>). To view a summary of the most useful options, run <code>gpg-agent --help</code> or <code>gpg-agent -h</code>:</p><pre tabindex="0"><code>carol@debian:~$ <strong>gpg-agent --help</strong>
+gpg-agent (GnuPG) 2.2.4
+libgcrypt 1.8.1
+Copyright (C) 2017 Free Software Foundation, Inc.
+License GPLv3+: GNU GPL version 3 or later &lt;https://gnu.org/licenses/gpl.html&gt;
+This is free software: you are free to change and redistribute it.
+There is NO WARRANTY, to the extent permitted by law.
+
+Syntax: gpg-agent [options] [command [args]]
+Secret key management for GnuPG
+
+Options:
+
+     --daemon                        run in daemon mode (background)
+     --server                        run in server mode (foreground)
+     --supervised                    run in supervised mode
+ -v, --verbose                       verbose
+ -q, --quiet                         be somewhat more quiet
+ -s, --sh                            sh-style command output
+ -c, --csh                           csh-style command output
+(...)</code></pre><aside class="note"><strong>NOTE</strong><div><p>For more information, consult the <code>gpg-agent</code> man page.</p></div></aside></section>
+<section><h2>Guided Exercises</h2><ol><li><p>Complete the table by providing the correct filename:</p><div class="table" tabindex="0"><table><thead><tr><th scope="col"><strong>Description</strong></th><th scope="col"><strong>Filename</strong></th></tr></thead><tbody><tr><td>Trust database</td><td></td></tr><tr><td>Directory for revocation certificates</td><td></td></tr><tr><td>Directory for private keys</td><td></td></tr><tr><td>Public keyring</td><td></td></tr></tbody></table></div></li><li>Answer the following questions:<ul><li><p>What type of cryptography is used by <em>GnuPG</em>?</p><div class="blank"></div></li><li><p>What are the two main components of public key cryptography?</p><div class="blank"></div></li><li><p>What is the <code>KEY-ID</code> of the public key fingerprint <code>07A6 5898 2D3A F3DD 43E3 DA95 1F3F 3147 FA7F 54C7</code>?</p><div class="blank"></div></li><li><p>What method is used to distribute public keys at a global level?</p><div class="blank"></div></li></ul></li><li>Put the following steps in the right order concerning private key revocation:<ul><li>Make the revoked key available to your correspondents.</li><li>Create a revocation certificate.</li><li><p>Import the revocation certificate to your keyring.</p><p>The correct order is:</p><div class="table" tabindex="0"><table><tbody><tr><td><strong>Step 1</strong>:</td><td></td></tr><tr><td><strong>Step 2</strong>:</td><td></td></tr><tr><td><strong>Step 3</strong>:</td><td></td></tr></tbody></table></div></li></ul></li><li><p>Regarding file encryption, what does the <code>--armor</code> option imply in the command <code>gpg --output encrypted-message --recipient carol --armor --encrypt unencrypted-message</code>?</p><div class="blank"></div></li></ol></section>
+<section><h2>Explorational Exercises</h2><ol><li><p>Most <code>gpg</code> options have both a long and a short version. Complete the table with the corresponding short version:</p><div class="table" tabindex="0"><table><thead><tr><th scope="col"><strong>Long version</strong></th><th scope="col"><strong>Short version</strong></th></tr></thead><tbody><tr><td><code>--armor</code></td><td></td></tr><tr><td><code>--output</code></td><td></td></tr><tr><td><code>--recipient</code></td><td></td></tr><tr><td><code>--decrypt</code></td><td></td></tr><tr><td><code>--encrypt</code></td><td></td></tr><tr><td><code>--sign</code></td><td></td></tr></tbody></table></div></li><li>Answer the following questions concerning key export:<ul><li><p>What command would you use to export all of your public keys to a file called <code>all.key</code>?</p><div class="blank"></div></li><li><p>What command would you use to export all of your private keys to a file called <code>all_private.key</code>?</p><div class="blank"></div></li></ul></li><li><p>What <code>gpg</code> option allows for carrying out most key management related tasks by presenting you with a menu?</p><div class="blank"></div></li><li><p>What <code>gpg</code> option allows you to make a cleartext signature?</p><div class="blank"></div></li></ol></section>
+<section><h2>Summary</h2><p>This lesson has covered the <em>GNU Privacy Guard</em>, an excellent choice to encrypt/decrypt and digitally sign/verify files. You learned:</p><ul><li>how to generate a pair of keys.</li><li>how to list the keys in your keyring.</li><li>the contents of the <code>~/.gnupg</code> directory.</li><li>what <code>USER-ID</code> and <code>KEY-ID</code> are.</li><li>how to distribute public keys to your correspondents.</li><li>how to globally distribute public keys through keyservers.</li><li>how to revoke private keys.</li><li>how to encrypt and decrypt files.</li><li>how to sign and verify files.</li><li>the basics of the <em>GPG-Agent</em>.</li></ul><p>The following commands were discussed in this lesson:</p><dl><dt><code>gpg</code></dt><dd><p><em>OpenPGP</em> encryption and signing tool.</p></dd></dl></section>
+<section><h2>Answers to Guided Exercises</h2><ol><li><p>Complete the table by providing the correct file name:</p><div class="table" tabindex="0"><table><thead><tr><th scope="col"><strong>Description</strong></th><th scope="col"><strong>Filename</strong></th></tr></thead><tbody><tr><td>Trust database</td><td><code>trustdb.gpg</code></td></tr><tr><td>Directory for revocation certificates</td><td><code>openpgp-revocs.d</code></td></tr><tr><td>Directory for private keys</td><td><code>private-keys-v1.d</code></td></tr><tr><td>Public keyring</td><td><code>pubring.kbx</code></td></tr></tbody></table></div></li><li>Answer the following questions:<ul><li><p>What type of cryptography is used by <em>GnuPG</em>?</p><p>Public key cryptography or asymmetric cryptography.</p></li><li><p>What are the two main components of public key cryptography?</p><p>The public and the private keys.</p></li><li><p>What is the <code>KEY-ID</code> of the public key fingerprint <code>07A6 5898 2D3A F3DD 43E3 DA95 1F3F 3147 FA7F 54C7</code>?</p><p><code>FA7F 54C7</code></p></li><li><p>What method is used to distribute public keys at a global level?</p><p>Key servers.</p></li></ul></li><li>Put the following steps in the right order concerning private key revocation:<ul><li>Make the revoked key available to your correspondents</li><li>Create a revocation certificate</li><li><p>Import the revocation certificate to your keyring</p><p>The correct order is:</p><div class="table" tabindex="0"><table><tbody><tr><td><strong>Step 1</strong>:</td><td>Create a revocation certificate</td></tr><tr><td><strong>Step 2</strong>: </td><td>Import the revocation certificate to your keyring</td></tr><tr><td><strong>Step 3</strong>:</td><td>Make the revoked key available to your correspondents</td></tr></tbody></table></div></li></ul></li><li><p>Regarding file encryption, what does the <code>--armor</code> option imply in the command <code>gpg --output encrypted-message --recipient carol --armor --encrypt unencrypted-message</code>?</p><p>It produces ASCII armored output, which allows you to copy the resulting existing encrypted file into an email.</p></li></ol></section>
+<section><h2>Answers to Explorational Exercises</h2><ol><li><p>Most <code>gpg</code> options have both a long and a short version. Complete the table with the corresponding short version:</p><div class="table" tabindex="0"><table><thead><tr><th scope="col"><strong>Long version</strong></th><th scope="col"><strong>Short version</strong></th></tr></thead><tbody><tr><td><code>--armor</code></td><td><code>-a</code></td></tr><tr><td><code>--output</code></td><td><code>-o</code></td></tr><tr><td><code>--recipient</code></td><td><code>-r</code></td></tr><tr><td><code>--decrypt</code></td><td><code>-d</code></td></tr><tr><td><code>--encrypt</code></td><td><code>-e</code></td></tr><tr><td><code>--sign</code></td><td><code>-s</code></td></tr></tbody></table></div></li><li>Answer the following questions concerning key export:<ul><li><p>What command would you use to export all of your public keys to a file called <code>all.key</code>?</p><p><code>gpg --export --output all.key</code> or <code>gpg --export -o all.key</code></p></li><li><p>What command would you use to export all of your private keys to a file called <code>all_private.key</code>?</p><p><code>gpg --export-secret-keys --output all_private.key</code> or <code>gpg --export-secret -keys -o all_private.key</code> (<code>--export-secret-keys</code> can be replaced by <code>--export -secret-subkeys</code> with a slightly different outcome — check <code>man pgp</code> for more information).</p></li></ul></li><li><p>What <code>gpg</code> option allows for carrying out most key management related tasks by presenting you with a menu?</p><p><code>--edit-key</code></p></li><li><p>What <code>gpg</code> option allows you to make a cleartext signature?</p><p><code>--clearsign</code></p></li></ol></section>
+

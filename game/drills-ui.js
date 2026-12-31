@@ -278,6 +278,13 @@
   }
 
   for (const btn of document.querySelectorAll('[data-drills]')) btn.addEventListener('click', () => { menu(); dialog.showModal(); view.querySelector('button').focus(); });
+  // Learning Mode links to the drills of one objective, for example ?drills=103.2.
+  const wanted = new URLSearchParams(location.search).get('drills');
+  if (NAMES.has(wanted)) {
+    history.replaceState(null, '', location.pathname);
+    dialog.showModal();
+    start(wanted);
+  }
   // vi needs Esc, so it must not close the window while the keys field is in use.
   dialog.addEventListener('cancel', (e) => { if (document.activeElement?.classList.contains('drill-keys')) e.preventDefault(); });
   document.getElementById('drills-close').addEventListener('click', () => dialog.close());

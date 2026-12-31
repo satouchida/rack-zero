@@ -1,0 +1,76 @@
+<!-- © 2026 by Linux Professional Institute (LPI): Learning Materials, “LPIC-1 (101) (Version 5.0)”. CC BY-NC-ND 4.0, not under the licence of this repository. See ../LICENSE.txt. Made by tools/lpi-lessons.py; do not edit. -->
+<h1>103.1 Lesson 1</h1><div class="table" tabindex="0"><table><tbody><tr><td><strong>Certificate:</strong></td><td>LPIC-1</td></tr><tr><td><strong>Version:</strong></td><td>5.0</td></tr><tr><td><strong>Topic:</strong></td><td>103 GNU and Unix Commands</td></tr><tr><td><strong>Objective:</strong></td><td>103.1 Work on the command line</td></tr><tr><td><strong>Lesson:</strong></td><td>1 of 2</td></tr></tbody></table></div><section><h2>Introduction</h2><p>Newcomers to the world of Linux administration and the Bash shell often feel a bit lost without the reassuring comforts of a GUI interface. They are used to having right-click access to the visual cues and contextual information that graphic file manager utilities make available. So it is important to quickly learn and master the relatively small set of command line tools through which you can instantly tap into all the data offered by your old GUI — and more.</p><h3>Getting System Information</h3><p>While staring at the flashing rectangle of a command line prompt, your first question will probably be “Where am I?” Or, more precisely, “Where in the Linux filesystem am I right now and if, say, I created a new file, where would it live?” What you are after here is your <em>present work directory</em>, and the <code>pwd</code> command will tell you what you want to know:</p><pre tabindex="0"><code>$ <strong>pwd</strong>
+/home/frank</code></pre><p>Assuming that Frank is currently logged in to the system and he is now in his home directory: <code>/home/frank/</code>. Should Frank create an empty file using the <code>touch</code> command without specifying any other location in the filesystem, the file will be created within <code>/home/frank/</code>. Listing the directory contents using <code>ls</code> will show us that new file:</p><pre tabindex="0"><code>$ <strong>touch newfile</strong>
+$ <strong>ls</strong>
+newfile</code></pre><p>Besides your location in the filesystem, you will often want information about the Linux system you are running. This might include the exact release number of your distribution or the Linux kernel version that is currently loaded. The <code>uname</code> tool is what you are after here. And, in particular, <code>uname</code> using the <code>-a</code> (“all”) option.</p><pre tabindex="0"><code>$ <strong>uname -a</strong>
+Linux base 4.18.0-18-generic #19~18.04.1-Ubuntu SMP Fri Apr 5 10:22:13 UTC 2019 x86_64
+x86_64 x86_64 GNU/Linux</code></pre><p>Here, <code>uname</code> shows that Frank’s machine has the Linux kernel version 4.18.0 installed and is running Ubuntu 18.04 on a 64-bit (<code>x86_64</code>) CPU.</p><h3>Getting Command Information</h3><p>You will often come across documentation talking about Linux commands with which you are not yet familiar. The command line itself offers all kinds of helpful information on what commands do and how to effectively use them. Perhaps the most useful information is found within the many files of the <code>man</code> system.</p><p>As a rule, Linux developers write <code>man</code> files and distribute them along with the utilities they create. <code>man</code> files are highly structured documents whose contents are intuitively divided by standard section headings. Typing <code>man</code> followed by the name of a command will give you information that includes the command name, a brief usage synopsis, a more detailed description, and some important historical and licensing background. Here is an example:</p><pre tabindex="0"><code>$ <strong>man uname</strong>
+UNAME(1)             User Commands            UNAME(1)
+NAME
+   uname - print system information
+SYNOPSIS
+   uname [OPTION]...
+DESCRIPTION
+   Print certain system information.  With no OPTION, same as -s.
+   -a, --all
+      print  all information, in the following order, except omit -p
+      and -i if unknown:
+   -s, --kernel-name
+      print the kernel name
+   -n, --nodename
+      print the network node hostname
+   -r, --kernel-release
+      print the kernel release
+   -v, --kernel-version
+      print the kernel version
+   -m, --machine
+      print the machine hardware name
+   -p, --processor
+      print the processor type (non-portable)
+   -i, --hardware-platform
+      print the hardware platform (non-portable)
+   -o, --operating-system
+      print the operating system
+   --help display this help and exit
+   --version
+      output version information and exit
+AUTHOR
+   Written by David MacKenzie.
+REPORTING BUGS
+   GNU coreutils online help: &lt;http://www.gnu.org/software/coreutils/&gt;
+   Report uname translation bugs to
+   &lt;http://translationproject.org/team/&gt;
+COPYRIGHT
+   Copyright©2017 Free Software Foundation, Inc. License  GPLv3+: GNU
+   GPL version 3 or later &lt;http://gnu.org/licenses/gpl.html&gt;.
+   This is free software: you are free to change and redistribute it.
+   There is NO WARRANTY, to the extent permitted by law.
+SEE ALSO
+   arch(1), uname(2)
+   Full documentation at: &lt;http://www.gnu.org/software/coreutils/uname&gt;
+   or available locally via: info '(coreutils) uname invocation'
+GNU coreutils 8.28       January 2018             UNAME(1)</code></pre><p><code>man</code> only works when you give it an exact command name. If, however, you are not sure about the name of the command you are after, you can use the <code>apropos</code> command to search through the <code>man</code> page names and descriptions. Assuming, for instance, that you cannot remember that it is <code>uname</code> that will give you your current Linux kernel version, you can pass the word <code>kernel</code> to <code>apropros</code>. You will probably get many lines of output, but they should include these:</p><pre tabindex="0"><code>$ <strong>apropos kernel</strong>
+systemd-udevd-kernel.socket (8) - Device event managing daemon
+uname (2)            - get name and information about current kernel
+urandom (4)          - kernel random number source devices</code></pre><p>If you do not need a command’s full documentation, you can quickly get basic data about a command using <code>type</code>. This example uses <code>type</code> to query four separate commands at once. The results show us that <code>cp</code> (“copy”) is a program that lives in <code>/bin/cp</code> and that <code>kill</code> (change the state of a running process) is a shell builtin — meaning that it is actually a part of the Bash shell itself:</p><pre tabindex="0"><code>$ <strong>type uname cp kill which</strong>
+uname is hashed (/bin/uname)
+cp is /bin/cp
+kill is a shell builtin
+which is /usr/bin/which</code></pre><p>Notice that, besides being a regular binary command like <code>cp</code>, <code>uname</code> is also “hashed.” That is because Frank recently used <code>uname</code> and, to increase system efficiency, it was added to a hash table to make it more accessible the next time you run it. If he would run <code>type uname</code> after a system boot, Frank would find that <code>type</code> once again describes <code>uname</code> as a regular binary.</p><aside class="note"><strong>NOTE</strong><div><p>A quicker way to clean up the hash table is to run the command <code>hash -d</code>.</p></div></aside><p>Sometimes — particularly when working with automated scripts — you will need a simpler source of information about a command. The <code>which</code> command that our previous <code>type</code> command traced for us, will return nothing but the absolute location of a command. This example locates both the <code>uname</code> and <code>which</code> commands.</p><pre tabindex="0"><code>$ <strong>which uname which</strong>
+/bin/uname
+/usr/bin/which</code></pre><aside class="note"><strong>NOTE</strong><div><p>If you want to display information about “builtin” commands, you can use the <code>help</code> command.</p></div></aside><h3>Using Your Command History</h3><p>You will often carefully research the proper usage for a command and successfully run it along with a complicated trail of options and arguments. But what happens a few weeks later when you need to run the same command with the same options and arguments but cannot remember the details? Rather than having to start your research over again from scratch, you will often be able to recover the original command using <code>history</code>.</p><p>Typing <code>history</code> will return the most recent commands you have executed with the most recent of those appearing last. You can easily search through those commands by piping a specific string to the <code>grep</code> command. This example will search for any command that included the text <code>bash_history</code>:</p><pre tabindex="0"><code>$ <strong>history | grep bash_history</strong>
+1605 sudo find /home -name ".bash_history" | xargs grep sudo</code></pre><p>Here a single command is returned along with is sequence number, 1605.</p><p>And speaking of <code>bash_history</code>, that is actually the name of a hidden file you should find within your user’s home directory. Since it is a hidden file (designated as such by the dot that precedes its filename), it will only be visible by listing the directory contents using <code>ls</code> with the <code>-a</code> argument:</p><pre tabindex="0"><code>$ <strong>ls /home/frank</strong>
+newfile
+$ <strong>ls -a /home/frank</strong>
+.  ..  .bash_history  .bash_logout  .bashrc  .profile  .ssh  newfile</code></pre><p>What is in the <code>.bash_history</code> file? Take a look for yourself: you will see hundreds and hundreds of your most recent commands. You might, however, be surprised to find that some of your <em>most</em> recent commands are missing. That is because, while they are instantly added to the dynamic <code>history</code> database, the latest additions to your command history are not written to the <code>.bash_history</code> file until you exit your session.</p><p>You can leverage the contents of <code>history</code> to make your command line experience much faster and more efficient using the up and down arrow keys on your keyboard. Hitting the up key multiple times will populate the command line with recent commands. When you get to the one you would like to execute a second time, you can run it by pressing Enter. This makes it easy to recall and, if desired, modify commands multiple times during a shell session.</p></section>
+<section><h2>Guided Exercises</h2><ol><li><p>Use the <code>man</code> system to determine how to tell <code>apropos</code> to output a brief command so that it outputs only a brief usage message and then exits.</p><div class="blank"></div></li><li><p>Use the <code>man</code> system to determine which copyright license is assigned to the <code>grep</code> command.</p><div class="blank"></div></li></ol></section>
+<section><h2>Explorational Exercises</h2><ol><li><p>Identify the hardware architecture and Linux kernel version being used on your computer in an easy-to-read output format.</p><div class="blank"></div></li><li><p>Print out the last twenty lines of the dynamic <code>history</code> database and the <code>.bash_history</code> file to compare them.</p><div class="blank"></div></li><li><p>Use the <code>apropos</code> tool to identify the <code>man</code> page where you will find the command you will need to display the size of an attached physical block device in bytes rather than megabytes or gigabytes.</p><div class="blank"></div></li></ol></section>
+<section><h2>Summary</h2><p>In this lesson, you learned:</p><ul><li>How to get information about your filesystem location and OS software stack.</li><li>How to find help for command usage.</li><li>How to identify the filesystem location and type of command binaries.</li><li>How to find and reuse previously-executed commands.</li></ul><p>The following commands were discussed in this lesson:</p><dl><dt><code>pwd</code></dt><dd><p>Print the path to the current working directory.</p></dd><dt><code>uname</code></dt><dd><p>Print your system’s hardware architecture, Linux kernel version, distribution, and distribution release.</p></dd><dt><code>man</code></dt><dd><p>Access help files documenting command usage.</p></dd><dt><code>type</code></dt><dd><p>Print the filesystem location and type for one or more commands.</p></dd><dt><code>which</code></dt><dd><p>Print the filesystem location for a command.</p></dd><dt><code>history</code></dt><dd><p>Print or reuse commands that you have previously executed.</p></dd></dl></section>
+<section><h2>Answers to Guided Exercises</h2><ol><li><p>Use the <code>man</code> system to determine how to tell <code>apropos</code> to output a brief command so that it outputs only a brief usage message and then exits.</p><p>Run <code>man apropos</code> and scroll down through the “Options” section until you get to the <code>--usage</code> paragraph.</p></li><li><p>Use the <code>man</code> system to determine which copyright license is assigned to the <code>grep</code> command.</p><p>Run <code>man grep</code> and scroll down to the “Copyright” section of the document. Note that the program uses a copyright from the Free Software Foundation.</p></li></ol></section>
+<section><h2>Answers to Explorational Exercises</h2><ol><li><p>Identify the hardware architecture and Linux kernel version being used on your computer in an easy-to-read output format.</p><p>Run <code>man uname</code>, read through the “Description” section, and identify the command arguments that will display only the exact results you want. Note how <code>-v</code> will give you the kernel version and <code>-i</code> will provide hardware platform.</p><pre tabindex="0"><code>$ <strong>man uname</strong>
+$ <strong>uname -v</strong>
+$ <strong>uname -i</strong></code></pre></li><li><p>Print out the last twenty lines of the dynamic <code>history</code> database and the <code>.bash_history</code> file to compare them.</p><pre tabindex="0"><code>$ <strong>history 20</strong>
+$ <strong>tail -n 20 .bash_history</strong></code></pre></li><li><p>Use the <code>apropos</code> tool to identify the <code>man</code> page where you will find the command you will need to display the size of an attached physical block device in bytes rather than megabytes or gigabytes.</p><p>One way, would be to run <code>apropos</code> with the string <code>block</code>, read through the results, note that <code>lsblk</code> lists block devices (and would, therefore, be the most likely tool for our needs), run <code>man lsblk</code>, scroll through the “Description” section and note that <code>-b</code> will display a device size in bytes. Finally, run <code>lsblk -b</code> to see what comes out.</p><pre tabindex="0"><code>$ <strong>apropos block</strong>
+$ <strong>man lsblk</strong>
+$ <strong>lsblk -b</strong></code></pre></li></ol></section>
+

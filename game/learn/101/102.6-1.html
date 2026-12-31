@@ -1,0 +1,212 @@
+<!-- © 2026 by Linux Professional Institute (LPI): Learning Materials, “LPIC-1 (101) (Version 5.0)”. CC BY-NC-ND 4.0, not under the licence of this repository. See ../LICENSE.txt. Made by tools/lpi-lessons.py; do not edit. -->
+<h1>102.6 Lesson 1</h1><div class="table" tabindex="0"><table><tbody><tr><td><strong>Certificate:</strong></td><td>LPIC-1</td></tr><tr><td><strong>Version:</strong></td><td>5.0</td></tr><tr><td><strong>Topic:</strong></td><td>102 Linux Installation and Package Management</td></tr><tr><td><strong>Objective:</strong></td><td>102.6 Linux as a virtualization guest</td></tr><tr><td><strong>Lesson:</strong></td><td>1 of 1</td></tr></tbody></table></div><section><h2>Introduction</h2><p>One of the great strengths of Linux is its versatility. One aspect of this versatility is the ability to use Linux as a means of hosting other operating systems, or individual applications, in a completely isolated and secure environment. This lesson will focus on the concepts of virtualization and container technologies, along with some technical details that should be taken into consideration when deploying a virtual machine on a cloud platform.</p><h3>Virtualization Overview</h3><p>Virtualization is a technology that allows for a software platform, called a <em>hypervisor</em>, to run processes that contain a fully emulated computer system. The hypervisor is responsible for managing the physical hardware’s resources that can be used by individual virtual machines. These virtual machines are called <em>guests</em> of the hypervisor. A virtual machine has many aspects of a physical computer emulated in software, such as a system’s BIOS and hard drive disk controllers. A virtual machine will often use hard disk images that are stored as individual files, and will have access to the host machine’s RAM and CPU through the hypervisor software. The hypervisor separates the access to the host system’s hardware resources among the guests, thus allowing for multiple operating systems to run on a single host system.</p><p>Commonly used hypervisors for Linux include:</p><dl><dt>Xen</dt><dd><p>Xen is an open source Type-1 hypervisor, meaning that it does not rely on an underlying operating system to function. A hypervisor of this sort is known as a <em>bare-metal hypervisor</em> since the computer can boot directly into the hypervisor.</p></dd><dt>KVM</dt><dd><p>The Kernel Virtual Machine is a Linux kernel module for virtualization. KVM is a hypervisor of both Type-1 and Type-2 hypervisor because, although it needs a generic Linux operating system to work, it is able to perform as a hypervisor perfectly well by integrating with a running Linux installation. Virtual machines deployed with KVM use the <code>libvirt</code> daemon and associated software utilities to be created and managed.</p></dd><dt>VirtualBox</dt><dd><p>A popular desktop application that makes it easy to create and manage virtual machines. Oracle VM VirtualBox is cross-platform, and will work on Linux, macOS, and Microsoft Windows. Since VirtualBox requires an underlying operating system to run, it is a Type-2 hypervisor.</p></dd></dl><p>Some hypervisors allow for the dynamic relocation of a virtual machine. The process of moving a virtual machine from one hypervisor installation to another is called a <em>migration</em>, and the techniques involved differ between hypervisor implementations. Some migrations can only be performed when the guest system has been completely shut down, and other can be performed while the guest is running (called a <em>live migration</em>). Such techniques can be of aid during maintenance windows for hypervisors, or for system resiliency when a hypervisor becomes non-functional and the guest can be moved to a hypervisor that is working.</p><h3>Types of Virtual Machines</h3><p>There are three main types of virtual machines, the <em>fully virtualized</em> guest, the <em>paravirtualized</em> guest and the <em>hybrid</em> guest.</p><dl><dt>Fully Virtualized</dt><dd><p>All instructions that a guest operating system is expected to execute must be able to run within a fully virtualized operating system installation. The reason for this is that no additional software drivers are installed within the guest to translate the instructions to either simulated or real hardware. A fully virtualized guest is one where the guest (or HardwareVM) is unaware that it is a running virtual machine instance. In order for this type of virtualization to take place on x86 based hardware the Intel VT-x or AMD-V CPU extensions must be enabled on the system that has the hypervisor installed. This can be done from a BIOS or UEFI firmware configuration menu.</p></dd><dt>Paravirtualized</dt><dd><p>A paravirtualized guest (or PVM) is one where the guest operating system is aware that it is a running virtual machine instance. These types of guests will make use of a modified kernel and special drivers (known as <em>guest drivers</em>) that will help the guest operating system utilize software and hardware resources of the hypervisor. The performance of a paravirtualized guest is often better than that of the fully virtualized guest due to the advantage that these software drivers provide.</p></dd><dt>Hybrid</dt><dd><p>Paravirtualization and full virtualization can be combined to allow unmodified operating systems to receive near native I/O performance by using paravirtualized drivers on fully virtualized operating systems. The paravirtualized drivers contain storage and network device drivers with enhanced disk and network I/O performance.</p></dd></dl><p>Virtualization platforms often provide packaged guest drivers for virtualized operating systems. The KVM utilizes drivers from the <em>Virtio</em> project, whereas Oracle VM VirtualBox uses <em>Guest Extensions</em> available from a downloadable ISO CD-ROM image file.</p><h4>Example <code>libvirt</code> Virtual Machine</h4><p>We will look at an example virtual machine that is managed by <code>libvirt</code> and uses the KVM hypervisor. A virtual machine often consists of a group of files, primarily an XML file that <em>defines</em> the virtual machine (such as its hardware configuration, network connectivity, display capabilities, and more) and an associated hard disk image file that contains the installation of the operating system and its software.</p><p>First, let us start to examine an example XML configuration file for a virtual machine and its network environment:</p><pre tabindex="0"><code>$ <strong>ls /etc/libvirt/qemu</strong>
+total 24
+drwxr-xr-x 3 root root 4096 Oct 29 17:48 networks
+-rw------- 1 root root 5667 Jun 29 17:17 rhel8.0.xml</code></pre><aside class="note"><strong>NOTE</strong><div><p>The <code>qemu</code> portion of the directory path refers to the underlying software that KVM-based virtual machines rely on. The QEMU project provides software for the hypervisor to emulate hardware devices that the virtual machine will use, such as disk controllers, access to the host CPU, network card emulation, and more.</p></div></aside><p>Note that there is a directory named <code>networks</code>. This directory contains definition files (also using XML) that create network configurations that the virtual machines can use. This hypervisor is only using one network, and so there is only one definition file that contains a configuration for a virtual network segment that these systems will utilize.</p><pre tabindex="0"><code>$ <strong>ls -l /etc/libvirt/qemu/networks/</strong>
+total 8
+drwxr-xr-x 2 root root 4096 Jun 29 17:15 autostart
+-rw------- 1 root root  576 Jun 28 16:39 default.xml
+$ <strong>sudo cat /etc/libvirt/qemu/networks/default.xml</strong>
+&lt;!--
+WARNING: THIS IS AN AUTO-GENERATED FILE. CHANGES TO IT ARE LIKELY TO BE
+OVERWRITTEN AND LOST. Changes to this xml configuration should be made using:
+  virsh net-edit default
+or other application using the libvirt API.
+--&gt;
+
+&lt;network&gt;
+  &lt;name&gt;default&lt;/name&gt;
+  &lt;uuid&gt;55ab064f-62f8-49d3-8d25-8ef36a524344&lt;/uuid&gt;
+  &lt;forward mode='nat'/&gt;
+  &lt;bridge name='virbr0' stp='on' delay='0'/&gt;
+  &lt;mac address='52:54:00:b8:e0:15'/&gt;
+  &lt;ip address='192.168.122.1' netmask='255.255.255.0'&gt;
+    &lt;dhcp&gt;
+      &lt;range start='192.168.122.2' end='192.168.122.254'/&gt;
+    &lt;/dhcp&gt;
+  &lt;/ip&gt;
+&lt;/network&gt;</code></pre><p>This definition includes a Class C private network and an emulated hardware device to act as a router for this network. There is also a range of IP addresses for the hypervisor to use with a DHCP server implementation that can be assigned to the virtual machines that use this network. This network configuration also utilizes <em>network address translation</em> (NAT) to forward packets to other networks, such as the hypervisor’s LAN.</p><p>Now we turn our attention to a Red Hat Enterprise Linux 8 virtual machine definition file. (sections of special note are in bold text):</p><pre tabindex="0"><code>$ <strong>sudo cat /etc/libvirt/qemu/rhel8.0.xml</strong>
+&lt;!--
+WARNING: THIS IS AN AUTO-GENERATED FILE. CHANGES TO IT ARE LIKELY TO BE
+OVERWRITTEN AND LOST. Changes to this xml configuration should be made using:
+  virsh edit rhel8.0
+or other application using the libvirt API.
+--&gt;
+
+<strong>&lt;domain type='kvm'&gt;</strong>
+  <strong>&lt;name&gt;rhel8.0&lt;/name&gt;</strong>
+  &lt;uuid&gt;fadd8c5d-c5e1-410e-b425-30da7598d0f6&lt;/uuid&gt;
+  &lt;metadata&gt;
+    &lt;libosinfo:libosinfo xmlns:libosinfo="http://libosinfo.org/xmlns/libvirt/domain/1.0"&gt;
+      &lt;libosinfo:os id="http://redhat.com/rhel/8.0"/&gt;
+    &lt;/libosinfo:libosinfo&gt;
+  &lt;/metadata&gt;
+  <strong>&lt;memory unit='KiB'&gt;4194304&lt;/memory&gt;</strong>
+  &lt;currentMemory unit='KiB'&gt;4194304&lt;/currentMemory&gt;
+  <strong>&lt;vcpu placement='static'&gt;2&lt;/vcpu&gt;</strong>
+  &lt;os&gt;
+    &lt;type arch='x86_64' machine='pc-q35-3.1'&gt;hvm&lt;/type&gt;
+    &lt;boot dev='hd'/&gt;
+  &lt;/os&gt;
+  &lt;features&gt;
+    &lt;acpi/&gt;
+    &lt;apic/&gt;
+    &lt;vmport state='off'/&gt;
+  &lt;/features&gt;
+  &lt;cpu mode='host-model' check='partial'&gt;
+    &lt;model fallback='allow'/&gt;
+  &lt;/cpu&gt;
+  &lt;clock offset='utc'&gt;
+    &lt;timer name='rtc' tickpolicy='catchup'/&gt;
+    &lt;timer name='pit' tickpolicy='delay'/&gt;
+    &lt;timer name='hpet' present='no'/&gt;
+  &lt;/clock&gt;
+  &lt;on_poweroff&gt;destroy&lt;/on_poweroff&gt;
+  &lt;on_reboot&gt;restart&lt;/on_reboot&gt;
+  &lt;on_crash&gt;destroy&lt;/on_crash&gt;
+  &lt;pm&gt;
+    &lt;suspend-to-mem enabled='no'/&gt;
+    &lt;suspend-to-disk enabled='no'/&gt;
+  &lt;/pm&gt;
+  &lt;devices&gt;
+    &lt;emulator&gt;/usr/bin/qemu-system-x86_64&lt;/emulator&gt;
+    <strong>&lt;disk type='file' device='disk'&gt;</strong>
+      <strong>&lt;driver name='qemu' type='qcow2'/&gt;</strong>
+      <strong>&lt;source file='/var/lib/libvirt/images/rhel8'/&gt;</strong>
+      <strong>&lt;target dev='vda' bus='virtio'/&gt;</strong>
+      &lt;address type='pci' domain='0x0000' bus='0x04' slot='0x00' function='0x0'/&gt;
+    &lt;/disk&gt;
+    &lt;controller type='usb' index='0' model='qemu-xhci' ports='15'&gt;
+      &lt;address type='pci' domain='0x0000' bus='0x02' slot='0x00' function='0x0'/&gt;
+    &lt;/controller&gt;
+    &lt;controller type='sata' index='0'&gt;
+      &lt;address type='pci' domain='0x0000' bus='0x00' slot='0x1f' function='0x2'/&gt;
+    &lt;/controller&gt;
+    &lt;controller type='pci' index='0' model='pcie-root'/&gt;
+    &lt;controller type='pci' index='1' model='pcie-root-port'&gt;
+      &lt;model name='pcie-root-port'/&gt;
+      &lt;target chassis='1' port='0x10'/&gt;
+      &lt;address type='pci' domain='0x0000' bus='0x00' slot='0x02' function='0x0'
+multifunction='on'/&gt;
+    &lt;/controller&gt;
+    &lt;controller type='pci' index='2' model='pcie-root-port'&gt;
+      &lt;model name='pcie-root-port'/&gt;
+      &lt;target chassis='2' port='0x11'/&gt;
+      &lt;address type='pci' domain='0x0000' bus='0x00' slot='0x02' function='0x1'/&gt;
+    &lt;/controller&gt;
+    &lt;controller type='pci' index='3' model='pcie-root-port'&gt;
+      &lt;model name='pcie-root-port'/&gt;
+      &lt;target chassis='3' port='0x12'/&gt;
+      &lt;address type='pci' domain='0x0000' bus='0x00' slot='0x02' function='0x2'/&gt;
+    &lt;/controller&gt;
+    &lt;controller type='pci' index='4' model='pcie-root-port'&gt;
+      &lt;model name='pcie-root-port'/&gt;
+      &lt;target chassis='4' port='0x13'/&gt;
+      &lt;address type='pci' domain='0x0000' bus='0x00' slot='0x02' function='0x3'/&gt;
+    &lt;/controller&gt;
+    &lt;controller type='pci' index='5' model='pcie-root-port'&gt;
+      &lt;model name='pcie-root-port'/&gt;
+      &lt;target chassis='5' port='0x14'/&gt;
+      &lt;address type='pci' domain='0x0000' bus='0x00' slot='0x02' function='0x4'/&gt;
+    &lt;/controller&gt;
+    &lt;controller type='pci' index='6' model='pcie-root-port'&gt;
+      &lt;model name='pcie-root-port'/&gt;
+      &lt;target chassis='6' port='0x15'/&gt;
+      &lt;address type='pci' domain='0x0000' bus='0x00' slot='0x02' function='0x5'/&gt;
+    &lt;/controller&gt;
+    &lt;controller type='pci' index='7' model='pcie-root-port'&gt;
+      &lt;model name='pcie-root-port'/&gt;
+      &lt;target chassis='7' port='0x16'/&gt;
+      &lt;address type='pci' domain='0x0000' bus='0x00' slot='0x02' function='0x6'/&gt;
+    &lt;/controller&gt;
+    &lt;controller type='virtio-serial' index='0'&gt;
+      &lt;address type='pci' domain='0x0000' bus='0x03' slot='0x00' function='0x0'/&gt;
+    &lt;/controller&gt;
+    &lt;interface type='network'&gt;
+      <strong>&lt;mac address='52:54:00:50:a7:18'/&gt;</strong>
+      <strong>&lt;source network='default'/&gt;</strong>
+      <strong>&lt;model type='virtio'/&gt;</strong>
+      &lt;address type='pci' domain='0x0000' bus='0x01' slot='0x00' function='0x0'/&gt;
+    &lt;/interface&gt;
+    &lt;serial type='pty'&gt;
+      &lt;target type='isa-serial' port='0'&gt;
+        &lt;model name='isa-serial'/&gt;
+      &lt;/target&gt;
+    &lt;/serial&gt;
+    &lt;console type='pty'&gt;
+      &lt;target type='serial' port='0'/&gt;
+    &lt;/console&gt;
+    &lt;channel type='unix'&gt;
+      &lt;target type='virtio' name='org.qemu.guest_agent.0'/&gt;
+      &lt;address type='virtio-serial' controller='0' bus='0' port='1'/&gt;
+    &lt;/channel&gt;
+    &lt;channel type='spicevmc'&gt;
+      &lt;target type='virtio' name='com.redhat.spice.0'/&gt;
+      &lt;address type='virtio-serial' controller='0' bus='0' port='2'/&gt;
+    &lt;/channel&gt;
+    &lt;input type='tablet' bus='usb'&gt;
+      &lt;address type='usb' bus='0' port='1'/&gt;
+    &lt;/input&gt;
+    <strong>&lt;input type='mouse' bus='ps2'/&gt;</strong>
+    <strong>&lt;input type='keyboard' bus='ps2'/&gt;</strong>
+    <strong>&lt;graphics type='spice' autoport='yes'&gt;</strong>
+      &lt;listen type='address'/&gt;
+      &lt;image compression='off'/&gt;
+    &lt;/graphics&gt;
+    &lt;sound model='ich9'&gt;
+      &lt;address type='pci' domain='0x0000' bus='0x00' slot='0x1b' function='0x0'/&gt;
+    &lt;/sound&gt;
+    &lt;video&gt;
+      &lt;model type='virtio' heads='1' primary='yes'/&gt;
+      &lt;address type='pci' domain='0x0000' bus='0x00' slot='0x01' function='0x0'/&gt;
+    &lt;/video&gt;
+    &lt;redirdev bus='usb' type='spicevmc'&gt;
+      &lt;address type='usb' bus='0' port='2'/&gt;
+    &lt;/redirdev&gt;
+    &lt;redirdev bus='usb' type='spicevmc'&gt;
+      &lt;address type='usb' bus='0' port='3'/&gt;
+    &lt;/redirdev&gt;
+    &lt;memballoon model='virtio'&gt;
+      &lt;address type='pci' domain='0x0000' bus='0x05' slot='0x00' function='0x0'/&gt;
+    &lt;/memballoon&gt;
+    &lt;rng model='virtio'&gt;
+      &lt;backend model='random'&gt;/dev/urandom&lt;/backend&gt;
+      &lt;address type='pci' domain='0x0000' bus='0x06' slot='0x00' function='0x0'/&gt;
+    &lt;/rng&gt;
+  &lt;/devices&gt;
+&lt;/domain&gt;</code></pre><p>This file defines a number of hardware settings that are used by this guest, such as the amount of RAM that it will have assigned to it, the number of CPU cores from the hypervisor that the guest will have access to, the hard disk image file that is associated with this guest (under the <code>disk</code> stanza), its display capabilities (via the SPICE protocol), and the guest’s access to USB devices as well as emulated keyboard and mice input.</p><h4>Example Virtual Machine Disk Storage</h4><p>This virtual machine’s hard disk image resides at <code>/var/lib/libvirt/images/rhel8</code>. Here is the disk image itself on this hypervisor:</p><pre tabindex="0"><code>$ <strong>sudo ls -lh /var/lib/libvirt/images/rhel8</strong>
+-rw------- 1 root root 5.5G Oct 25 15:57 /var/lib/libvirt/images/rhel8</code></pre><p>The current size of this disk image consumes only 5.5 GB of space on the hypervisor. However, the operating system within this guest sees a 23.3 GB sized disk, as evidenced by the output of the following command from within the running virtual machine:</p><pre tabindex="0"><code>$ <strong>lsblk</strong>
+NAME          MAJ:MIN RM  SIZE RO TYPE MOUNTPOINT
+vda           252:0    0 23.3G  0 disk
+├─vda1        252:1    0    1G  0 part /boot
+└─vda2        252:2    0 22.3G  0 part
+  ├─rhel-root 253:0    0   20G  0 lvm  /
+  └─rhel-swap 253:1    0  2.3G  0 lvm  [SWAP]</code></pre><p>This is due to the type of disk provisioning used for this guest. There are multiple types of disk images that a virtual machine can use but the two primary types are:</p><dl><dt>COW</dt><dd><p>Copy-on-write (also referred to as <em>thin-provisioning</em> or <em>sparse images</em>) is a method where a disk file is created with a pre-defined upper size limit. The disk image size only increases as new data is written to the disk. Just like the previous example, the guest operating system sees the predefined disk limit of 23.3 GB, but has only written 5.5 GB of data to the disk file. The disk image format used for the example virtual machine is <code>qcow2</code> which is a QEMU COW file format.</p></dd><dt>RAW</dt><dd><p>A <em>raw</em> or <em>full</em> disk type is a file that has all of its space pre-allocated. For example, a 10 GB raw disk image file consumes 10 GB of actual disk space on the hypervisor. There is a performance benefit to this style of disk as all of the needed disk space already exists, so the underlying hypervisor can just write data to the disk without the performance hit of monitoring the disk image to ensure that it has not yet reached its limit and extending the size of the file as new data is written to it.</p></dd></dl><p>There are other virtualization management platforms such as <em>Red Hat Enterprise Virtualization</em> and <em>oVirt</em> that can make use of physical disks to act as backing storage locations for a virtual machine’s operating system. These systems can utilize storage area network (SAN) or network attached storage (NAS) devices to write their data to, and the hypervisor keeps track of what storage locations belong to which virtual machines. These storage systems can use technologies such as logical volume management (LVM) to grow or shrink the size of a virtual machine’s disk storage as needed, and to aid in the creation and management of storage snapshots.</p><h3>Working with Virtual Machine Templates</h3><p>Since virtual machines are typically just files running on a hypervisor, it is easy to create <em>templates</em> that can be customized for particular deployment scenarios. Often a virtual machine will have a basic operating system installation and some pre-configured authentication configuration settings set up to ease future system launches. This cuts down on the amount of time it takes to build a new system by reducing the amount of work that is often repeated, such as base package installation and locale settings.</p><p>This virtual machine template could then later get copied to a new guest system. In this case, the new guest would get renamed, a new MAC address generated for its network interface, and other modifications can be made depending on its intended use.</p><h4>The D-Bus Machine ID</h4><p>Many Linux installations will utilize a machine identification number generated at install time, called the <em>D-Bus machine ID</em>. However, if a virtual machine is <em>cloned</em> to be used as a template for other virtual machine installations, a new D-Bus machine ID would need to be created to ensure that system resources from the hypervisor get directed to the appropriate guest system.</p><p>The following command can be used to validate that a D-Bus machine ID exists for the running system:</p><pre tabindex="0"><code>$ <strong>dbus-uuidgen --ensure</strong></code></pre><p>If no error messages are displayed, then an ID exists for the system. To view the current D-Bus machine ID, run the following:</p><pre tabindex="0"><code>$ <strong>dbus-uuidgen --get</strong>
+17f2e0698e844e31b12ccd3f9aa4d94a</code></pre><p>The string of text that is displayed is the current ID number. No two Linux systems running on a hypervisor should have the same D-Bus machine ID.</p><p>The D-Bus machine ID is located at <code>/var/lib/dbus/machine-id</code> and is symbolically linked to <code>/etc/machine-id</code>. Changing this ID number on a running system is discouraged as system instability and crashes are likely to occur. If two virtual machines do have the same D-Bus machine ID, follow the procedure below to generate a new one:</p><pre tabindex="0"><code>$ <strong>sudo rm -f /etc/machine-id</strong>
+$ <strong>sudo dbus-uuidgen --ensure=/etc/machine-id</strong></code></pre><p>In the event that <code>/var/lib/dbus/machine-id</code> is not a symbolic link back to <code>/etc/machine-id</code>, then <code>/var/lib/dbus/machine-id</code> will need to be removed.</p><h3>Deploying Virtual Machines to the Cloud</h3><p>There are a multitude of IaaS (<em>infrastructure as a service</em>) providers available that run hypervisor systems and that can deploy virtual guest images for an organization. Practically all of these providers have tools in place that allows an administrator to build, deploy and configure custom virtual machines based on a variety of Linux distributions. Many of these companies also have systems in place that allow for the deployment and migrations of virtual machines built from within a customer’s organization.</p><p>When assessing a deployment of a Linux system in an IaaS environment, there are some key elements that an administrator should be cognizant of:</p><dl><dt>Computing Instances</dt><dd><p>Many cloud providers will charge usage rates based on “computing instances”, or how much CPU time your cloud-based infrastructure will use. Careful planning of how much processing time applications will actually require will aid in keeping the costs of a cloud solution manageable.</p><p>Computing instances will also often refer to the number of virtual machines that are provisioned in a cloud environment. Again, the more instances of systems that are running at one time will also factor into how much overall CPU time an organization will be charged for.</p></dd><dt>Block Storage</dt><dd><p>Cloud providers also have various levels of block storage available for an organization to use. Some offerings are simply meant to be web-based network storage for files, and other offerings relate to external storage for a cloud provisioned virtual machine to use for hosting files.</p><p>The cost for such offerings will vary based on the amount of storage used, and the speed of the storage within the provider’s data centers. Faster storage access typically will cost more, and conversely data “at rest” (as in archival storage) is often very inexpensive.</p></dd><dt>Networking</dt><dd><p>One of the main components of working with a cloud solutions provider is how the virtual network will be configured. Many IaaS providers will have some form of web-based utilities that can be utilized for the design and implementation of different network routes, subnetting, and firewall configurations. Some will even provide DNS solutions so that publicly accessible FQDN (<em>fully qualified domain names</em>) can be assigned to your internet facing systems. There are even “hybrid” solutions available that can connect an existing, on-premise network infrastructure to a cloud-based infrastructure through the means of a VPN (<em>virtual private network</em>), thus tying the two infrastructures together.</p></dd></dl><h4>Securely Accessing Guests in the Cloud</h4><p>The most prevalent method in use for accessing a remote virtual guest on a cloud platform is through the use of OpenSSH software. A Linux system that resides in the cloud would have the OpenSSH server running, while an administrator would use an OpenSSH client with pre-shared keys for remote access.</p><p>An administrator would run the following command</p><pre tabindex="0"><code>$ <strong>ssh-keygen</strong></code></pre><p>and follow the prompts to create a public and private SSH key pair. The private key remains on the administrator’s local system (stored in <code>~/.ssh/</code>) and the public key gets copied to the remote cloud system, the exact same method one would use when working with networked machines on a corporate LAN.</p><p>The administrator would then run the following command:</p><pre tabindex="0"><code>$ <strong>ssh-copy-id -i &lt;public_key&gt; user@cloud_server</strong></code></pre><p>This will copy the public SSH key from the key pair just generated to the remote cloud server. The public key will be recorded in the <code>~/.ssh/authorized_keys</code> file of the cloud server, and set the appropriate permissions on the file.</p><aside class="note"><strong>NOTE</strong><div><p>If there is only one public key file in the <code>~/.ssh/</code> directory, then the <code>-i</code> switch can be omitted, as the <code>ssh-copy-id</code> command will default to the public key file in the directory (typically the file ending with the <code>.pub</code> extension).</p></div></aside><p>Some cloud providers will automatically generate a key pair when a new Linux system is provisioned. The administrator will then need to download the private key for the new system from the cloud provider and store it on their local system. Note that the permissions for SSH keys must be <code>0600</code> for a private key, and <code>0644</code> for a public key.</p><h4>Preconfiguring Cloud Systems</h4><p>A useful tool that simplifies the deployments of cloud-based virtual machine is the <code>cloud-init</code> utility. This command, along with the associated configuration files and pre-defined virtual machine image, is a vendor-neutral method for deploying a Linux guest across a plethora of IaaS providers. Utilizing YAML (<em>YAML Ain’t Markup Language</em>) plain-text files an administrator can pre-configure network settings, software package selections, SSH key configuration, user account creations, locale settings, along with a myriad of other options to quickly build out new systems.</p><p>During a new system’s initial boot up, <code>cloud-init</code> will read in the settings from YAML configurations files and apply them. This process only needs to apply to a system’s initial setup, and makes deploying a fleet of new systems on a cloud provider’s platform easy.</p><p>The YAML file syntax used with <code>cloud-init</code> is called <em>cloud-config</em>. Here is a sample <code>cloud-config</code> file:</p><pre tabindex="0"><code>#cloud-config
+timezone: Africa/Dar_es_Salaam
+hostname: test-system
+
+# Update the system when it first boots up
+apt_update: true
+apt_upgrade: true
+
+# Install the Nginx web server
+packages:
+ - nginx</code></pre><p>Note that on the top line there is no space between the hash symbol (<code>#</code>) and the term <code>cloud-config</code>.</p><aside class="note"><strong>NOTE</strong><div><p><code>cloud-init</code> is not just for virtual machines. The <code>cloud-init</code> tool suite can also be used to pre-configure containers (such as LXD Linux containers) prior to deployment.</p></div></aside></section>
+<section><h2>Containers</h2><p>Container technology is similar in some aspects to a virtual machine, where you get an isolated environment to easily deploy an application. Whereas with a virtual machine an entire computer is emulated, a container uses just enough software to run an application. In this way, there is far less overhead.</p><p>Containers allow for greater flexibility over that of a virtual machine. An application container can be migrated from one host to another, just as a virtual machine can be migrated from one hypervisor to another. However, sometimes a virtual machine will need to be powered off before it could be migrated, whereas with a container the application is always running while it is getting migrated. Containers also make it easy to deploy new versions of applications in tandem with an existing version. As users close their sessions with running containers, these containers can get automatically removed from the system by the container orchestration software and replaced with the new version thus reducing downtime.</p><aside class="note"><strong>NOTE</strong><div><p>There are numerous container technologies available for Linux, such as <em>Docker</em>, <em>Kubernetes</em>, <em>LXD/LXC</em>, <em>systemd-nspawn</em>, <em>OpenShift</em> and more. The exact implementation of a container software package is beyond the scope of the LPIC-1 exam.</p></div></aside><p>Containers make use of the <em>control groups</em> (better known as <em>cgroups</em>) mechanism within the Linux kernel. The cgroup is a way to partition system resources such as memory, processor time as well as disk and network bandwidth for an individual application. An administrator can use cgroups directly to set system resource limits on an application, or a group of applications that could exist within a single cgroup. In essence this is what container software does for the administrator, along with providing tools that ease the management and deployment of cgroups.</p><aside class="note"><strong>NOTE</strong><div><p>Currently, knowledge of cgroups are not necessary for passing the LPIC-1 exam. The concept of the cgroup is mentioned here so that the candidate would at least have some background knowledge of how an application is segregated for the sake of system resource utilization.</p></div></aside></section>
+<section><h2>Guided Exercises</h2><ol><li><p>What CPU extensions are necessary on an x86 based hardware platform that will run fully virtualized guests?</p><div class="blank"></div></li><li><p>A mission-critical server installation that will require the fastest performance will likely use what type of virtualization?</p><div class="blank"></div></li><li><p>Two virtual machines that have been cloned from the same template and that utilize D-Bus are performing erratically. They both have separate hostnames and network configuration settings. What command would be used to determine if each of the virtual machines have different D-Bus Machine IDs?</p><div class="blank"></div></li></ol></section>
+<section><h2>Explorational Exercises</h2><ol><li><p>Run the following command to see if your system already has CPU extensions enabled to run a virtual machine (your results may vary depending on your CPU):</p><p><code>grep --color -E "vmx|svm" /proc/cpuinfo</code></p><p>Depending on the output, you may have <code>vmx</code> highlighted (for Intel VT-x enabled CPU’s) or <code>svm</code> highlighted (for AMD SVM enabled CPU’s). Should you get no results, consult your BIOS or UEFI firmware instructions on how to enable virtualization for your processor.</p><div class="blank"></div></li><li>If your processor supports virtualizations, seek out your distribution’s documentation for running a KVM hypervisor.<ul><li><p>Install the necessary packages to run a KVM hypervisor.</p><div class="blank"></div></li><li><p>If you are using a graphical desktop environment, it is recommended to also install the <code>virt-manager</code> application which is a graphical front-end that can be used on a KVM installation. This will aid in virtual machine installations and management.</p><div class="blank"></div></li><li><p>Download a Linux distribution ISO image of your choice, and following your distribution’s documentation create a new virtual machine using this ISO.</p><div class="blank"></div></li></ul></li></ol></section>
+<section><h2>Summary</h2><p>In this lesson we covered the conceptual basics of virtual machines and containers, and how these technologies can be used with Linux.</p><p>We briefly described the following commands:</p><dl><dt><code>dbus-uuidgen</code></dt><dd><p>Used to verify and view a system’s DBus ID.</p></dd><dt><code>ssh-keygen</code></dt><dd><p>Used to generate a public and private SSH key pair for use when accessing remote, cloud-based systems.</p></dd><dt><code>ssh-copy-id</code></dt><dd><p>Used to copy a system’s public SSH key to a remote system to facilitate remote authentication.</p></dd><dt><code>cloud-init</code></dt><dd><p>Used to aid in the configuration and deployment of virtual machines and containers to a cloud environment.</p></dd></dl></section>
+<section><h2>Answers to Guided Exercises</h2><ol><li><p>What CPU extensions are necessary on an x86 based hardware platform that will run fully virtualized guests?</p><p>VT-x for Intel CPUs or AMD-V for AMD CPUs</p></li><li><p>A mission-critical server installation that will require the fastest performance will likely use what type of virtualization?</p><p>An operating system that makes use of paravirtualization, such as Xen, as the guest operating system can make better use of hardware resources available to it through the use of software drivers designed to work with the hypervisor.</p></li><li><p>Two virtual machines that have been cloned from the same template and that utilize D-Bus are performing erratically. They both have separate hostnames and network configuration settings. What command would be used to determine if each of the virtual machines have different D-Bus Machine IDs?</p><p><code>dbus-uuidgen --get</code></p></li></ol></section>
+<section><h2>Answers to Explorational Exercises</h2><ol><li><p>Run the following command to see if your system already has CPU extensions enabled to run a virtual machine (your results may vary depending on your CPU): <code>grep --color -E "vmx|svm" /proc/cpuinfo</code>. Depending on the output, you may have "vmx" highlighted (for Intel VT-x enabled CPU’s) or "svm" highlighted (for AMD SVM enabled CPU’s). Should you get no results, consult your BIOS or UEFI firmware instructions on how to enable virtualization for your processor.</p><p>The results will vary depending on your CPU that you have. Here is example output from a computer with an Intel CPU with virtualization extensions enabled in the UEFI firmware:</p><pre tabindex="0"><code>$ <strong>grep --color -E "vmx|svm" /proc/cpuinfo</strong>
+flags       : fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36
+clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc
+art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf pni
+pclmulqdq dtes64 monitor ds_cpl <strong>vmx</strong> smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1
+sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm
+3dnowprefetch cpuid_fault epb invpcid_single pti ssbd ibrs ibpb stibp tpr_shadow vnmi
+flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 hle avx2 smep bmi2 erms invpcid rtm
+mpx rdseed adx smap clflushopt intel_pt xsaveopt xsavec xgetbv1 xsaves dtherm ida arat
+pln pts hwp hwp_notify hwp_act_window hwp_epp md_clear flush_l1d</code></pre></li><li>If your processor supports virtualizations, seek out your distribution’s documentation for running a KVM hypervisor.<ul><li><p>Install the necessary packages to run a KVM hypervisor.</p><p>This will vary depending on your distribution, but here are some starting points:</p><p>Ubuntu — <a href="https://help.ubuntu.com/lts/serverguide/libvirt.html">https://help.ubuntu.com/lts/serverguide/libvirt.html</a></p><p>Fedora — <a href="https://docs.fedoraproject.org/en-US/quick-docs/getting-started-with-virtualization/">https://docs.fedoraproject.org/en-US/quick-docs/getting-started-with-virtualization/</a></p><p>Arch Linux — <a href="https://wiki.archlinux.org/index.php/KVM">https://wiki.archlinux.org/index.php/KVM</a></p></li><li><p>If you are using a graphical desktop environment, it is recommended to also install the <code>virt-manager</code> application which is a graphical front-end that can be used on a KVM installation. This will aid in virtual machine installations and management.</p><p>Again, this will vary by distribution. An example using Ubuntu looks like this:</p><pre tabindex="0"><code>$ <strong>sudo apt install virt-manager</strong></code></pre></li><li><p>Download a Linux distribution ISO image of your choice, and following your distribution’s documentation create a new virtual machine using this ISO.</p><p>This task is easily handled by the <code>virt-manager</code> package. However a virtual machine can be created from the command-line using the <code>virt-install</code> command. Try both methods to get an understanding of how virtual machines are deployed.</p></li></ul></li></ol></section>
+

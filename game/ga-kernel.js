@@ -506,7 +506,7 @@
     }
     translate();
 
-    const allowed = '[data-ga-ui="start"], [data-ga-ui="pause"], [data-ga-ui="resume"], [data-ga-ui="reset"], [data-ga-locale-switch], [data-stage-mode], [data-new-seed], [data-ga-tutorial], [data-ga-learn], [data-ga-review], [data-ga-progress], #progress-dialog, [data-drills], [data-exam], [data-machines], #mute, #sound, .toggles';
+    const allowed = '[data-ga-ui="start"], [data-ga-ui="pause"], [data-ga-ui="resume"], [data-ga-ui="reset"], [data-ga-locale-switch], [data-stage-mode], [data-new-seed], [data-ga-tutorial], [data-ga-learn], [data-ga-review], [data-ga-progress], #progress-dialog, [data-drills], [data-exam], [data-lessons], [data-machines], #mute, #sound, .toggles';
     function gate(event) {
       // The Drills window has its own keys, such as Esc for vi.
       if (event.target.closest?.('#drills-dialog')) return;

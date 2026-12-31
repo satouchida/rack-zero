@@ -16,7 +16,7 @@ Manage four live server blades (`gw-01`, `app-02`, `db-03`, `vault-04`) through 
   - **Rocky Linux 9** & **Fedora 44** (`dnf`/`rpm`, `wheel`; `/var/log/secure` on Rocky, `journalctl` on Fedora)
   - **openSUSE Leap 15.6** (`zypper`/`rpm`, `wheel`, `/var/log/messages`)
   - What each distro does by default, with sources and the points still unconfirmed, is in `design/distro-facts.md`. The rack's openSUSE blades turn on the `wheel` rule for sudo, which a fresh openSUSE leaves off.
-  - Pin any deterministic run with `?seed=<N>`, switch stage tracks with `?exam=101`, `?exam=102`, or `?exam=full`, or launch directly into beginner Learning Mode with `?learn=1`.
+  - Pin any deterministic run with `?seed=<N>`, switch stage tracks with `?exam=101`, `?exam=102`, or `?exam=full`, or launch directly into a shift with beginner tips with `?learn=1`.
 - **Exam-Split Study Stages:**
   - **Stage 1: 101-500** (`K1`–`K4`: services and what starts them, multi-distro packages, signals and priorities, full disks and inodes)
   - **Stage 2: 102-500** (`K5`–`K8`: accounts and groups, clock and time zone, IPv4 routing, host security audit)
@@ -25,6 +25,10 @@ Manage four live server blades (`gw-01`, `app-02`, `db-03`, `vault-04`) through 
 - **Four Difficulty Levels** (Ready screen or `?level=1|2|3|4`): Level 1 shows fix buttons. Levels 2, 3 and 4 (Pro) remove them, so you have to type the fix yourself.
 - **No Clock** (Ready screen or `?clock=off`): plays any track, level or review without time counting. Nothing runs out, open tickets cost nothing, and new tickets come only when the open ones are fixed. Harmful commands still cost SLA and Security. The choice is remembered on the device. The mock exam keeps its own 90 minutes.
 - **Hint ladder:** type `hint` or click **Hint** for the idea, then the tool, then the syntax with blanks. Only Level 1 ends with the full command. Hints cost nothing, and the debrief counts tickets fixed without them.
+- **Learning Mode** (`game/learn.html`, also from the start screen): the official LPI Learning Materials for both exams, 58 lessons on all 42 objectives, complete and in their original words.
+  - The boxes under the exercises can be written in and keep what you type. The answers stay closed until you open them.
+  - Each lesson opens where you stopped, can be marked as read, and leads to our drills and exam questions on its objective.
+  - The materials have **their own licence**, see [Licences](#licences).
 - **Drills for every objective:** **Drills** on the start screen opens 176 short tasks for all 42 LPIC-1 objectives, ten at a time. They are separate from the shifts.
   - Shell tasks run in a small simulated shell, and `vi` tasks in a small simulated `vi`. Any route that gives the right result counts.
   - Regular expressions are tested on lines they must and must not find. Admin commands are typed, and facts such as printing or X11 are short questions.
@@ -38,10 +42,10 @@ Manage four live server blades (`gw-01`, `app-02`, `db-03`, `vault-04`) through 
   - **My Progress** shows your weakest objectives and a map of all 42 objectives with LPI's weights.
   - **Export File** and **Import File** move progress between browsers. Importing joins the two without counting anything twice. Nothing is sent to a server.
   - A pinned `?seed=<N>` shift is recorded but not reordered, so the link stays the same for everyone.
-- **Beginner-Friendly Learning Mode:** Toggle on from the Ready screen (**Learning Mode: On/Off**), the desktop HUD (**Learn: On/Off**), the Pause menu, URL `?learn=1`, or by typing `learn`, `learn on`, or `learn off` in the shell. Includes:
+- **Shift Tips for beginners:** Toggle on from the Ready screen (**Shift Tips: On/Off**), the desktop HUD (**Tips: On/Off**), the Pause menu, URL `?learn=1`, or by typing `learn`, `learn on`, or `learn off` in the shell. Includes:
   - **Live LPIC-1 Concept & Distro Cheat Strip:** Shows the hints you have opened and the probed blade's exact tools (`pkg`, `admin`, `log`).
   - **Practice Safety Net:** Intercepts a first misconception shortcut or wrong-distro command with **0 SLA/SEC loss**, explains why it fails on that distro, and allows repeating the command if you want to test the real exam penalty.
-  - **End-of-Shift Study Debrief:** Lists every ticket of the shift with its LPIC-1 objective, what you typed that did not work and why, the reason the fix works, a command that fixes it and the next review day (shown with Learning Mode on or off).
+  - **End-of-Shift Study Debrief:** Lists every ticket of the shift with its LPIC-1 objective, what you typed that did not work and why, the reason the fix works, a command that fixes it and the next review day (shown with Shift Tips on or off).
 - **Interactive 4-Step Guided Tutorial & Quick Guide:** Launch from the Ready screen (**Tutorial**), the top HUD (**Tutorial**), or by typing `tutorial` in the shell. Features live auto-advancing steps, clickable `Try: <cmd>` command chips, misconception coaching, and a native modal Quick Guide & Distro Chart (dismissible with `Esc` or backdrop click, with a responsive stacked distro table on small screens). Press `/` anytime while playing to focus the SSH terminal.
 
 ## Run Locally
@@ -52,7 +56,7 @@ Serve the repository root with any static HTTP server and open `/game/index.html
 python3 -m http.server 8123 --bind 127.0.0.1
 ```
 
-Then visit `http://127.0.0.1:8123/game/index.html` in your browser (or append `?learn=1` to start in Learning Mode).
+Then visit `http://127.0.0.1:8123/game/index.html` in your browser (or append `?learn=1` to start with Shift Tips on).
 
 If you have `game-anything` installed:
 
@@ -75,7 +79,7 @@ The browser version keeps the simulated terminal. The Android app has no shifts.
 
 ## Android App
 
-The **Android APK** workflow (`.github/workflows/android.yml`) makes an Android app for Android 8 or later with the problem sets: **Drills**, **Exam Mode** and **My Progress**. It has no shifts and no shift terminal; those are in the browser and desktop versions. Shell and `vi` drills still run in their small simulated shell. The app works offline and has no internet permission.
+The **Android APK** workflow (`.github/workflows/android.yml`) makes an Android app for Android 8 or later for studying: **Learning Mode**, **Drills**, **Exam Mode** and **My Progress**. It has no shifts and no shift terminal; those are in the browser and desktop versions. Shell and `vi` drills still run in their small simulated shell. The app works offline and has no internet permission.
 
 - **Foldables:** when open, the start page shows its choices right of the crease, drills open on the right page, and an exam shows the question on the left and the answers on the right. Half open like a laptop, the choices, drills or answers lie below the crease. Folding does not end an exam. `game/fold.js` holds the rules.
 - **Install or update:** on the phone, open [the latest APK](https://github.com/satouchida/rack-zero/releases/latest/download/rack-zero.apk) and allow the browser to install apps when Android asks. Each change to the game on `main` publishes a new one.
@@ -84,6 +88,12 @@ The **Android APK** workflow (`.github/workflows/android.yml`) makes an Android 
 - **Signing:** the key in `android/app/shared-signing.p12` is public, so that every build can update the last one. It does not prove who made an APK, so install only from this repository.
 
 To build it yourself with the Android SDK installed: `cd android && ./gradlew assembleRelease`.
+
+## Licences
+
+- **`game/learn/101`, `game/learn/102` and `game/learn/lessons.js`** are LPI's work, not ours: © 2026 by Linux Professional Institute, [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/), from [learning.lpi.org](https://learning.lpi.org). You may pass them on for free with this notice. You may not use them commercially or pass on changed versions. No licence of this repository covers them. To sell a copy of the game, delete them first. The game around them may be changed freely, as long as the lessons stay as they are. Details are in `game/learn/LICENSE.txt`.
+- **Do not edit the lessons by hand,** not even to correct a mistake. Report mistakes to learning@lpi.org. When LPI publishes new PDF files, run `tools/lpi-lessons.py` on them. It checks every letter of the result against the PDF and writes nothing if they differ.
+- **`game/fonts`** has the SIL Open Font License.
 
 ## Tests
 
@@ -95,9 +105,10 @@ node --test "tests/*.test.mjs"
 
 ## Project Layout
 
-- `game/` — Playable HTML5 Canvas + SSH terminal simulation (`index.html`, `main.js`, `rules.js`, `host.js`, `shell-parser.js`, `progress.js`, `progress-ui.js`, `art.js`, `drills.js`, `drills-ui.js`, `sandbox.js`, `vi.js`, `drills/`, `audio.js`, `ga-kernel.js`, `fold.js`, `style.css`, `i18n/en.json`) and the exam page (`exam.html`, `exam.css`, `exam-ui.js`, `exam.js`, `exam/`). `rules.js` decides which faults arrive, `host.js` models each server and holds the hints, `shell-parser.js` holds the admin commands and runs typed lines on it with the shell from `sandbox.js`, `progress.js` keeps the saved progress and decides when a fault or drill comes back. `drills/` holds the drills as data, `drills.js` checks answers and picks what comes next, `sandbox.js` is the shell and `vi.js` the editor for them. `exam/` holds the exam questions as data, and `exam.js` builds exams, checks answers and adds up results
+- `game/` — Playable HTML5 Canvas + SSH terminal simulation (`index.html`, `main.js`, `rules.js`, `host.js`, `shell-parser.js`, `progress.js`, `progress-ui.js`, `art.js`, `drills.js`, `drills-ui.js`, `sandbox.js`, `vi.js`, `drills/`, `audio.js`, `ga-kernel.js`, `fold.js`, `style.css`, `i18n/en.json`) the lesson page (`learn.html`, `learn.css`, `learn.js`, `learn/`) and the exam page (`exam.html`, `exam.css`, `exam-ui.js`, `exam.js`, `exam/`). `rules.js` decides which faults arrive, `host.js` models each server and holds the hints, `shell-parser.js` holds the admin commands and runs typed lines on it with the shell from `sandbox.js`, `progress.js` keeps the saved progress and decides when a fault or drill comes back. `drills/` holds the drills as data, `drills.js` checks answers and picks what comes next, `sandbox.js` is the shell and `vi.js` the editor for them. `exam/` holds the exam questions as data, and `exam.js` builds exams, checks answers and adds up results
 - `desktop/` — Mac and Windows app that runs shifts on real Linux machines. `icon.png` is made from `icon.svg`, the same picture as the Android icon
-- `android/` — Android app with the drills and exam mode from `game/`: a web view, its own start page (`start.html`), file saving and the Back button. `build.gradle` lists the files of the shifts that it leaves out
+- `android/` — Android app with the lessons, drills and exam mode from `game/`: a web view, its own start page (`start.html`), file saving and the Back button. `build.gradle` lists the files of the shifts that it leaves out
+- `tools/lpi-lessons.py` — Turns LPI's PDF files into the lessons in `game/learn/`
 - `tests/` — Command-checking tests (which commands fix, damage, or do nothing), full-shift checks, and checks of every drill. The drill shell and editor are compared with the real bash, GNU tools and vim when those are installed
 - `agents/informed.mjs` — Deterministic reference agent policy for RL & verification suites
 - `design/` — Domain knowledge map (`knowledge.json`), progression beats (`levels.json`), and public LPIC-1 / Linux man-page source excerpts (`sources/`)

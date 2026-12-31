@@ -10,8 +10,18 @@ const packed = (file) => !file.split('/').some((part) => left.includes(part))
   && [ASSETS, 'game/'].some((dir) => existsSync(new URL(`../${dir}${file}`, import.meta.url)));
 
 test('the Android app has every file that its pages load', () => {
-  for (const page of [`${ASSETS}start.html`, 'game/exam.html']) {
+  for (const page of [`${ASSETS}start.html`, 'game/exam.html', 'game/learn.html']) {
     for (const file of files(read(page))) assert.ok(packed(file), `${page} loads ${file}`);
+  }
+});
+
+test('the Android app packs the lessons and knows the type of every file in them', () => {
+  const java = read('android/app/src/main/java/io/github/satouchida/rackzero/MainActivity.java');
+  for (const dir of ['learn', 'learn/101', 'learn/102']) {
+    for (const file of readdirSync(new URL(`../game/${dir}/`, import.meta.url)).filter((f) => f.includes('.'))) {
+      assert.ok(packed(`${dir}/${file}`), file);
+      assert.ok(java.includes(`path.endsWith("${file.slice(file.lastIndexOf('.'))}")`), file);
+    }
   }
 });
 

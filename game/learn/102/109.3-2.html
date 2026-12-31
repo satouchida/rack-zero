@@ -1,0 +1,144 @@
+<!-- © 2026 by Linux Professional Institute: Learning Materials, “LPIC-1 (102) (Version 5.0)”. CC BY-NC-ND 4.0, not under the licence of this repository. See ../LICENSE.txt. Made by tools/lpi-lessons.py; do not edit. -->
+<h1>109.3 Lesson 2</h1><div class="table" tabindex="0"><table><tbody><tr><td><strong>Certificate:</strong></td><td>LPIC-1</td></tr><tr><td><strong>Version:</strong></td><td>5.0</td></tr><tr><td><strong>Topic:</strong></td><td>109 Networking Fundamentals</td></tr><tr><td><strong>Objective:</strong></td><td>109.3 Basic network troubleshooting</td></tr><tr><td><strong>Lesson:</strong></td><td>2 of 2</td></tr></tbody></table></div><section><h2>Introduction</h2><p>Linux based operating systems have a variety of tools to troubleshoot network problems with. This lesson is going to cover some of the more common ones. At this point you should have a grasp of the OSI or other layered models of networking, IPv4 or IPv6 addressing, and the basics of routing and switching.</p><p>The best way to test a network connection is to try to use your application. When that doesn’t work, there are plenty of tools available to help diagnose the problem.</p><h3>Testing Connections With <code>ping</code></h3><p>The <code>ping</code> and <code>ping6</code> commands can be used to send an ICMP echo request to an IPv4 or IPv6 address, respectively. An ICMP echo request sends a small amount of data to the destination address. If the destination address is reachable, it will send an ICMP echo reply message back to the sender with the same data that was sent to it:</p><pre tabindex="0"><code>$ <strong>ping -c 3 192.168.50.2</strong>
+PING 192.168.50.2 (192.168.50.2) 56(84) bytes of data.
+64 bytes from 192.168.50.2: icmp_seq=1 ttl=64 time=0.525 ms
+64 bytes from 192.168.50.2: icmp_seq=2 ttl=64 time=0.419 ms
+64 bytes from 192.168.50.2: icmp_seq=3 ttl=64 time=0.449 ms
+
+--- 192.168.50.2 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time 2006ms
+rtt min/avg/max/mdev = 0.419/0.464/0.525/0.047 ms</code></pre><pre tabindex="0"><code>$ <strong>ping6 -c 3 2001:db8::10</strong>
+PING 2001:db8::10(2001:db8::10) 56 data bytes
+64 bytes from 2001:db8::10: icmp_seq=1 ttl=64 time=0.425 ms
+64 bytes from 2001:db8::10: icmp_seq=2 ttl=64 time=0.480 ms
+64 bytes from 2001:db8::10: icmp_seq=3 ttl=64 time=0.725 ms
+
+--- 2001:db8::10 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time 2000ms
+rtt min/avg/max/mdev = 0.425/0.543/0.725/0.131 ms</code></pre><p>The <code>-c</code> option is used to specify the number of packets to send. If you omit this option, <code>ping</code> and <code>ping6</code> will continue to send packets until you stop it, typically with the <kbd>Ctrl</kbd> + <kbd>C</kbd> keyboard combination.</p><p>Just because you can’t ping a host, doesn’t mean you can’t connect to it. Many organizations have firewalls or router access control lists that block everything but the bare minimum needed for their systems to function. This includes ICMP echo request and replies. Since these packets can include arbitrary data, a clever attacker could use them to exfiltrate data.</p><h3>Tracing Routes</h3><p>The <code>traceroute</code> and <code>traceroute6</code> programs can be used to show you the route a packet takes to get to its destination. They do this by sending multiple packets to the destination, incrementing the <em>Time-To-Live</em> (TTL) field of the IP header with each subsequent packet. Each router along the way will respond with a TTL exceeded ICMP message:</p><pre tabindex="0"><code>$ <strong>traceroute 192.168.1.20</strong>
+traceroute to 192.168.1.20 (192.168.1.20), 30 hops max, 60 byte packets
+ 1  10.0.2.2 (10.0.2.2)  0.396 ms  0.171 ms  0.132 ms
+ 2  192.168.1.20 (192.168.1.20)  2.665 ms  2.573 ms  2.573 ms
+$ <strong>traceroute 192.168.50.2</strong>
+traceroute to 192.168.50.2 (192.168.50.2), 30 hops max, 60 byte packets
+ 1  192.168.50.2 (192.168.50.2)  0.433 ms  0.273 ms  0.171 ms
+$ <strong>traceroute6 2001:db8::11</strong>
+traceroute to 2001:db8::11 (2001:db8::11), 30 hops max, 80 byte packets
+ 1  2001:db8::11 (2001:db8::11)  0.716 ms  0.550 ms  0.641 ms
+$ <strong>traceroute 2001:db8::11</strong>
+traceroute to 2001:db8::11 (2001:db8::11), 30 hops max, 80 byte packets
+ 1  2001:db8::10 (2001:db8::11)  0.617 ms  0.461 ms  0.387 ms
+$ <strong>traceroute net2.example.net</strong>
+traceroute to net2.example.net (192.168.50.2), 30 hops max, 60 byte packets
+ 1  net2.example.net (192.168.50.2)  0.533 ms  0.529 ms  0.504 ms
+$ <strong>traceroute6 net2.example.net</strong>
+traceroute to net2.example.net (2001:db8::11), 30 hops max, 80 byte packets
+ 1  net2.example.net (2001:db8::11)  0.738 ms  0.607 ms  0.304 ms</code></pre><p>By default, <code>traceroute</code> sends 3 UDP packets with junk data to port 33434, incrementing it each time it sends a packet. Each line in the command’s output is a router interface the packet traverses through. The times shown in each line of the output is the round trip time for each packet. The IP address is the address of the router interface in question. If <code>traceroute</code> is able to, it uses the DNS name of the router interface. Sometimes you will see <code>*</code> in place of a time. When this happens, it means that <code>traceroute</code> never received the TTL exceeded message for this packet. When you start seeing this, this often indicates that the last response is the last hop on the route.</p><p>If you have access to <code>root</code>, the <code>-I</code> option will set <code>traceroute</code> to use ICMP echo requests instead of UDP packets. This is often more effective than UDP because the destination host is more likely to respond to an ICMP echo request than the UDP packet:</p><pre tabindex="0"><code># <strong>traceroute -I learning.lpi.org</strong>
+traceroute to learning.lpi.org (208.94.166.201), 30 hops max, 60 byte packets
+ 1  047-132-144-001.res.spectrum.com (47.132.144.1)  9.764 ms  9.702 ms  9.693 ms
+ 2  096-034-094-106.biz.spectrum.com (96.34.94.106)  8.389 ms  8.481 ms  8.480 ms
+ 3  dtr01hlrgnc-gbe-4-15.hlrg.nc.charter.com (96.34.64.172)  8.763 ms  8.775 ms  8.770 ms
+ 4  acr01mgtnnc-vln-492.mgtn.nc.charter.com (96.34.67.202)  27.080 ms  27.154 ms  27.151 ms
+ 5  bbr01gnvlsc-bue-3.gnvl.sc.charter.com (96.34.2.112)  31.339 ms  31.398 ms  31.395 ms
+ 6  bbr01aldlmi-tge-0-0-0-13.aldl.mi.charter.com (96.34.0.161)  39.092 ms  38.794 ms  38.821
+ms
+ 7  prr01ashbva-bue-3.ashb.va.charter.com (96.34.3.51)  34.208 ms  36.474 ms  36.544 ms
+ 8  bx2-ashburn.bell.ca (206.126.236.203)  53.973 ms  35.975 ms  38.250 ms
+ 9  tcore4-ashburnbk_0-12-0-0.net.bell.ca (64.230.125.190)  66.315 ms  65.319 ms  65.345 ms
+10  tcore4-toronto47_2-8-0-3.net.bell.ca (64.230.51.22)  67.427 ms  67.502 ms  67.498 ms
+11  agg1-toronto47_xe-7-0-0_core.net.bell.ca (64.230.161.114)  61.270 ms  61.299 ms  61.291
+ms
+12  dis4-clarkson16_5-0.net.bell.ca (64.230.131.98)  61.101 ms  61.177 ms  61.168 ms
+13  207.35.12.142 (207.35.12.142)  70.009 ms  70.069 ms  59.893 ms
+14  unassigned-117.001.centrilogic.com (66.135.117.1)  61.778 ms  61.950 ms  63.041 ms
+15  unassigned-116.122.akn.ca (66.135.116.122)  62.702 ms  62.759 ms  62.755 ms
+16  208.94.166.201 (208.94.166.201)  62.936 ms  62.932 ms  62.921 ms</code></pre><p>Some organizations block ICMP echo requests and replies. To get around this, you can use TCP. By using a known open TCP port, you can guarantee the destination host will respond. To use TCP, use the <code>-T</code> option along with <code>-p</code> to specify the port. As with ICMP echo requests, you must have access to <code>root</code> to do this:</p><pre tabindex="0"><code># <strong>traceroute -m 60 -T -p 80  learning.lpi.org</strong>
+traceroute to learning.lpi.org (208.94.166.201), 60 hops max, 60 byte packets
+ 1  * * *
+ 2  096-034-094-106.biz.spectrum.com (96.34.94.106)  12.178 ms  12.229 ms  12.175 ms
+ 3  dtr01hlrgnc-gbe-4-15.hlrg.nc.charter.com (96.34.64.172)  12.134 ms  12.093 ms  12.062 ms
+ 4  acr01mgtnnc-vln-492.mgtn.nc.charter.com (96.34.67.202)  31.146 ms  31.192 ms  31.828 ms
+ 5  bbr01gnvlsc-bue-3.gnvl.sc.charter.com (96.34.2.112)  39.057 ms  46.706 ms  39.745 ms
+ 6  bbr01aldlmi-tge-0-0-0-13.aldl.mi.charter.com (96.34.0.161)  50.590 ms  58.852 ms  58.841
+ms
+ 7  prr01ashbva-bue-3.ashb.va.charter.com (96.34.3.51)  34.556 ms  37.892 ms  38.274 ms
+ 8  bx2-ashburn.bell.ca (206.126.236.203)  38.249 ms  36.991 ms  36.270 ms
+ 9  tcore4-ashburnbk_0-12-0-0.net.bell.ca (64.230.125.190)  66.779 ms  63.218 ms tcore3-
+ashburnbk_100ge0-12-0-0.net.bell.ca (64.230.125.188)  60.441 ms
+10  tcore4-toronto47_2-8-0-3.net.bell.ca (64.230.51.22)  63.932 ms  63.733 ms  68.847 ms
+11  agg2-toronto47_xe-7-0-0_core.net.bell.ca (64.230.161.118)  60.144 ms  60.443 ms agg1-
+toronto47_xe-7-0-0_core.net.bell.ca (64.230.161.114)  60.851 ms
+12  dis4-clarkson16_5-0.net.bell.ca (64.230.131.98)  67.246 ms dis4-clarkson16_7-
+0.net.bell.ca (64.230.131.102)  68.404 ms dis4-clarkson16_5-0.net.bell.ca (64.230.131.98)
+67.403 ms
+13  207.35.12.142 (207.35.12.142)  66.138 ms  60.608 ms  64.656 ms
+14  unassigned-117.001.centrilogic.com (66.135.117.1)  70.690 ms  62.190 ms  61.787 ms
+15  unassigned-116.122.akn.ca (66.135.116.122)  62.692 ms  69.470 ms  68.815 ms
+16  208.94.166.201 (208.94.166.201)  61.433 ms  65.421 ms  65.247 ms
+17  208.94.166.201 (208.94.166.201)  64.023 ms  62.181 ms  61.899 ms</code></pre><p>Like <code>ping</code>, <code>traceroute</code> has its limitations. It is possible for firewalls and routers to block the packets sent from or returned to <code>traceroute</code>. If you have <code>root</code> access, there are options that can help you get accurate results.</p><h3>Finding MTUs With <code>tracepath</code></h3><p>The <code>tracepath</code> command is similar to <code>traceroute</code>. The difference is it tracks <em>Maximum Transmission Unit</em> (MTU) sizes along the path. The MTU is either a configured setting on a network interface or hardware limitation of the largest protocol data unit that it can transmit or receive. The <code>tracepath</code> program works the same way as <code>traceroute</code> in that it increments the TTL with each packet. It differs by sending a very large UDP datagram. It is almost inevitable for the datagram to be larger than the device with the smallest MTU along the route. When the packet reaches this device, the device will typically respond with a destination unreachable packet. The ICMP destination unreachable packet has a field for the MTU of the link it would send the packet on if it were able. <code>tracepath</code> then sends all subsequent packets with this size:</p><pre tabindex="0"><code>$ <strong>tracepath 192.168.1.20</strong>
+ 1?: [LOCALHOST]                                         pmtu 1500
+ 1:  10.0.2.2                                              0.321ms
+ 1:  10.0.2.2                                              0.110ms
+ 2:  192.168.1.20                                          2.714ms reached
+     Resume: pmtu 1500 hops 2 back 64</code></pre><p>Unlike <code>traceroute</code>, you must explicitly use <code>tracepath6</code> for IPv6:</p><pre tabindex="0"><code>$ <strong>tracepath 2001:db8::11</strong>
+tracepath: 2001:db8::11: Address family for hostname not supported
+$ <strong>tracepath6 2001:db8::11</strong>
+ 1?: [LOCALHOST]                        0.027ms pmtu 1500
+ 1:  net2.example.net                                      0.917ms reached
+ 1:  net2.example.net                                      0.527ms reached
+     Resume: pmtu 1500 hops 1 back 1</code></pre><p>The output is similar to <code>traceroute</code>. The advantage of <code>tracepath</code> is on the last line it outputs the smallest MTU on the entire link. This can be useful for troubleshooting connections that can’t handle fragments.</p><p>As with the previous troubleshooting tools, there is the potential for equipment to block your packets.</p><h3>Creating Arbitrary Connections</h3><p>The <code>nc</code> program, known as netcat, can send or receive arbitrary data over a TCP or UDP network connection. The following examples should make its functionality clear.</p><p>Here is an example of setting up a listener on port <code>1234</code>:</p><pre tabindex="0"><code>$ <strong>nc -l 1234</strong>
+LPI Example</code></pre><p>The output of <code>LPI Example</code> appears after the example below, which is setting up a netcat sender to send packets to <code>net2.example.net</code> on port <code>1234</code>. The <code>-l</code> option is used to specify that you wish for <code>nc</code> to receive data instead of send it:</p><pre tabindex="0"><code>$ <strong>nc net2.example.net 1234</strong>
+<strong>LPI Example</strong></code></pre><p>Press <kbd>Ctrl</kbd> + <kbd>C</kbd> on either system to stop the connection.</p><p>Netcat works with both IPv4 and IPv6 addresses. It works with both TCP and UDP. It can even be used to setup a crude remote shell.</p><aside class="warning"><strong>WARNING</strong><div><p>Note that not every installation of <code>nc</code> supports the <code>-e</code> switch. Be sure to review the man pages for your installation for security information about this option as well as alternative methods to execute commands on a remote system.</p></div></aside><pre tabindex="0"><code>$ <strong>hostname</strong>
+net2
+$ <strong>nc -u -e /bin/bash -l 1234</strong></code></pre><p>The <code>-u</code> option is for UDP. <code>-e</code> instructs netcat to send everything it receives to standard input of the executable following it. In this example, <code>/bin/bash</code>.</p><pre tabindex="0"><code>$ <strong>hostname</strong>
+net1
+$ <strong>nc -u net2.example.net 1234</strong>
+<strong>hostname</strong>
+net2
+<strong>pwd</strong>
+/home/emma</code></pre><p>Notice how the <code>hostname</code> command output matched that of the listening host and the <code>pwd</code> command output a directory?</p><h3>Viewing Current Connections and Listeners</h3><p>The <code>netstat</code> and <code>ss</code> programs can be used to view the status of your current listeners and connections. As with <code>ifconfig</code>, <code>netstat</code> is a legacy tool. Both <code>netstat</code> and <code>ss</code> have similar output and options. Here some options available to both programs:</p><dl><dt><code>-a</code></dt><dd><p>Shows all sockets.</p></dd><dt><code>-l</code></dt><dd><p>Shows listening sockets.</p></dd><dt><code>-p</code></dt><dd><p>Shows the process associated with the connection.</p></dd><dt><code>-n</code></dt><dd><p>Prevents name lookups for both ports and addresses.</p></dd><dt><code>-t</code></dt><dd><p>Shows TCP connections.</p></dd><dt><code>-u</code></dt><dd><p>Shows UDP connections.</p></dd></dl><p>The examples below show the output of a commonly used set of options for both programs:</p><pre tabindex="0"><code># <strong>netstat -tulnp</strong>
+Active Internet connections (only servers)
+Proto Recv-Q Send-Q Local Address           Foreign Address         State       PID/Program
+name
+tcp        0      0 0.0.0.0:22              0.0.0.0:*               LISTEN      892/sshd
+tcp        0      0 127.0.0.1:25            0.0.0.0:*               LISTEN      1141/master
+tcp6       0      0 :::22                   :::*                    LISTEN      892/sshd
+tcp6       0      0 ::1:25                  :::*                    LISTEN      1141/master
+udp        0      0 0.0.0.0:68              0.0.0.0:*                           692/dhclient
+# <strong>ss -tulnp</strong>
+# ss -tulnp
+Netid  State      Recv-Q Send-Q      Local Address:Port                     Peer
+Address:Port
+udp    UNCONN     0      0                       <strong>:68                                  *:</strong>
+users:(("dhclient",pid=693,fd=6))
+tcp    LISTEN     0      128                     <strong>:22                                  *:</strong>
+users:(("sshd",pid=892,fd=3))
+tcp    LISTEN     0      100             127.0.0.1:25                                  <strong>:</strong>
+users:(("master",pid=1099,fd=13))
+tcp    LISTEN     0      128                  [::]:22                               [::]:*
+users:(("sshd",pid=892,fd=4))
+tcp    LISTEN     0      100                 [::1]:25                               [::]:*
+users:(("master",pid=1099,fd=14))</code></pre><p>The <code>Recv-Q</code> column is the number of packets a socket has received but not passed off to its program. The <code>Send-Q</code> column is the number of packets a socket has sent that have not been acknowledged by the receiver. The rest of the columns are self explanatory.</p></section>
+<section><h2>Guided Exercises</h2><ol><li><p>What command(s) would you use to send an ICMP echo to <code>learning.lpi.org</code>?</p><div class="blank"></div></li><li><p>How could you determine the route to <code>8.8.8.8</code>?</p><div class="blank"></div></li><li><p>What command would show you if any processes are listening on TCP port 80?</p><div class="blank"></div></li><li><p>How could you find which process is listening on a port?</p><div class="blank"></div></li><li><p>How could you determine the max MTU of a network path?</p><div class="blank"></div></li></ol></section>
+<section><h2>Explorational Exercises</h2><ol><li><p>How could you use netcat to send an HTTP request to a web server?</p><div class="blank"></div></li><li><p>What are a few reasons pinging a host can fail?</p><div class="blank"></div></li><li><p>Name a tool you could use to see network packets reaching or leaving a Linux host?</p><div class="blank"></div></li><li><p>How can you force <code>traceroute</code> to use a different interface?</p><div class="blank"></div></li><li><p>Is it possible for <code>traceroute</code> to report MTUs?</p><div class="blank"></div></li></ol></section>
+<section><h2>Summary</h2><p>Networking is usually configured by a system’s startup scripts or a helper such as NetworkManager. Most distributions have tools that will edit the startup script configuration files for you. Consult your distribution’s documentation for details.</p><p>Being able to manually configure networking allows you to troubleshoot more effectively. It is useful in minimal environments used for things like restoring from backups or migrating to new hardware.</p><p>The utilities covered in this section have more functionality than covered in this lesson. It would be worthwhile to skim through the man page of each to familiarize yourself with the options available. The <code>ss</code> and <code>ip</code> commands are the modern way of doing things, while the rest that are covered, while still in common use, are considered legacy tools.</p><p>The best way to get familiar with the tools covered is practice. Using a computer with a modest amount of RAM, it is possible to setup a virtual network lab using virtual machines that you can practice with. Three virtual machines are enough to get comfortable with the tools listed.</p><p>The commands covered in this lesson include:</p><dl><dt><code>ping</code> and <code>ping6</code></dt><dd><p>Used to transmit ICMP packets to a remote host to test a network connection’s availability.</p></dd><dt><code>traceroute</code> and <code>traceroute6</code></dt><dd><p>Used to trace a path through a network to determine a network’s connectivity.</p></dd><dt><code>tracepath</code> and <code>tracepath6</code></dt><dd><p>Used to trace a path through a network as well as determine MTU sizes along a route.</p></dd><dt><code>nc</code></dt><dd><p>Used to set up arbitrary connections on a network for testing connectivity, as well as querying a network for available services and devices.</p></dd><dt><code>netstat</code></dt><dd><p>Legacy command used to determine a system’s open network connections and statistics.</p></dd><dt><code>ss</code></dt><dd><p>Modern command used to determine a system’s open network connections and statistics.</p></dd></dl></section>
+<section><h2>Answers to Guided Exercises</h2><ol><li><p>What command(s) would you use to send an ICMP echo to <code>learning.lpi.org</code>?</p><p>You would use <code>ping</code> or <code>ping6</code>:</p><pre tabindex="0"><code>$ <strong>ping learning.lpi.org</strong></code></pre><p>or</p><pre tabindex="0"><code>$ <strong>ping6 learning.lpi.org</strong></code></pre></li><li><p>How could you determine the route to <code>8.8.8.8</code>?</p><p>By using the <code>tracepath</code> or <code>traceroute</code> commands.</p><pre tabindex="0"><code>$ <strong>tracepath 8.8.8.8</strong></code></pre><p>or</p><pre tabindex="0"><code>$ <strong>traceroute 8.8.8.8</strong></code></pre></li><li><p>What command would show you if any processes are listening on TCP port 80?</p><p>With <code>ss</code>:</p><pre tabindex="0"><code>$ <strong>ss -ln | grep ":80"</strong></code></pre><p>With <code>netstat</code>:</p><pre tabindex="0"><code>$ <strong>netstat -ln | grep ":80"</strong></code></pre><p>While not listed as a requirement for the exam, you can also use <code>lsof</code>:</p><pre tabindex="0"><code># <strong>lsof -Pi:80</strong></code></pre></li><li><p>How could you find which process is listening on a port?</p><p>Again, there are multiple ways to do this. You could use <code>lsof</code> in the same manner as the previous answer, replacing the port number. You could also use <code>netstat</code> or <code>ss</code> with the <code>-p</code> option. Remember, <code>netstat</code> is considered a legacy tool.</p><pre tabindex="0"><code># <strong>netstat -lnp | grep ":22"</strong></code></pre><p>The same options that work with <code>netstat</code> also work with <code>ss</code>:</p><pre tabindex="0"><code># <strong>ss -lnp | grep ":22"</strong></code></pre></li><li><p>How could you determine the max MTU of a network path?</p><p>By using the <code>tracepath</code> command:</p><pre tabindex="0"><code>$ <strong>tracepath somehost.example.com</strong></code></pre></li></ol></section>
+<section><h2>Answers to Explorational Exercises</h2><ol><li><p>How could you use netcat to send an HTTP request to a web server?</p><p>By entering the HTTP request line, any headers, and a blank line into the terminal:</p><pre tabindex="0"><code>$ <strong>nc learning.lpi.org 80</strong>
+<strong>GET /index.html HTTP/1.1</strong>
+<strong>HOST: learning.lpi.org</strong>
+
+HTTP/1.1 302 Found
+Location: https://learning.lpi.org:443/index.html
+Date: Wed, 27 May 2020 22:54:46 GMT
+Content-Length: 5
+Content-Type: text/plain; charset=utf-8
+
+Found</code></pre></li><li><p>What are a few reasons pinging a host can fail?</p><p>There are a number of possible reasons. Here are some:</p><ul><li>The remote host is down.</li><li>A router ACL is blocking your ping.</li><li>The remote host’s firewall is blocking your ping.</li><li>You may be using an incorrect host name or address.</li><li>Your name resolution is returning an incorrect address.</li><li>Your machine’s network configuration is incorrect.</li><li>Your machine’s firewall is blocking it.</li><li>The remote host’s network configuration is incorrect.</li><li>Your machine’s interface(s) are disconnected.</li><li>The remote machine’s interface(s) are disconnected.</li><li>A network component such as a switch, cable, or router between your machine and the remote’s is no longer functioning.</li></ul></li><li><p>Name a tool you could use to see network packets reaching or leaving a Linux host?</p><p>Both <code>tcpdump</code> and <code>wireshark</code> can be used.</p></li><li><p>How can you force <code>traceroute</code> to use a different interface?</p><p>By using the <code>-i</code> option:</p><pre tabindex="0"><code>$ <strong>traceroute -i eth2 learning.lpi.org</strong>
+traceroute -i eth2 learning.lpi.org
+traceroute to learning.lpi.org (208.94.166.201), 30 hops max, 60 byte packets
+...</code></pre></li><li><p>Is it possible for <code>traceroute</code> to report MTUs?</p><p>Yes, with the <code>--mtu</code> option:</p><pre tabindex="0"><code># <strong>traceroute -I --mtu  learning.lpi.org</strong>
+traceroute to learning.lpi.org (208.94.166.201), 30 hops max, 65000 byte packets
+ 1  047-132-144-001.res.spectrum.com (47.132.144.1)  9.974 ms <strong>F=1500</strong>  10.476 ms  4.743 ms
+ 2  096-034-094-106.biz.spectrum.com (96.34.94.106)  8.697 ms  9.963 ms  10.321 ms
+...</code></pre></li></ol></section>
+

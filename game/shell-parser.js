@@ -1591,7 +1591,7 @@
     if (line === 'tutorial' || line === 'guide') return { kind: 'tutorial', exitCode: 0, out: 'Interactive LPIC-1 tutorial opened.' };
     if (/^learn( on| off)?$|^learning$/.test(line)) {
       const mode = line === 'learn on' ? 'on' : line === 'learn off' ? 'off' : 'toggle';
-      return { kind: 'learn', mode, exitCode: 0, out: mode === 'off' ? 'Learning Mode turned off.' : 'Learning Mode updated.' };
+      return { kind: 'learn', mode, exitCode: 0, out: mode === 'off' ? 'Shift Tips turned off.' : 'Shift Tips updated.' };
     }
     if (line === 'wait' || line === 'sleep 1' || line === 'monitor') return { kind: 'action', actionId: 'wait', text: 'Monitoring 1 tick...' };
 
